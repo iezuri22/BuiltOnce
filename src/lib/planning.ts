@@ -49,10 +49,10 @@ const TEMPLATES: Record<ProjectType, PhaseDraft[]> = {
     { name: "Build automations", description: "Build and connect the automations with error alerts and logs.", deliverables: ["Working automations", "Error alerts", "Run log"], weeks: 1.5, hours: 20 },
     { name: "Testing & handoff", description: "Run it on real data alongside the old process, then hand it off.", deliverables: ["Parallel run results", "Handoff guide"], weeks: 0.5, hours: 6 },
   ],
-  ai_audit: [
-    { name: "Workflow review", description: "Talk with the people doing the work and list the repetitive tasks: who does them, how often and how long they take.", deliverables: ["Task inventory", "Hours spent per task", "Map of your tools and data"], weeks: 1, hours: 8 },
-    { name: "Opportunity report", description: "For each task: what AI would do, the hours it saves, what it costs to build and run, and the privacy risks. Ranked, so you know where to start.", deliverables: ["Ranked list of AI opportunities", "Savings vs. cost estimates", "Data and privacy notes"], weeks: 1, hours: 10 },
-    { name: "Proof of concept", description: "Try the top idea on your own examples so you can judge the quality before paying for a full build.", deliverables: ["Working proof of concept", "Quality review with your team"], weeks: 1, hours: 12 },
+  process_audit: [
+    { name: "Workflow review", description: "Sit with the people doing the work and map how it actually moves: the steps, the tools, the hand-offs and how long each takes.", deliverables: ["Process map", "Hours spent per task", "Map of your tools and data"], weeks: 1, hours: 8 },
+    { name: "Savings report", description: "For each slow or manual step: the fix (a form, an automation, a dashboard or AI), the hours it saves, what it costs to build and run, and the risks. Ranked, so you know where to start.", deliverables: ["Ranked list of fixes", "Hours saved vs. cost for each", "Recommended first project"], weeks: 1, hours: 8 },
+    { name: "First fix", description: "Build the top fix on your own examples so you see the time it saves before committing to more.", deliverables: ["Working first fix", "Before/after time check with your team"], weeks: 1, hours: 12 },
   ],
   ai_tool: [
     { name: "Discovery & use cases", description: "Pick the highest-value tasks for AI and define what good output looks like.", deliverables: ["Use-case shortlist", "Example inputs/outputs", "Success criteria"], weeks: 1, hours: 10 },

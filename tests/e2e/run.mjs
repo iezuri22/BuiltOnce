@@ -288,6 +288,9 @@ try {
   await pub.keyboard.press("Escape");
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
+  check((await pub.locator("#efficiency .play").count()) === 6, "home shows six efficiency plays");
+  await pub.click("#efficiency .review-offer a");
+  check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/start?type=web_app");
   check((await pub.locator("select[name=type]").inputValue()) === "web_app", "service link preselects the project type");
   await pub.click("button[type=submit]");
@@ -497,6 +500,23 @@ try {
   check(await pub.locator(".prose h3", { hasText: "The challenge" }).isVisible(), "case study page renders its markdown");
   const sitemap = await (await fetch(BASE + "/sitemap.xml")).text();
   check(sitemap.includes("/insights/") && sitemap.includes("/work/vitaltouch-ops"), "sitemap lists work and insights");
+
+  step("Marketing: plays and pitched outreach");
+  await admin.goto(BASE + "/admin/marketing?tab=plays");
+  check((await admin.locator("section.card[id^=play-]").count()) >= 6, "plays tab lists the efficiency plays");
+  await shot(admin, "10-plays");
+  await admin.goto(BASE + "/admin/marketing?tab=prospects");
+  await admin.fill("form[action='/admin/marketing/prospects'] input[name=name]", "Sam Rivera");
+  await admin.fill("form[action='/admin/marketing/prospects'] input[name=company]", "Northside Clinic");
+  await admin.fill("form[action='/admin/marketing/prospects'] textarea[name=notes]", "Still uses PDF forms and paper signatures for patient intake.");
+  await admin.click("form[action='/admin/marketing/prospects'] button[type=submit]");
+  await admin.waitForLoadState();
+  check((await admin.locator("select[name=play]").first().inputValue()) === "intake", "prospect notes suggest the intake play");
+  await shot(admin, "10-prospects");
+  await admin.locator("form[action='/admin/marketing/draft'] button[name=mode]").first().click();
+  await admin.waitForURL(/\/admin\/marketing\/content\//);
+  const outreachCall = JSON.stringify(claudeCalls[claudeCalls.length - 1].body.messages);
+  check(/time-saving idea/.test(outreachCall) && /intake forms could fill in your records/i.test(outreachCall), "outreach prompt leads with the play's pitch");
 
   /* ---------- 11. Dashboard & admin pages ---------- */
   step("Dashboard and admin pages");

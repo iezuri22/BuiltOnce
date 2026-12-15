@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { PORTFOLIO, portfolioBySlug } from "../../content/portfolio";
+import { PLAYS, playByKey, suggestPlay, type Play } from "../../content/efficiency";
 import type { AppEnv } from "../../env";
 import { AIError, CONTENT_KINDS, aiConfigured, draftMarketingAI, type ContentKind, type MarketingDraft } from "../../lib/ai";
 import { mailtoLink } from "../../lib/email";
@@ -15,8 +16,36 @@ export const marketingRoutes = new Hono<AppEnv>();
 
 const PUBLISHABLE = new Set(["case_study", "article"]);
 
-async function factsFor(c: Context<AppEnv>, source: string, extra: string): Promise<{ facts: MarketingFacts; email?: string | null }> {
+/** The play to pitch a prospect: the one picked in the form, else the best match for what we know about them. */
+function playForProspect(pr: Prospect, extra: string, chosen?: string): Play {
+  return (chosen && playByKey(chosen)) || suggestPlay([pr.notes, pr.company, pr.website, extra].filter(Boolean).join(" "));
+}
+
+async function factsFor(
+  c: Context<AppEnv>,
+  source: string,
+  extra: string,
+  playKey?: string,
+): Promise<{ facts: MarketingFacts; email?: string | null }> {
   const [kind, id] = source.split(":");
+  const site = c.env.SITE_URL.replace(/\/$/, "");
+  if (kind === "pl") {
+    const play = playByKey(id);
+    const proof = play && portfolioBySlug(play.proof);
+    if (play) {
+      return {
+        facts: {
+          name: play.area,
+          tagline: play.after,
+          audience: play.fits,
+          problem: `Before: ${play.before}. Signs a business has this problem: ${play.signs.join("; ")}.`,
+          solution: proof ? `${play.after}. Already built in ${proof.name}: ${proof.solution}` : play.after,
+          link: proof ? `${site}/work/${proof.slug}` : site,
+          angle: play.pitch,
+        },
+      };
+    }
+  }
   if (kind === "pf") {
     const item = portfolioBySlug(id);
     if (item) {
@@ -59,12 +88,15 @@ async function factsFor(c: Context<AppEnv>, source: string, extra: string): Prom
   if (kind === "ps") {
     const pr = await c.env.DB.prepare("SELECT * FROM prospects WHERE id = ?").bind(id).first<Prospect>();
     if (pr) {
-      const showcase = PORTFOLIO[0];
+      const play = playForProspect(pr, extra, playKey);
+      const showcase = portfolioBySlug(play.proof) ?? PORTFOLIO[0];
       return {
         email: pr.email,
         facts: {
           name: showcase?.name ?? "a recent project",
           tagline: showcase?.tagline,
+          angle: play.pitch,
+          link: showcase ? `${site}/work/${showcase.slug}` : undefined,
           prospectName: pr.name,
           prospectCompany: pr.company ?? undefined,
           prospectNotes: [pr.notes, pr.website && `Website: ${pr.website}`, extra].filter(Boolean).join(". ") || undefined,
@@ -147,9 +179,16 @@ marketingRoutes.get("/", async (c) => {
                     </td>
                     <td class="actions">
                       <div class="inline-actions">
-                        <form method="post" action="/admin/marketing/draft" data-busy="Writing…">
+                        <form method="post" action="/admin/marketing/draft" data-busy="Writing…" class="inline-actions">
                           <input type="hidden" name="source" value={`ps:${r.id}`} />
                           <input type="hidden" name="kind" value="outreach" />
+                          <select name="play" aria-label="Idea to pitch" title="The time-saving idea the email leads with">
+                            {PLAYS.map((p) => (
+                              <option value={p.key} selected={p.key === playForProspect(r, "").key}>
+                                Pitch: {p.area}
+                              </option>
+                            ))}
+                          </select>
                           <button class="btn btn-small" name="mode" value={ai ? "ai" : "template"} type="submit">
                             {ai ? "✦ " : ""}Draft email
                           </button>
@@ -209,6 +248,63 @@ marketingRoutes.get("/", async (c) => {
             Add prospect
           </button>
         </form>
+      </div>
+    );
+  } else if (tab === "plays") {
+    body = (
+      <div class="stack">
+        <p class="muted">
+          Ways to make a business run faster, each already built in one of your projects. Use the signs to spot prospects who need one; when you draft
+          outreach for a prospect, pick the play to lead with.
+        </p>
+        <div class="grid-2">
+          {PLAYS.map((p) => {
+            const proof = portfolioBySlug(p.proof);
+            return (
+              <section class="card stack" id={`play-${p.key}`}>
+                <div class="card-head">
+                  <h2>{p.area}</h2>
+                  {p.ai && <span class="muted small">Uses AI</span>}
+                </div>
+                <p>
+                  <span class="muted">
+                    <s>{p.before}</s>
+                  </span>
+                  <br />
+                  {p.after}
+                </p>
+                <div>
+                  <h3 class="small">Signs to look for</h3>
+                  <ul class="small">
+                    {p.signs.map((x) => (
+                      <li>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+                <p class="small">
+                  <strong>Good fit for:</strong> {p.fits}
+                </p>
+                <p class="small">
+                  <strong>Pitch:</strong> “{p.pitch}”
+                </p>
+                <div class="inline-actions">
+                  {proof && (
+                    <a class="btn btn-small btn-ghost" href={`/work/${proof.slug}`} target="_blank" rel="noopener">
+                      Proof: {proof.name}
+                    </a>
+                  )}
+                  <form method="post" action="/admin/marketing/draft" data-busy="Writing…">
+                    <input type="hidden" name="source" value={`pl:${p.key}`} />
+                    <input type="hidden" name="kind" value="linkedin" />
+                    <button class="btn btn-small" name="mode" value={ai ? "ai" : "template"} type="submit">
+                      {ai ? "✦ " : ""}Draft a LinkedIn post
+                    </button>
+                  </form>
+                </div>
+              </section>
+            );
+          })}
+        </div>
       </div>
     );
   } else if (tab === "library") {
@@ -279,6 +375,11 @@ marketingRoutes.get("/", async (c) => {
                   ))}
                 </optgroup>
               )}
+              <optgroup label="Efficiency plays">
+                {PLAYS.map((p) => (
+                  <option value={`pl:${p.key}`}>{p.area}</option>
+                ))}
+              </optgroup>
               <option value="custom:">Something else (describe below)</option>
             </select>
           </label>
@@ -324,6 +425,10 @@ marketingRoutes.get("/", async (c) => {
             <li>
               <strong>Post once on LinkedIn</strong> about something you built or learned. Pick a project in the studio and choose “LinkedIn post”.
             </li>
+            <li>
+              <strong>Share one time-saving fix.</strong> Pick a play in the studio, or browse them with the signs to look for in{" "}
+              <a href="/admin/marketing?tab=plays">Plays</a>.
+            </li>
             {happyClients.length > 0 && (
               <li>
                 <strong>Ask for a referral.</strong> {happyClients[0].client_name} ({happyClients[0].name}) is a good place to start. Choose that project and “Referral / review request”.
@@ -345,6 +450,7 @@ marketingRoutes.get("/", async (c) => {
         current={tab}
         tabs={[
           ["studio", "Studio"],
+          ["plays", "Plays"],
           ["prospects", "Prospects"],
           ["library", "Library"],
         ]}
@@ -360,7 +466,7 @@ marketingRoutes.post("/draft", async (c) => {
   if (!(kind in CONTENT_KINDS)) return back(c, "/admin/marketing", undefined, "Pick a format.");
   const source = String(form.source ?? "custom:");
   const extra = String(form.extra ?? "").trim().slice(0, 5000);
-  const { facts } = await factsFor(c, source, extra);
+  const { facts } = await factsFor(c, source, extra, String(form.play ?? "") || undefined);
   const settings = c.get("settings");
   let draft: MarketingDraft;
   let note: string | undefined;

@@ -8,7 +8,7 @@ export const PROJECT_TYPES = {
   dashboard: "Dashboard / reporting",
   automation: "Automation / integration",
   ai_tool: "AI integration / AI tool",
-  ai_audit: "AI audit / where could AI help?",
+  process_audit: "Process review / where is the time going?",
   other: "Something else",
 } as const;
 export type ProjectType = keyof typeof PROJECT_TYPES;
@@ -91,7 +91,7 @@ const USER_ROLES = [
 const TYPE_SIGNALS: [ProjectType, RegExp][] = [
   ["mobile_app", /\b(app store|play store|iphone|ios|android|mobile app|phone app|push notification)/i],
   ["dashboard", /\b(dashboard|kpi|metrics|report(s|ing)?|analytics|power bi|tableau|scorecard)\b/i],
-  ["ai_audit", /\b(ai (audit|strategy|roadmap|readiness|assessment|consult\w*|opportunit\w*)|(where|how) (can|could|should) (we|i)\b[^.?!]{0,40}\bai\b)/i],
+  ["process_audit", /\b(process (review|audit|mapping|improvement)|ai (audit|strategy|roadmap|readiness|assessment|consult\w*|opportunit\w*)|(where|how) (can|could|should) (we|i)\b[^.?!]{0,40}\b(ai|save time|be more efficient)\b|where (does |do )?(our|my|the) (time|hours) go(es)?|(more|be) efficient|efficiency|bottlenecks?|wast(e|ing) (so much |a lot of )?time)/i],
   ["ai_tool", /\b(ai|chat ?bot|gpt|claude|llm|machine learning|summari[sz]e|assistant)\b/i],
   ["automation", /\b(automat\w*|zapier|workflow|sync|integrat\w*|spreadsheet|manual(ly)? (entry|process))\b/i],
   ["web_app", /\b(portal|log ?in|sign ?in|accounts?|platform|web app|database|booking|scheduling|crm)\b/i],

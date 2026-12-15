@@ -58,7 +58,7 @@ async function structured<T extends z.ZodType>(
 }
 
 function businessContext(settings: Settings): string {
-  return `You work for ${settings.business_name}, the freelance practice of ${settings.owner_name}, a developer and AI consultant who builds websites, web apps, mobile apps, dashboards, automations and AI integrations for small businesses, nonprofits and healthcare organizations, and advises them on where AI can save time. Clients pay by project phase and can keep their software healthy with a monthly maintenance plan.`;
+  return `You work for ${settings.business_name}, the freelance practice of ${settings.owner_name}, a developer and AI consultant who makes small businesses, nonprofits and healthcare organizations run more efficiently. The work is finding the slow, manual parts of how a business runs (paperwork, follow-ups, reporting, scheduling, billing, training) and replacing them with websites, web apps, mobile apps, dashboards, automations and AI integrations. A process review maps where the time goes and ranks the fixes by hours saved. AI is one tool among several, used where it clearly saves time. Clients pay by project phase and can keep their software healthy with a monthly maintenance plan.`;
 }
 
 export async function extractRequirementsAI(
@@ -125,7 +125,7 @@ const KIND_GUIDANCE: Record<ContentKind, string> = {
   referral:
     "A short, personal email (80-150 words) to a happy client asking for a testimonial or a referral, making it easy to say yes. Title is the subject line.",
   outreach:
-    "A short cold email (90-150 words) to a specific prospect. Reference something specific about them, offer one concrete idea, and ask for a 15-minute call. No flattery, no hype. Title is the subject line.",
+    "A short cold email (90-150 words) to a specific prospect. Reference something specific about them, offer one concrete idea that would save their team time (use the Angle in the facts if one is given, and mention the project where it's already built), and ask for a 15-minute call. No flattery, no hype, no invented numbers. Title is the subject line.",
 };
 
 export async function draftMarketingAI(

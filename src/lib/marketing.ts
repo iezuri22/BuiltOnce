@@ -11,6 +11,8 @@ export interface MarketingFacts {
   features?: string[];
   stack?: string[];
   link?: string;
+  /** The efficiency idea to lead with, written to the reader. */
+  angle?: string;
   /** For outreach: the prospect. */
   prospectName?: string;
   prospectCompany?: string;
@@ -27,6 +29,7 @@ export function factsToText(f: MarketingFacts): string {
     f.features?.length && `Features:\n${f.features.map((x) => `- ${x}`).join("\n")}`,
     f.stack?.length && `Built with: ${f.stack.join(", ")}`,
     f.link && `Link: ${f.link}`,
+    f.angle && `Angle (the time-saving idea to lead with): ${f.angle}`,
     f.prospectName && `Prospect: ${f.prospectName}${f.prospectCompany ? ` at ${f.prospectCompany}` : ""}`,
     f.prospectNotes && `Notes on prospect: ${f.prospectNotes}`,
   ]
@@ -155,9 +158,11 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
         body: [
           `Hi ${f.prospectName?.split(" ")[0] ?? "there"},`,
           "",
-          `I'm ${settings.owner_name}. I build websites, apps and automations for small teams, including AI that takes repetitive work off their plate.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
+          `I'm ${settings.owner_name}. I help small teams cut the busywork out of how they run: forms that file themselves, follow-ups that get written, reports that update on their own.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
           "",
-          `One idea: I recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
+          f.angle
+            ? `One idea: ${lowerFirst(f.angle)} I've already built this in ${f.name}${f.tagline ? ` (${lowerFirst(f.tagline)})` : ""}.`
+            : `One idea: I recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
           "",
           "Open to a 15-minute call next week to see if it's a fit?",
           "",

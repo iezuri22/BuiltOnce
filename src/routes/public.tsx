@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, portfolioBySlug } from "../content/portfolio";
+import { PLAYS } from "../content/efficiency";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "../lib/email";
 import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "../lib/requirements";
@@ -24,6 +25,11 @@ function meta(c: Context<AppEnv>, title: string, description: string, extra: Par
 }
 
 const SERVICES = [
+  {
+    key: "process_audit",
+    title: "Process reviews",
+    body: "I map how work actually moves through your business, find where the hours go and hand you a ranked list of fixes, each with the time it should save.",
+  },
   {
     key: "website",
     title: "Websites",
@@ -52,65 +58,61 @@ const SERVICES = [
   {
     key: "ai_tool",
     title: "AI integrations",
-    body: "AI inside the tools you already use, for the repetitive work: drafts, summaries, sorting. Not sure where it fits? Start with a short audit.",
+    body: "AI inside the tools you already use, for the repetitive work: drafts, summaries, sorting. Not sure where it fits? Start with a process review.",
   },
 ];
 
-/** Real tasks from shipped projects that AI now does. Every claim here comes from the project's own case study. */
-const AI_JOBS = [
-  {
-    slug: "war-room",
-    task: "Turning meeting notes into a task list",
-    now: "Claude turns notes and transcripts into tasks with owners and due dates, synced with the team's Smartsheet.",
-  },
-  {
-    slug: "please-follow-up",
-    task: "Following up after an event",
-    now: "Scan a business card and get a follow-up written in your business's voice. Nothing sends until you approve it.",
-  },
-  {
-    slug: "status-reporting",
-    task: "Writing the monthly status summary",
-    now: "Drafted with Claude from the weekly reports. If the AI is unavailable, a plain draft is made instead.",
-  },
-  {
-    slug: "vitaltouch-field",
-    task: "Prepping for referral visits",
-    now: "Talking points and follow-up drafts land in the rep's Outlook. Phone numbers, emails, ID numbers and birth dates are stripped out before anything reaches the AI.",
-  },
-];
-
-function AiSection({ tint = false }: { tint?: boolean }) {
-  const jobs = AI_JOBS.map((j) => ({ ...j, item: portfolioBySlug(j.slug) })).filter((j) => j.item);
+/** The efficiency plays on the home page: before, after, and the project where it's already built. */
+function EfficiencySection({ tint = false }: { tint?: boolean }) {
+  const plays = PLAYS.filter((p) => p.featured);
   return (
-    <section class={tint ? "section section-tint" : "section"} id="ai">
+    <section class={tint ? "section section-tint" : "section"} id="efficiency">
       <div class="wrap">
         <SectionHead
-          eyebrow="AI consulting"
-          title="AI integrations"
-          intro="AI that takes repetitive work off your team, with a person checking the output. A few jobs it already does in my projects:"
+          eyebrow="Efficiency"
+          title="Less busywork"
+          intro="The slow, manual parts of running a business, and what I replace them with. Every fix here is one I've already built."
         />
-        <div class="ai-jobs">
-          <div class="ai-head" aria-hidden="true">
-            <span>The task</span>
-            <span>What happens now</span>
-            <span>Built in</span>
+        <ul class="plays">
+          {plays.map((p) => {
+            const item = portfolioBySlug(p.proof);
+            return (
+              <li class="play">
+                <div class="play-top">
+                  <h3>{p.area}</h3>
+                  {p.ai && <span class="play-ai">Uses AI</span>}
+                </div>
+                <p class="play-before">
+                  <span class="sr-only">Before: </span>
+                  {p.before}
+                </p>
+                <p class="play-after">
+                  <span class="sr-only">After: </span>
+                  {p.after}
+                </p>
+                {item && (
+                  <a class="play-proof" href={`/work/${item.slug}`}>
+                    {item.icon && <img src={item.icon} alt="" width="24" height="24" loading="lazy" decoding="async" />}
+                    Built in {SHORT_NAMES[item.slug] ?? item.name}
+                    <span aria-hidden="true"> →</span>
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div class="review-offer">
+          <div>
+            <h3>Process review</h3>
+            <p>
+              Not sure where the hours go? I map how work moves through your business and hand you a ranked list of fixes, each with the time it should
+              save. The report is yours to keep, whoever builds the fixes.
+            </p>
           </div>
-          {jobs.map((j) => (
-            <div class="ai-row">
-              <p class="ai-task">{j.task}</p>
-              <p class="ai-now">{j.now}</p>
-              <a class="ai-where" href={`/work/${j.slug}`}>
-                {j.item!.name} →
-              </a>
-            </div>
-          ))}
-        </div>
-        <p class="ai-cta">
-          <a href="/start?type=ai_audit" class="link-arrow">
-            Not sure where AI fits? Ask about an audit →
+          <a class="btn" href="/start?type=process_audit">
+            Book a process review
           </a>
-        </p>
+        </div>
       </div>
     </section>
   );
@@ -423,7 +425,7 @@ publicRoutes.get("/", (c) => {
               </p>
             </div>
             <h1>Tech, handled.</h1>
-            <p class="lead">Websites, apps and automations for small businesses. I plan it, build it and keep it running.</p>
+            <p class="lead">I find the busywork slowing your business down and build the websites, apps and automations that take it off your plate.</p>
             <div class="hero-actions">
               <a href="/start" class="btn">
                 Start a project
@@ -450,6 +452,8 @@ publicRoutes.get("/", (c) => {
         </div>
       </section>
 
+      <EfficiencySection tint />
+
       {work.length > 0 && (
         <section class="section">
           <div class="wrap">
@@ -474,9 +478,7 @@ publicRoutes.get("/", (c) => {
         </div>
       </section>
 
-      <AiSection />
-
-      <section class="section section-tint" id="process">
+      <section class="section" id="process">
         <div class="wrap plan-grid">
           <div>
             <SectionHead eyebrow="Process" title="How it works" />
@@ -499,7 +501,7 @@ publicRoutes.get("/", (c) => {
         </div>
       </section>
 
-      <section class="section">
+      <section class="section section-tint">
         <div class="wrap">
           <SectionHead
             eyebrow="After launch"
@@ -515,7 +517,7 @@ publicRoutes.get("/", (c) => {
           <h2>
             Got a project?
           </h2>
-          <p>Notes, a sketch or just a problem is enough. You'll get a brief, a timeline and a quote within two business days.</p>
+          <p>Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
           <div class="cta-actions">
             <a href="/start" class="btn">
               Start a project →
@@ -809,8 +811,8 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
         </select>
       </label>
       <label>
-        What do you want to build?
-        <span class="hint">Paste notes, a rough list, links to sites you like. Messy is fine.</span>
+        What do you want to build or fix?
+        <span class="hint">Paste notes or a rough list, or describe a task that takes too long. Messy is fine.</span>
         <textarea name="details" rows={7} required>
           {v("details")}
         </textarea>
