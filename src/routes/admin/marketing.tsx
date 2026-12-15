@@ -251,60 +251,81 @@ marketingRoutes.get("/", async (c) => {
       </div>
     );
   } else if (tab === "plays") {
+    const onSite = PLAYS.filter((p) => p.featured).length;
+    const usesAi = PLAYS.filter((p) => p.ai).length;
     body = (
-      <div class="stack">
-        <p class="muted">
-          Ways to make a business run faster, each already built in one of your projects. Use the signs to spot prospects who need one; when you draft
-          outreach for a prospect, pick the play to lead with.
+      <div class="plays-admin">
+        <p class="plays-intro">
+          Fixes you've already built, ready to pitch. <span class="muted">{PLAYS.length} plays · {onSite} on the home page · {usesAi} use AI</span>
         </p>
-        <div class="grid-2">
+        <ul class="play-list">
           {PLAYS.map((p) => {
             const proof = portfolioBySlug(p.proof);
             return (
-              <section class="card stack" id={`play-${p.key}`}>
-                <div class="card-head">
-                  <h2>{p.area}</h2>
-                  {p.ai && <span class="muted small">Uses AI</span>}
-                </div>
-                <p>
-                  <span class="muted">
-                    <s>{p.before}</s>
-                  </span>
-                  <br />
-                  {p.after}
-                </p>
-                <div>
-                  <h3 class="small">Signs to look for</h3>
-                  <ul class="small">
-                    {p.signs.map((x) => (
-                      <li>{x}</li>
-                    ))}
-                  </ul>
-                </div>
-                <p class="small">
-                  <strong>Good fit for:</strong> {p.fits}
-                </p>
-                <p class="small">
-                  <strong>Pitch:</strong> “{p.pitch}”
-                </p>
-                <div class="inline-actions">
-                  {proof && (
-                    <a class="btn btn-small btn-ghost" href={`/work/${proof.slug}`} target="_blank" rel="noopener">
-                      Proof: {proof.name}
-                    </a>
+              <li class="play-item" id={`play-${p.key}`}>
+                <div class="play-row">
+                  {proof?.icon ? (
+                    <img class="play-icon" src={proof.icon} alt="" width={44} height={44} loading="lazy" />
+                  ) : (
+                    <span class="play-icon" aria-hidden="true" />
                   )}
-                  <form method="post" action="/admin/marketing/draft" data-busy="Writing…">
+                  <div class="play-main">
+                    <h2>
+                      {p.area}
+                      {p.featured && <span class="tag">On site</span>}
+                      {p.ai && <span class="tag tag-ai">Uses AI</span>}
+                    </h2>
+                    <p class="play-fix">{p.after}</p>
+                    <p class="play-replaces">
+                      <span>Replaces</span> {p.before}
+                    </p>
+                  </div>
+                  <form class="play-action" method="post" action="/admin/marketing/draft" data-busy="Writing…">
                     <input type="hidden" name="source" value={`pl:${p.key}`} />
                     <input type="hidden" name="kind" value="linkedin" />
-                    <button class="btn btn-small" name="mode" value={ai ? "ai" : "template"} type="submit">
-                      {ai ? "✦ " : ""}Draft a LinkedIn post
+                    <button class="btn btn-small btn-ghost" name="mode" value={ai ? "ai" : "template"} type="submit">
+                      {ai ? "✦ " : ""}Draft a post
                     </button>
                   </form>
                 </div>
-              </section>
+                <details class="play-more">
+                  <summary>Signs, fit and pitch</summary>
+                  <div class="play-detail">
+                    <div>
+                      <h3>Signs they need it</h3>
+                      <ul>
+                        {p.signs.map((x) => (
+                          <li>{x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <h3>Good fit for</h3>
+                      <p>{p.fits}</p>
+                      {proof && (
+                        <>
+                          <h3>Built in</h3>
+                          <p>
+                            <a href={`/work/${proof.slug}`} target="_blank" rel="noopener">
+                              {proof.name} ↗
+                            </a>
+                          </p>
+                        </>
+                      )}
+                    </div>
+                    <div class="play-pitch">
+                      <h3>Pitch</h3>
+                      <blockquote>{p.pitch}</blockquote>
+                      <button type="button" class="btn btn-small btn-ghost" data-copy={p.pitch}>
+                        Copy pitch
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     );
   } else if (tab === "library") {

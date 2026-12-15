@@ -503,8 +503,15 @@ try {
 
   step("Marketing: plays and pitched outreach");
   await admin.goto(BASE + "/admin/marketing?tab=plays");
-  check((await admin.locator("section.card[id^=play-]").count()) >= 6, "plays tab lists the efficiency plays");
+  check((await admin.locator(".play-item[id^=play-]").count()) >= 6, "plays tab lists the efficiency plays");
   await shot(admin, "10-plays");
+  await admin.click("#play-intake .play-more summary");
+  check(await admin.locator("#play-intake [data-copy]").isVisible(), "a play opens to its signs and a copyable pitch");
+  await admin.locator("#play-intake").screenshot({ path: join(OUT, "10-play-open.png") });
+  await admin.setViewportSize({ width: 390, height: 844 });
+  check(await admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "plays tab fits a phone screen");
+  await shot(admin, "10-plays-mobile");
+  await admin.setViewportSize({ width: 1360, height: 900 });
   await admin.goto(BASE + "/admin/marketing?tab=prospects");
   await admin.fill("form[action='/admin/marketing/prospects'] input[name=name]", "Sam Rivera");
   await admin.fill("form[action='/admin/marketing/prospects'] input[name=company]", "Northside Clinic");
