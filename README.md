@@ -2,7 +2,7 @@
 
 The freelance site and back office for [builtonce.org](https://builtonce.org).
 
-The public side is the portfolio, services, a project intake form and published case studies. The private side (`/admin`) runs each job end to end:
+The public side is the portfolio, services and published case studies. To start a project, a client creates an account in the **client portal** (`/portal`) and describes the job. The private side (`/admin`) runs each job end to end:
 
 1. **Requirements.** Paste meeting notes, call transcripts or email threads. Claude turns them into a brief: goals, must/should/could features, users, integrations, constraints, risks and open questions.
 2. **Plan and timeline.** Claude drafts phases with hours. Each phase is priced at hours × your rate, rounded to $50, and laid out on a week-by-week timeline. Everything stays editable.
@@ -10,6 +10,8 @@ The public side is the portfolio, services, a project intake form and published 
 4. **Payment.** Clients pay by card through Stripe Checkout. You can also record Zelle, check or cash payments yourself. The first phase is due on acceptance; each later invoice opens when you start that phase.
 5. **Maintenance.** Offer a monthly plan (Care, Grow or Partner) by link. Stripe bills it every month, and the dashboard shows monthly recurring revenue (MRR) and payment problems.
 6. **Marketing.** Draft case studies, articles, LinkedIn and Instagram posts, client emails, referral requests and cold outreach from your real projects. Publish case studies and articles to `/insights`. Track prospects through a simple pipeline with follow-up dates.
+
+**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. Requests (changes, bugs and questions) are threads: they land in **Admin → Requests**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make password reset links, remove access, and merge duplicate clients (for example, someone who signed up when you'd already added them). Sign-up never joins an existing client by email, because email addresses aren't verified. Invites and reset links are emailed when Resend is set up; until then you get a link to copy and send yourself.
 
 Every Claude feature has a non-AI fallback, so the site runs without an Anthropic key. Stripe and email are optional too.
 
@@ -24,10 +26,11 @@ Every Claude feature has a non-AI fallback, so the site runs without an Anthropi
 ```
 src/
   index.tsx            app entry, security headers, error pages
-  routes/public.tsx    home, /work, /services, /start (intake), /insights, sitemap
+  routes/public.tsx    home, /work, /services, /start (portal sign-up), /insights, sitemap
+  routes/client-portal.tsx  /portal: sign-in, invites, resets, projects, requests, team, account
   routes/portal.tsx    client links (/p, /i, /m) and the Stripe webhook
-  routes/admin/        dashboard, projects, clients, billing, marketing, settings
-  lib/                 auth, AI, Stripe, planning, requirements, services (DB writes)
+  routes/admin/        dashboard, projects, clients, requests, billing, marketing, settings
+  lib/                 auth, accounts and passwords (portal), AI, Stripe, planning, requirements, services (DB writes)
   content/portfolio.ts portfolio entries (edit this to change the work pages)
 migrations/            D1 schema
 public/                CSS, JS, images
@@ -75,7 +78,7 @@ npm test
 npm run test:e2e
 ```
 
-The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude and Stripe servers. It needs Playwright with Chromium. It walks the whole flow: intake, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
+The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude and Stripe servers. It needs Playwright with Chromium. It walks the whole flow: portal sign-up, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, team invites, access between clients, sign-out, reset links), webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
 
 ## Deploy to Cloudflare
 
@@ -114,7 +117,7 @@ Optional, add these when you're ready:
 | `ANTHROPIC_API_KEY` | Claude drafting for briefs, plans and marketing |
 | `STRIPE_SECRET_KEY` | Card payments and monthly maintenance billing |
 | `STRIPE_WEBHOOK_SECRET` | Marks invoices and plans paid automatically (see below) |
-| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | An email to you on new inquiries, acceptances and payments |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | An email to you on new inquiries, requests, acceptances and payments; portal invites, password resets and request replies to clients |
 
 **3. Deploy.**
 

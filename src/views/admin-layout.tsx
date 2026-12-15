@@ -8,6 +8,7 @@ const NAV: [string, string, string][] = [
   ["/admin", "Dashboard", "M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"],
   ["/admin/projects", "Projects", "M3 7h18M3 12h18M3 17h12"],
   ["/admin/clients", "Clients", "M16 14a4 4 0 10-8 0M12 10a3 3 0 100-6 3 3 0 000 6zM4 20h16"],
+  ["/admin/requests", "Requests", "M4 5h16v11H9l-5 4zM8 9h8M8 12h5"],
   ["/admin/billing", "Billing", "M3 6h18v12H3zM3 10h18M7 15h3"],
   ["/admin/marketing", "Marketing", "M4 14l12-6v12L4 14zM4 14v4M16 10a4 4 0 010 4"],
   ["/admin/settings", "Settings", "M12 15a3 3 0 100-6 3 3 0 000 6zM4 12h2M18 12h2M12 4v2M12 18v2"],

@@ -1,7 +1,10 @@
 import { Hono } from "hono";
+import { getCookie } from "hono/cookie";
 import type { AppEnv } from "./env";
+import { CLIENT_COOKIE, loadClientUser } from "./lib/accounts";
 import { DEFAULT_SETTINGS, loadSettings } from "./lib/settings";
 import { adminRoutes } from "./routes/admin";
+import { clientPortalRoutes } from "./routes/client-portal";
 import { portalRoutes } from "./routes/portal";
 import { publicRoutes } from "./routes/public";
 import { SiteLayout } from "./views/site";
@@ -16,6 +19,15 @@ app.use("*", async (c, next) => {
     console.error("settings load failed", err);
     c.set("settings", structuredClone(DEFAULT_SETTINGS));
   }
+  let clientUser = null;
+  if (getCookie(c, CLIENT_COOKIE)) {
+    try {
+      clientUser = await loadClientUser(c);
+    } catch (err) {
+      console.error("client session load failed", err);
+    }
+  }
+  c.set("clientUser", clientUser);
   await next();
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -24,6 +36,7 @@ app.use("*", async (c, next) => {
 });
 
 app.route("/admin", adminRoutes);
+app.route("/portal", clientPortalRoutes);
 app.route("/", portalRoutes);
 app.route("/", publicRoutes);
 

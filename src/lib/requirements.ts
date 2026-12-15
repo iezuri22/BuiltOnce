@@ -15,7 +15,7 @@ export const PROJECT_TYPES = {
 export type ProjectType = keyof typeof PROJECT_TYPES;
 
 export function isProjectType(v: unknown): v is ProjectType {
-  return typeof v === "string" && v in PROJECT_TYPES;
+  return typeof v === "string" && Object.hasOwn(PROJECT_TYPES, v);
 }
 
 export const PRIORITIES = ["must", "should", "could"] as const;

@@ -1,3 +1,4 @@
+import type { PortalUser } from "./lib/accounts";
 import type { Settings } from "./lib/settings";
 
 export interface Env {
@@ -18,4 +19,5 @@ export interface Env {
   FROM_EMAIL?: string;
 }
 
-export type AppEnv = { Bindings: Env; Variables: { settings: Settings } };
+/** clientUser is the signed-in client portal user, if any (loaded once per request). */
+export type AppEnv = { Bindings: Env; Variables: { settings: Settings; clientUser: PortalUser | null } };

@@ -11,6 +11,8 @@ export interface SiteMeta {
   settings: Settings;
   noindex?: boolean;
   type?: "website" | "article";
+  /** A client is signed in to the portal: the header offers their portal instead of Sign in. */
+  signedIn?: boolean;
 }
 
 const FONT_URL = "https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..800;1,400..800&display=swap";
@@ -94,6 +96,9 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
                     {label}
                   </a>
                 ))}
+                <a href={meta.signedIn ? "/portal" : "/portal/login"} class="nav-signin">
+                  {meta.signedIn ? "Your portal" : "Sign in"}
+                </a>
                 <a href="/start" class="btn btn-small">
                   Start a project
                 </a>
@@ -107,6 +112,7 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
                   {nav.map(([href, label]) => (
                     <a href={href}>{label}</a>
                   ))}
+                  <a href={meta.signedIn ? "/portal" : "/portal/login"}>{meta.signedIn ? "Your portal" : "Client sign in"}</a>
                   <a href="/start" class="btn">
                     Start a project
                   </a>
@@ -128,6 +134,7 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
                 <a href="/process">Process</a>
                 <a href="/insights">Insights</a>
                 <a href="/start">Start a project</a>
+                <a href="/portal/login">Client portal</a>
               </div>
               <div class="footer-links">
                 <p class="footer-label">Contact</p>

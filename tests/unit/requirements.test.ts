@@ -88,3 +88,12 @@ describe("feature text round-trip", () => {
     expect(requirementsToMarkdown(req)).toMatch(/## Must have/i);
   });
 });
+
+describe("isProjectType", () => {
+  it("rejects inherited object keys", async () => {
+    const { isProjectType } = await import("../../src/lib/requirements");
+    expect(isProjectType("web_app")).toBe(true);
+    expect(isProjectType("toString")).toBe(false);
+    expect(isProjectType("__proto__")).toBe(false);
+  });
+});

@@ -1019,6 +1019,10 @@ a.stat:hover {
   background: var(--ok);
 }
 
+.attention li.att-request::before {
+  background: var(--info);
+}
+
 .attention a:not(.btn) {
   color: var(--text);
   font-weight: 500;
@@ -2397,4 +2401,52 @@ pre.note-body {
   *::after {
     transition: none !important;
   }
+}
+
+
+/* ---------- Client requests ---------- */
+
+.thread {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-msg {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  background: var(--bg);
+}
+
+.thread-msg.from-team {
+  border-color: var(--info-line);
+  background: var(--info-soft);
+}
+
+.thread-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+
+.thread-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.flash p {
+  margin: 0 0 10px;
+}
+
+.flash .copy-field input {
+  background: var(--surface);
 }

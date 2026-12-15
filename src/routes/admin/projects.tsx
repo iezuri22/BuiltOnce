@@ -57,6 +57,9 @@ import {
 } from "../../lib/types";
 import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, randomId, todayIso } from "../../lib/util";
 import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
+import { type ClientUser, listClientUsers } from "../../lib/accounts";
+import { type RequestRow, projectRequests } from "../../lib/portal";
+import { RequestTable } from "./requests";
 import { proposalPage } from "../portal";
 
 function plural(n: number, word: string): string {
@@ -343,11 +346,12 @@ projectRoutes.get("/:id", async (c) => {
   const plans = (plansR.results ?? []) as MaintenancePlan[];
   const activity = (activityR.results ?? []) as Activity[];
   const payments = (paymentsR.results ?? []) as Payment[];
-  const phases = await getPhases(db, p.id);
+  const [phases, requests, portalUsers] = await Promise.all([getPhases(db, p.id), projectRequests(db, p.id), listClientUsers(db, p.client_id)]);
   const req = parseStoredRequirements(p.requirements_json);
   const rate = effectiveRate(p, s);
   const base = `/admin/projects/${p.id}`;
-  const site = c.env.SITE_URL.replace(/\/$/, "");
+  // Client links use the host the admin is on, so they work before and after the domain moves.
+  const site = new URL(c.req.url).origin;
   const ai = aiConfigured(c.env);
   const paid = payments.reduce((sum, x) => sum + x.amount_cents, 0);
   const planTotal = phases.reduce((sum, x) => sum + x.price_cents, 0);
@@ -358,7 +362,7 @@ projectRoutes.get("/:id", async (c) => {
   else if (tab === "quote") body = <QuoteTab p={p} quotes={quotes} planTotal={planTotal} phases={phases.length} site={site} ownerName={s.owner_name} />;
   else if (tab === "billing") body = <BillingTab p={p} invoices={invoices} payments={payments} site={site} ownerName={s.owner_name} />;
   else if (tab === "maintenance") body = <MaintenanceTab c={c} p={p} plans={plans} site={site} />;
-  else body = <OverviewTab p={p} activity={activity} rate={rate} req={req} />;
+  else body = <OverviewTab p={p} activity={activity} rate={rate} req={req} requests={requests} portalUsers={portalUsers} />;
 
   return c.html(
     <AdminLayout c={c} title={p.name}>
@@ -394,8 +398,39 @@ projectRoutes.get("/:id", async (c) => {
 
 /* ---------------- Overview ---------------- */
 
-function OverviewTab({ p, activity, rate, req }: { p: ProjectWithClient; activity: Activity[]; rate: number; req: Requirements | null }) {
+function OverviewTab({
+  p,
+  activity,
+  rate,
+  req,
+  requests,
+  portalUsers,
+}: {
+  p: ProjectWithClient;
+  activity: Activity[];
+  rate: number;
+  req: Requirements | null;
+  requests: RequestRow[];
+  portalUsers: ClientUser[];
+}) {
   return (
+    <>
+    <section class="card">
+      <div class="card-head">
+        <h2>Client requests</h2>
+        <span class="muted small">
+          {portalUsers.length ? (
+            <>
+              {portalUsers.map((u) => u.name).join(", ")} can sign in ·{" "}
+            </>
+          ) : (
+            "No one can sign in yet · "
+          )}
+          <a href={`/admin/clients/${p.client_id}#portal`}>Portal access</a>
+        </span>
+      </div>
+      {requests.length ? <RequestTable rows={requests} showClient={false} /> : <Empty>Changes, bugs and questions the client sends from their portal show up here.</Empty>}
+    </section>
     <div class="grid-2">
       <form method="post" action={`/admin/projects/${p.id}`} class="card stack">
         <h2>Details</h2>
@@ -471,6 +506,7 @@ function OverviewTab({ p, activity, rate, req }: { p: ProjectWithClient; activit
         )}
       </section>
     </div>
+    </>
   );
 }
 
@@ -479,7 +515,7 @@ projectRoutes.post("/:id", async (c) => {
   if (!p) return c.notFound();
   const form = (await c.req.parseBody()) as Form;
   const type = isProjectType(str(form, "type")) ? str(form, "type") : p.type;
-  const status = (str(form, "status") in PROJECT_STATUSES ? str(form, "status") : p.status) as ProjectStatus;
+  const status = (Object.hasOwn(PROJECT_STATUSES, str(form, "status")) ? str(form, "status") : p.status) as ProjectStatus;
   const rate = parseMoneyToCents(str(form, "rate"));
   const start = /^\d{4}-\d{2}-\d{2}$/.test(str(form, "start_date")) ? str(form, "start_date") : null;
   await c.env.DB.prepare(

@@ -3,9 +3,10 @@
  * End-to-end test: runs the real Worker locally (wrangler dev + local D1) against
  * mock Claude and Stripe servers, then drives a browser through a client's whole life:
  *
- *   intake form → admin login → meeting notes → Claude brief → Claude plan → phased quote →
+ *   portal sign-up → admin login → meeting notes → Claude brief → Claude plan → phased quote →
  *   client accepts → pays phase 1 by card → phase 2 starts and is paid by Zelle →
- *   maintenance plan → client subscribes → Stripe webhooks → marketing case study → published
+ *   maintenance plan → client subscribes → client portal (requests, team invites) → Stripe webhooks →
+ *   marketing case study → published
  *
  * Usage: npm run test:e2e   (screenshots land in test-results/e2e/)
  */
@@ -272,11 +273,11 @@ try {
   };
   const shot = (page, name) => page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
 
-  /* ---------- 1. Public site + intake ---------- */
-  step("Public site and intake form");
+  /* ---------- 1. Public site + sign-up ---------- */
+  step("Public site and portal sign-up");
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const pub = await newPage(visitor);
-  for (const path of ["/", "/work", "/work/please-follow-up", "/services", "/process", "/insights"]) {
+  for (const path of ["/", "/work", "/work/please-follow-up", "/services", "/process", "/insights", "/portal/login"]) {
     const r = await pub.goto(BASE + path);
     check(r.status() === 200, `GET ${path} is 200`);
   }
@@ -299,20 +300,55 @@ try {
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/start?type=web_app");
   check((await pub.locator("select[name=type]").inputValue()) === "web_app", "service link preselects the project type");
+  check((await pub.locator("select[name=budget], input[name=budget]").count()) === 0, "start form doesn't ask for a budget");
+  check((await pub.locator(".site-nav a", { hasText: "Sign in" }).count()) === 1, "header offers sign in");
   await pub.click("button[type=submit]");
   check(pub.url().endsWith("/start"), "empty form stays on the page");
   check(await pub.locator(".alert-error").isVisible(), "validation error is shown");
-  await pub.fill("input[name=name]", "Dana Whitfield");
-  await pub.fill("input[name=email]", "dana@example.com");
-  await pub.fill("input[name=company]", "Bright Path Home Care");
-  await pub.fill(
-    "textarea[name=details]",
-    "We need online booking so families can request visits. Staff must log in to see the schedule. Text reminders would be great.",
-  );
-  await pub.selectOption("select[name=budget]", { index: 2 });
+  const fillSignup = async (page, { name, email, company, password }) => {
+    await page.fill("input[name=name]", name);
+    await page.fill("input[name=email]", email);
+    if (company) await page.fill("input[name=company]", company);
+    await page.fill("input[name=password]", password);
+    await page.fill(
+      "textarea[name=details]",
+      "We need online booking so families can request visits. Staff must log in to see the schedule. Text reminders would be great.",
+    );
+  };
+  await fillSignup(pub, { name: "Dana Whitfield", email: "dana@example.com", company: "Bright Path Home Care", password: "short" });
   await pub.click("button[type=submit]");
-  await pub.waitForURL("**/start/thanks");
-  check(await pub.getByText("Got it, thanks").isVisible(), "thank-you page after intake");
+  check(await pub.locator(".alert-error", { hasText: "8 characters" }).isVisible(), "short password is refused");
+  check((await pub.locator("textarea[name=details]").inputValue()).startsWith("We need online booking"), "the form keeps what they wrote");
+  await pub.fill("input[name=password]", "bright-path-2026");
+  await pub.click("button[type=submit]");
+  await pub.waitForURL(/\/portal\/projects\/[^/?]+\?ok=welcome/);
+  const portalProjectUrl = pub.url().split("?")[0];
+  check(await pub.getByText("Your account is ready").isVisible(), "sign-up lands on the project in the portal");
+  check(await pub.locator(".stepper .step-now", { hasText: "Request" }).isVisible(), "project shows it's at the request step");
+  check(await pub.getByText("What you asked for").isVisible(), "project shows what the client asked for");
+  const portalCookie = (await visitor.cookies()).find((c) => c.name === "bo_client");
+  check(portalCookie && portalCookie.httpOnly && portalCookie.secure && portalCookie.sameSite === "Lax", "portal cookie is HttpOnly, Secure and SameSite=Lax");
+  await shot(pub, "01-portal-signup-project");
+  await pub.goto(BASE + "/work");
+  check((await pub.locator(".site-nav a", { hasText: "Your portal" }).count()) === 1, "header links to the portal once signed in");
+  await pub.goto(BASE + "/start?type=dashboard");
+  check(pub.url().endsWith("/portal/projects/new?type=dashboard"), "signed-in Start a project opens the portal's new project form");
+  const anonPortal = await fetch(BASE + "/portal", { redirect: "manual" });
+  check(anonPortal.status === 303 && anonPortal.headers.get("location") === "/portal/login?next=%2Fportal", "portal needs sign-in");
+  const dupCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const dup = await newPage(dupCtx);
+  await dup.goto(BASE + "/start");
+  await fillSignup(dup, { name: "Dana W", email: "DANA@example.com", password: "another-pass-1" });
+  await dup.click("button[type=submit]");
+  check(await dup.locator(".alert-error", { hasText: "already a portal account" }).isVisible(), "the same email can't sign up twice");
+  await dupCtx.close();
+  const nextLogin = await fetch(BASE + "/portal/login", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE },
+    body: "email=dana%40example.com&password=bright-path-2026&next=%2F%2Fevil.example",
+    redirect: "manual",
+  });
+  check(nextLogin.status === 303 && nextLogin.headers.get("location") === "/portal", "sign-in ignores an off-site next link");
 
   /* ---------- 2. Admin login ---------- */
   step("Admin login and security");
@@ -347,7 +383,7 @@ try {
   const projectUrl = admin.url();
   const projectId = projectUrl.split("/").pop();
   await admin.goto(projectUrl + "?tab=requirements");
-  check(await admin.getByText("Website intake form").isVisible(), "intake form became a project note");
+  check(await admin.getByText("Project request from Dana Whitfield").isVisible(), "the portal request became a project note");
   await admin.fill("form[action$='/notes'] input[name=title]", "Discovery call");
   await admin.fill(
     "form[action$='/notes'] textarea[name=body]",
@@ -399,6 +435,9 @@ try {
   await admin.waitForLoadState();
   const quoteLink = await admin.locator(".quote-card .copy-field input").first().inputValue();
   check(/\/p\/[A-Za-z0-9_-]{20,}$/.test(quoteLink), "quote has an unguessable client link");
+  await pub.goto(BASE + "/portal");
+  check(await pub.locator(".todo", { hasText: "is ready" }).isVisible(), "portal overview shows the proposal under Needs you");
+  check((await pub.locator(".todo").getAttribute("href")) === new URL(quoteLink).pathname, "Needs you links to the proposal");
   await shot(admin, "05-quote");
 
   /* ---------- 6. Client accepts and pays ---------- */
@@ -456,6 +495,106 @@ try {
   check(await client.getByText("Your plan is active").isVisible(), "subscription is active after checkout");
   const sub = [...sessions.values()].find((s) => s.mode === "subscription");
   check(sub?.metadata.plan_id && sub.metadata.kind === "maintenance", "subscription checkout carries the plan id");
+
+  /* ---------- 8b. Client portal ---------- */
+  step("Client portal: billing, requests, team");
+  await pub.goto(portalProjectUrl);
+  const docRow = (kind) => pub.locator(".doc-row", { has: pub.locator(".doc-kind", { hasText: new RegExp(`^${kind}$`) }) });
+  check(await docRow("Proposal").locator(".pill", { hasText: "Accepted" }).isVisible(), "project shows the accepted proposal");
+  check((await docRow("Invoice").count()) === 4, "project lists every invoice");
+  check((await docRow("Invoice").locator(".pill", { hasText: "Paid" }).count()) === 2, "both paid invoices show Paid");
+  check(await docRow("Care plan").locator(".pill", { hasText: "Active" }).isVisible(), "project shows the active care plan");
+  check((await pub.locator(".app-card .gantt-row").count()) === 4, "project shows the timeline");
+  await pub.selectOption("form[action$='/requests'] select[name=kind]", "change");
+  await pub.fill("form[action$='/requests'] input[name=title]", "Add Spanish to the booking form");
+  await pub.fill("form[action$='/requests'] textarea[name=body]", "Families keep asking for a Spanish version.");
+  await pub.click("form[action$='/requests'] button[type=submit]");
+  await pub.waitForURL(/\/portal\/requests\/[^/?]+\?ok=request/);
+  const requestUrl = pub.url().split("?")[0];
+  check(await pub.locator(".msg-client", { hasText: "Spanish version" }).isVisible(), "request opens with the client's message");
+  await admin.goto(BASE + "/admin");
+  check(await admin.getByText("Reply: Add Spanish to the booking form").isVisible(), "admin dashboard flags the new request");
+  await admin.goto(BASE + "/admin/requests");
+  await admin.click("text=Add Spanish to the booking form");
+  await admin.waitForURL(/\/admin\/requests\/[^/?]+$/);
+  await admin.fill("form[action$='/reply'] textarea[name=body]", "Yes, we'll add Spanish during the Launch phase.");
+  await admin.click("form[action$='/reply'] button[type=submit]");
+  await admin.waitForLoadState();
+  check(await admin.locator(".flash-ok").isVisible(), "admin reply sent");
+  await admin.goto(projectUrl);
+  check(await admin.locator("a", { hasText: "Add Spanish to the booking form" }).isVisible(), "admin project page lists the request");
+  await pub.goto(requestUrl);
+  check(await pub.locator(".msg-team", { hasText: "Launch phase" }).isVisible(), "client sees the team's reply");
+  check(await pub.locator(".app-head .pill", { hasText: "In progress" }).isVisible(), "request is in progress");
+
+  await pub.goto(BASE + "/portal/team");
+  await pub.fill("form[action='/portal/team/invite'] input[name=name]", "Sam Ortiz");
+  await pub.fill("form[action='/portal/team/invite'] input[name=email]", "sam@example.com");
+  await pub.click("form[action='/portal/team/invite'] button[type=submit]");
+  const inviteLink = await pub.locator(".copy-field input").inputValue();
+  check(/\/portal\/invite\/[A-Za-z0-9_-]{40,}$/.test(inviteLink), "owner gets an unguessable invite link");
+  await shot(pub, "08b-portal-team");
+  const samCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const sam = await newPage(samCtx);
+  await sam.goto(inviteLink);
+  check(await sam.getByText("Join Bright Path Home Care").isVisible(), "invite names the organization");
+  await sam.fill("input[name=password]", "sam-ortiz-pass");
+  await sam.click("button[type=submit]");
+  await sam.waitForURL(/\/portal\?ok=joined/);
+  check((await sam.locator(".proj-card").count()) === 1, "invited teammate sees the same project");
+  await shot(sam, "08b-portal-overview-mobile");
+  check(await sam.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "portal overview fits a phone screen");
+  await sam.goto(requestUrl);
+  check(await sam.locator(".msg-team", { hasText: "Launch phase" }).isVisible(), "teammate sees the request thread");
+  await sam.goto(portalProjectUrl);
+  await shot(sam, "08b-portal-project-mobile");
+  check(await sam.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "portal project page fits a phone screen");
+  await sam.goto(BASE + "/portal/team");
+  check((await sam.locator("form[action='/portal/team/invite']").count()) === 0, "members can't invite people");
+  check((await fetch(inviteLink)).status === 410, "an invite link works only once");
+  const samCookie = (await samCtx.cookies()).find((c) => c.name === "bo_client");
+  const crossPortal = await fetch(BASE + "/portal/account", {
+    method: "POST",
+    headers: { cookie: `bo_client=${samCookie?.value}`, origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded" },
+    body: "name=Hacked",
+    redirect: "manual",
+  });
+  check(crossPortal.status === 403, "cross-site portal POST is blocked");
+
+  const outCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const outsider = await newPage(outCtx);
+  await outsider.goto(BASE + "/start");
+  await fillSignup(outsider, { name: "Lee Park", email: "lee@other.example", company: "Other Co", password: "other-co-pass" });
+  await outsider.click("button[type=submit]");
+  await outsider.waitForURL(/\/portal\/projects\//);
+  check((await outsider.goto(portalProjectUrl)).status() === 404, "another client can't open this project");
+  check((await outsider.goto(requestUrl)).status() === 404, "another client can't open this request");
+  await outsider.goto(BASE + "/portal");
+  check((await outsider.locator(".proj-card").count()) === 1, "another client sees only their own project");
+  await outCtx.close();
+
+  await sam.goto(BASE + "/portal");
+  await sam.click("button:has-text('Sign out')");
+  await sam.waitForURL(/\/portal\/login\?ok=signedout/);
+  check((await fetch(BASE + "/portal", { headers: { cookie: `bo_client=${samCookie?.value}` }, redirect: "manual" })).status === 303, "signing out ends the session");
+  await sam.fill("input[name=email]", "sam@example.com");
+  await sam.fill("input[name=password]", "wrong-password");
+  await sam.click("button[type=submit]");
+  check(await sam.locator(".alert-error").isVisible(), "wrong portal password is refused");
+
+  await admin.goto(projectUrl);
+  const clientHref = await admin.locator(".project-head a[href^='/admin/clients/']").getAttribute("href");
+  await admin.goto(BASE + clientHref);
+  check(await admin.locator("#portal", { hasText: "Sam Ortiz" }).isVisible(), "admin client page lists portal users");
+  await admin.locator("#portal tr", { hasText: "Sam Ortiz" }).locator("button", { hasText: "Reset link" }).click();
+  await admin.waitForLoadState();
+  const resetLink = await admin.locator("#portal .copy-field input").inputValue();
+  check(/\/portal\/reset\/[A-Za-z0-9_-]{40,}$/.test(resetLink), "admin can make a password reset link");
+  await sam.goto(resetLink);
+  await sam.fill("input[name=password]", "sam-new-pass-2");
+  await sam.click("button[type=submit]");
+  await sam.waitForURL(/\/portal\?ok=password/);
+  check((await sam.locator(".proj-card").count()) === 1, "reset link sets a new password and signs in");
 
   /* ---------- 9. Webhooks ---------- */
   step("Stripe webhooks");
@@ -551,6 +690,8 @@ try {
     "/admin/marketing?tab=prospects",
     "/admin/marketing?tab=library",
     "/admin/settings",
+    "/admin/requests",
+    "/admin/requests?tab=all",
     `/admin/projects/${projectId}`,
   ]) {
     const r = await admin.goto(BASE + path);

@@ -50,9 +50,15 @@ function PortalLayout({ c, title, children }: { c: Context<AppEnv>; title: strin
           <header class="portal-header">
             <div class="wrap header-inner">
               <Logo />
-              <span class="muted small">
-                Questions? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-              </span>
+              {c.get("clientUser") ? (
+                <a class="btn btn-small btn-ghost" href="/portal">
+                  Your portal
+                </a>
+              ) : (
+                <span class="muted small">
+                  Questions? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
+                </span>
+              )}
             </div>
           </header>
           <main class="wrap portal-main">{children}</main>
@@ -443,7 +449,8 @@ portalRoutes.post("/i/:token/pay", async (c) => {
   if (!invoice) return c.notFound();
   if (invoice.status !== "open" || !stripeConfigured(c.env)) return c.redirect(`/i/${invoice.token}`, 303);
   const project = await getProjectForPortal(c.env.DB, invoice.project_id);
-  const base = c.env.SITE_URL.replace(/\/$/, "");
+  // Return to the host the client is on, so payment works before and after the domain moves.
+  const base = new URL(c.req.url).origin;
   try {
     const session = await createInvoiceCheckout(c.env, {
       invoiceId: invoice.id,
@@ -596,7 +603,8 @@ portalRoutes.post("/m/:token/subscribe", async (c) => {
   if (!plan) return c.notFound();
   if (plan.status !== "pending" || !stripeConfigured(c.env)) return c.redirect(`/m/${plan.token}`, 303);
   const project = await getProjectForPortal(c.env.DB, plan.project_id);
-  const base = c.env.SITE_URL.replace(/\/$/, "");
+  // Return to the host the client is on, so payment works before and after the domain moves.
+  const base = new URL(c.req.url).origin;
   try {
     const session = await createMaintenanceCheckout(c.env, {
       planId: plan.id,
@@ -636,7 +644,7 @@ portalRoutes.post("/m/:token/manage", async (c) => {
   if (!plan) return c.notFound();
   if (!plan.stripe_customer_id || !stripeConfigured(c.env)) return c.redirect(`/m/${plan.token}`, 303);
   try {
-    const portal = await createBillingPortal(c.env, plan.stripe_customer_id, `${c.env.SITE_URL.replace(/\/$/, "")}/m/${plan.token}`);
+    const portal = await createBillingPortal(c.env, plan.stripe_customer_id, `${new URL(c.req.url).origin}/m/${plan.token}`);
     return c.redirect(portal.url, 303);
   } catch (err) {
     console.error("billing portal failed", err);

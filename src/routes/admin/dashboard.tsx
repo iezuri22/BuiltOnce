@@ -147,7 +147,7 @@ dashboardRoutes.get("/", async (c) => {
     months.push(d.toISOString().slice(0, 7));
   }
 
-  const [collected, outstanding, overdue, mrr, pipeline, revenue, inquiries, waitingQuotes, overdueInvoices, followUps, pastDue, needsMaint, active, activity] =
+  const [collected, outstanding, overdue, mrr, pipeline, revenue, inquiries, waitingQuotes, overdueInvoices, followUps, pastDue, needsMaint, active, activity, waitingRequests] =
     await db.batch([
       db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS v FROM payments WHERE substr(paid_at,1,7) = ?").bind(month),
       db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS v, COUNT(*) AS n FROM invoices WHERE status = 'open'"),
@@ -188,6 +188,12 @@ dashboardRoutes.get("/", async (c) => {
         "SELECT p.*, c.name AS client_name FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.status = 'active' ORDER BY p.start_date LIMIT 12",
       ),
       db.prepare("SELECT * FROM activity ORDER BY id DESC LIMIT 12"),
+      db.prepare(
+        `SELECT r.id, r.title, r.updated_at, p.name AS project_name FROM requests r JOIN projects p ON p.id = r.project_id
+         WHERE r.status IN ('open','in_progress')
+           AND (SELECT m.author FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) = 'client'
+         ORDER BY r.updated_at LIMIT 8`,
+      ),
     ]);
 
   const one = (r: D1Result) => (r.results?.[0] ?? {}) as { v: number; n: number };
@@ -205,6 +211,8 @@ dashboardRoutes.get("/", async (c) => {
     : [];
 
   const attention: { href: string; text: string; meta: string; kind: string }[] = [];
+  for (const r of (waitingRequests.results ?? []) as any[])
+    attention.push({ href: `/admin/requests/${r.id}`, text: `Reply: ${r.title}`, meta: `${r.project_name} · ${formatDate(r.updated_at)}`, kind: "request" });
   for (const r of (inquiries.results ?? []) as any[])
     attention.push({ href: `/admin/projects/${r.id}`, text: `New inquiry: ${r.name}`, meta: formatDate(r.created_at), kind: "inquiry" });
   for (const r of (overdueInvoices.results ?? []) as any[])

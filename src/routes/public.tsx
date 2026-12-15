@@ -4,11 +4,13 @@ import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
 import { PLAYS } from "../content/efficiency";
 import type { AppEnv } from "../env";
-import { notifyOwner } from "../lib/email";
-import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "../lib/requirements";
-import { createProject, findOrCreateClient, logActivity } from "../lib/services";
+import { createClientUser, emailTaken, sameOrigin, startClientSession } from "../lib/accounts";
+import { passwordProblem } from "../lib/passwords";
+import { createClientRecord, submitProjectRequest } from "../lib/portal";
+import { isProjectType } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
+import { ProjectFields, formValues } from "../views/project-form";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -20,6 +22,7 @@ function meta(c: Context<AppEnv>, title: string, description: string, extra: Par
     path: new URL(c.req.url).pathname,
     siteUrl: c.env.SITE_URL,
     settings: c.get("settings"),
+    signedIn: Boolean(c.get("clientUser")),
     ...extra,
   };
 }
@@ -947,12 +950,9 @@ publicRoutes.get("/services", (c) => {
   );
 });
 
-/* ---------------- Start a project (intake) ---------------- */
+/* ---------------- Start a project: create a portal account and send the brief ---------------- */
 
-const BUDGETS = ["Under $2,500", "$2,500 – $5,000", "$5,000 – $10,000", "$10,000 – $25,000", "$25,000+", "Not sure yet"];
-const TIMELINES = ["As soon as possible", "Within 1–2 months", "Within 3–6 months", "Flexible"];
-
-function StartForm({ values, error, type }: { values: Record<string, string>; error?: string; type?: string }) {
+function StartForm({ values, error, type }: { values: Record<string, string>; error?: any; type?: string }) {
   const v = (k: string) => values[k] ?? "";
   return (
     <form method="post" action="/start" class="intake" novalidate>
@@ -961,86 +961,52 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
           {error}
         </p>
       )}
-      <div class="field-row">
+      <div class="intake-part" role="group" aria-labelledby="part-account">
+        <p class="intake-legend" id="part-account">
+          <span class="intake-num">1</span> Your portal account
+        </p>
+        <div class="field-row">
+          <label>
+            Your name
+            <input name="name" required autocomplete="name" value={v("name")} />
+          </label>
+          <label>
+            Work email
+            <input name="email" type="email" required autocomplete="email" value={v("email")} />
+          </label>
+        </div>
+        <div class="field-row">
+          <label>
+            Company or organization <span class="opt">optional</span>
+            <input name="company" autocomplete="organization" value={v("company")} />
+          </label>
+          <label>
+            Phone <span class="opt">optional</span>
+            <input name="phone" type="tel" autocomplete="tel" value={v("phone")} />
+          </label>
+        </div>
         <label>
-          Your name
-          <input name="name" required autocomplete="name" value={v("name")} />
-        </label>
-        <label>
-          Email
-          <input name="email" type="email" required autocomplete="email" value={v("email")} />
-        </label>
-      </div>
-      <div class="field-row">
-        <label>
-          Company or organization <span class="opt">optional</span>
-          <input name="company" autocomplete="organization" value={v("company")} />
-        </label>
-        <label>
-          Phone <span class="opt">optional</span>
-          <input name="phone" type="tel" autocomplete="tel" value={v("phone")} />
-        </label>
-      </div>
-      <label>
-        What kind of project is it?
-        <select name="type">
-          <option value="" selected={!(v("type") || type)}>
-            Not sure yet
-          </option>
-          {Object.entries(PROJECT_TYPES).map(([key, label]) => (
-            <option value={key} selected={(v("type") || type) === key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        What do you want to build or fix?
-        <span class="hint">Paste notes or a rough list, or describe a task that takes too long. Messy is fine.</span>
-        <textarea name="details" rows={7} required>
-          {v("details")}
-        </textarea>
-      </label>
-      <label>
-        What would success look like? <span class="opt">optional</span>
-        <textarea name="goals" rows={3}>
-          {v("goals")}
-        </textarea>
-      </label>
-      <div class="field-row">
-        <label>
-          Budget range
-          <select name="budget">
-            {BUDGETS.map((b) => (
-              <option selected={v("budget") === b}>{b}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Timeline
-          <select name="timeline">
-            {TIMELINES.map((t) => (
-              <option selected={v("timeline") === t}>{t}</option>
-            ))}
-          </select>
+          Choose a password
+          <span class="hint">At least 8 characters. You'll use it to sign in to your portal.</span>
+          <input name="password" type="password" required minlength={8} autocomplete="new-password" />
         </label>
       </div>
-      <label>
-        Current website <span class="opt">optional</span>
-        <input name="website" type="url" placeholder="https://" value={v("website")} />
-      </label>
-      <label>
-        How did you hear about us? <span class="opt">optional</span>
-        <input name="source" value={v("source")} />
-      </label>
+      <div class="intake-part" role="group" aria-labelledby="part-project">
+        <p class="intake-legend" id="part-project">
+          <span class="intake-num">2</span> The project
+        </p>
+        <ProjectFields values={values} type={type} withSource />
+      </div>
       <label class="hp" aria-hidden="true">
         Leave this empty
         <input name="company_url" tabindex={-1} autocomplete="off" />
       </label>
       <button class="btn btn-block" type="submit">
-        Send project details
+        Create account and send
       </button>
-      <p class="muted small">We reply within two business days. Your details are only used to respond to you.</p>
+      <p class="muted small">
+        Already have an account? <a href="/portal/login">Sign in</a>. We reply within two business days.
+      </p>
     </form>
   );
 }
@@ -1048,8 +1014,10 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
 publicRoutes.get("/start", (c) => {
   const s = c.get("settings");
   const type = c.req.query("type");
+  const picked = isProjectType(type) ? type : undefined;
+  if (c.get("clientUser")) return c.redirect(`/portal/projects/new${picked ? `?type=${picked}` : ""}`, 303);
   return c.html(
-    <SiteLayout meta={meta(c, "Start a project", "Tell Built Once about your project and get a requirements brief, timeline and phased quote.")}>
+    <SiteLayout meta={meta(c, "Start a project", "Create your Built Once client portal account and tell us about your project.")}>
       <section class="page-head">
         <div class="wrap start-grid">
           <div>
@@ -1058,13 +1026,16 @@ publicRoutes.get("/start", (c) => {
             <p class="lead muted">No spec needed. Describe the problem in your own words and we'll turn it into a plan.</p>
             <ol class="mini-steps">
               <li>
-                <strong>You send this form.</strong> It takes about three minutes.
+                <strong>Create your portal account</strong> and tell us about the project. About three minutes.
               </li>
               <li>
                 <strong>We talk for 30 minutes</strong> to fill in the gaps.
               </li>
               <li>
-                <strong>You get a proposal</strong>: requirements, a timeline and a fixed price per phase.
+                <strong>Your proposal lands in the portal</strong>: requirements, a timeline and a fixed price per phase.
+              </li>
+              <li>
+                <strong>Bring your team.</strong> Invite colleagues, follow progress, pay invoices and send requests in one place.
               </li>
             </ol>
             <p class="muted small">
@@ -1077,7 +1048,7 @@ publicRoutes.get("/start", (c) => {
               )}
             </p>
           </div>
-          <StartForm values={{}} type={isProjectType(type) ? type : undefined} />
+          <StartForm values={{}} type={picked} />
         </div>
       </section>
     </SiteLayout>,
@@ -1085,17 +1056,29 @@ publicRoutes.get("/start", (c) => {
 });
 
 publicRoutes.post("/start", async (c) => {
-  const form = await c.req.parseBody();
-  const values: Record<string, string> = {};
-  for (const [k, v] of Object.entries(form)) if (typeof v === "string") values[k] = v.trim().slice(0, 10000);
+  if (!sameOrigin(c)) return c.text("Cross-site request blocked.", 403);
+  if (c.get("clientUser")) return c.redirect("/portal/projects/new", 303);
+  const values = formValues(await c.req.parseBody());
+  const password = values.password ?? "";
+  delete values.password;
 
   // Honeypot: bots fill every field. Pretend it worked.
   if (values.company_url) return c.redirect("/start/thanks", 303);
 
-  let error: string | undefined;
+  const db = c.env.DB;
+  let error: any;
   if (!values.name) error = "Please add your name.";
-  else if (!values.email || !isEmail(values.email)) error = "Please add a valid email so we can reply.";
+  else if (!values.email || !isEmail(values.email)) error = "Please add a valid email.";
+  else if (passwordProblem(password, values.email)) error = passwordProblem(password, values.email);
   else if (!values.details || values.details.length < 10) error = "Please tell us a little about the project.";
+  else if (await emailTaken(db, values.email))
+    error = (
+      <>
+        There's already a portal account for {values.email}.{" "}
+        <a href={`/portal/login?email=${encodeURIComponent(values.email)}&next=${encodeURIComponent("/portal/projects/new")}`}>Sign in</a> to start a
+        new project.
+      </>
+    );
 
   if (error) {
     return c.html(
@@ -1111,53 +1094,30 @@ publicRoutes.post("/start", async (c) => {
     );
   }
 
-  const db = c.env.DB;
-  // No type picked: guess one from what they wrote.
-  const type = isProjectType(values.type) ? values.type : extractRequirementsHeuristic(`${values.details}\n${values.goals ?? ""}`).suggested_type;
-  const client = await findOrCreateClient(db, {
+  const clientId = await createClientRecord(db, {
     name: values.name,
     email: values.email,
     company: values.company,
     phone: values.phone,
     website: values.website,
-    source: values.source || "Website form",
+    source: values.source || "Website",
   });
-  const label = PROJECT_TYPES[type].replace(/ \/.*$/, "");
-  const projectName = `${values.company || values.name} — ${label}`;
-  const projectId = await createProject(db, {
-    clientId: client.id,
-    name: projectName,
-    type,
-    status: "inquiry",
-    summary: clampText(values.details.split(/\n/)[0], 280),
-    budget: values.budget,
-    desiredTimeline: values.timeline,
+  let userId: string;
+  try {
+    userId = await createClientUser(db, { clientId, name: values.name, email: values.email, password, role: "owner" });
+  } catch {
+    // The same email signed up twice at once: keep the first account.
+    await db.prepare("DELETE FROM clients WHERE id = ?").bind(clientId).run();
+    return c.redirect(`/portal/login?email=${encodeURIComponent(values.email)}`, 303);
+  }
+  const projectId = await submitProjectRequest(c, {
+    clientId,
+    company: values.company || null,
+    person: { name: values.name, email: values.email },
+    values,
   });
-  const noteBody = [
-    values.details,
-    values.goals && `\nGoals: ${values.goals}`,
-    `\nBudget: ${values.budget || "—"}`,
-    `Timeline: ${values.timeline || "—"}`,
-    values.website && `Website: ${values.website}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const req = extractRequirementsHeuristic(noteBody);
-  await db.batch([
-    db.prepare("INSERT INTO notes (id, project_id, kind, title, body) VALUES (?, ?, 'intake', 'Website intake form', ?)").bind(crypto.randomUUID(), projectId, noteBody),
-    db
-      .prepare("UPDATE projects SET requirements_json = ?, requirements_source = 'heuristic', requirements_updated_at = ? WHERE id = ?")
-      .bind(JSON.stringify({ ...req, suggested_type: type }), nowIso(), projectId),
-  ]);
-  await logActivity(db, projectId, "inquiry", `New inquiry from ${values.name}${values.company ? ` (${values.company})` : ""}`);
-  c.executionCtx.waitUntil(
-    notifyOwner(
-      c.env,
-      `New inquiry: ${projectName}`,
-      `${values.name} <${values.email}>\nBudget: ${values.budget}\nTimeline: ${values.timeline}\n\n${values.details}\n\nOpen: ${c.env.SITE_URL}/admin/projects/${projectId}`,
-    ),
-  );
-  return c.redirect("/start/thanks", 303);
+  await startClientSession(c, userId);
+  return c.redirect(`/portal/projects/${projectId}?ok=welcome`, 303);
 });
 
 publicRoutes.get("/start/thanks", (c) => {
