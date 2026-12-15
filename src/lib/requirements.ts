@@ -1,0 +1,274 @@
+import { z } from "zod";
+import { clampText, lines } from "./util";
+
+export const PROJECT_TYPES = {
+  website: "Website",
+  web_app: "Web app / portal",
+  mobile_app: "Mobile app",
+  dashboard: "Dashboard / reporting",
+  automation: "Automation / integration",
+  ai_tool: "AI tool",
+  other: "Something else",
+} as const;
+export type ProjectType = keyof typeof PROJECT_TYPES;
+
+export function isProjectType(v: unknown): v is ProjectType {
+  return typeof v === "string" && v in PROJECT_TYPES;
+}
+
+export const PRIORITIES = ["must", "should", "could"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+export const RequirementsSchema = z.object({
+  summary: z.string().describe("One or two plain sentences: what the client wants built and why."),
+  goals: z.array(z.string()).describe("Business outcomes the client wants."),
+  users: z.array(z.string()).describe("Who will use it (roles), e.g. 'office staff', 'patients'."),
+  features: z
+    .array(
+      z.object({
+        title: z.string().describe("Short feature name, 2-8 words."),
+        detail: z.string().describe("One sentence on what it does. Empty string if nothing more is known."),
+        priority: z.enum(PRIORITIES),
+      }),
+    )
+    .describe("Features. 'must' = stated as required, 'should' = wanted, 'could' = nice to have / later."),
+  integrations: z.array(z.string()).describe("Other systems it must connect to (e.g. Stripe, Google Calendar)."),
+  constraints: z.array(z.string()).describe("Budget, deadline, compliance, platform or technology constraints."),
+  risks: z.array(z.string()).describe("Risks or concerns raised or clearly implied."),
+  questions: z.array(z.string()).describe("Open questions to ask the client before quoting."),
+  suggested_type: z.enum(Object.keys(PROJECT_TYPES) as [ProjectType, ...ProjectType[]]),
+});
+export type Requirements = z.infer<typeof RequirementsSchema>;
+export type Feature = Requirements["features"][number];
+
+export function emptyRequirements(): Requirements {
+  return {
+    summary: "",
+    goals: [],
+    users: [],
+    features: [],
+    integrations: [],
+    constraints: [],
+    risks: [],
+    questions: [],
+    suggested_type: "other",
+  };
+}
+
+export function parseStoredRequirements(json: string | null | undefined): Requirements | null {
+  if (!json) return null;
+  try {
+    const parsed = RequirementsSchema.safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Heuristic extraction: works with no API key, instant and free.      */
+/* Claude does a much better job (see ai.ts); this is the fallback.    */
+/* ------------------------------------------------------------------ */
+
+const KNOWN_INTEGRATIONS = [
+  "Stripe", "PayPal", "Square", "QuickBooks", "Xero", "Shopify", "WordPress", "Wix", "Squarespace", "Webflow",
+  "Google Calendar", "Google Sheets", "Google Drive", "Google Analytics", "Gmail", "Outlook", "Microsoft 365",
+  "Teams", "SharePoint", "Excel", "Salesforce", "HubSpot", "Mailchimp", "Constant Contact", "Zoom", "Slack",
+  "Twilio", "Airtable", "Notion", "Zapier", "Make", "DocuSign", "Calendly", "Acuity", "Power BI", "Tableau",
+  "Smartsheet", "Supabase", "Firebase", "Apple Health", "HealthKit", "Instagram", "Facebook", "TikTok",
+  "LinkedIn", "YouTube", "OpenAI", "Claude", "ADP", "Gusto", "UKG", "Epic", "Kantime", "WellSky", "HHAeXchange",
+];
+
+const USER_ROLES = [
+  "admin", "admins", "administrator", "staff", "employees", "employee", "client", "clients", "customer",
+  "customers", "patient", "patients", "member", "members", "volunteer", "volunteers", "student", "students",
+  "parent", "parents", "teacher", "teachers", "manager", "managers", "caregiver", "caregivers", "nurse", "nurses",
+  "coordinator", "coordinators", "donor", "donors", "vendor", "vendors", "driver", "drivers", "coach", "coaches",
+  "visitor", "visitors", "owner", "owners", "team", "leadership", "executives", "field staff", "case managers",
+];
+
+const TYPE_SIGNALS: [ProjectType, RegExp][] = [
+  ["mobile_app", /\b(app store|play store|iphone|ios|android|mobile app|phone app|push notification)/i],
+  ["dashboard", /\b(dashboard|kpi|metrics|report(s|ing)?|analytics|power bi|tableau|scorecard)\b/i],
+  ["ai_tool", /\b(ai|chat ?bot|gpt|claude|llm|machine learning|summari[sz]e|assistant)\b/i],
+  ["automation", /\b(automat\w*|zapier|workflow|sync|integrat\w*|spreadsheet|manual(ly)? (entry|process))\b/i],
+  ["web_app", /\b(portal|log ?in|sign ?in|accounts?|platform|web app|database|booking|scheduling|crm)\b/i],
+  ["website", /\b(website|landing page|seo|home ?page|web ?site|pages|redesign)\b/i],
+];
+
+const QUESTION = /\?\s*$/;
+const MUST = /\b(must|need(s|ed)?|required|requirement|has to|have to|critical|non-negotiable)\b/i;
+const SHOULD = /\b(should|want(s|ed)?|would like|looking for|hoping|able to|ability to|allow|let (them|users|clients|people|staff))\b/i;
+const COULD = /\b(nice to have|maybe|eventually|later|phase 2|future|someday|if possible|could|bonus)\b/i;
+const GOAL = /\b(goal|so that|in order to|increase|reduce|grow|improve|save time|more (leads|clients|customers|sales|bookings)|less time|faster|streamline|replace)\b/i;
+const CONSTRAINT = /(\$\s?\d|\b(budget|deadline|by (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|launch|go[- ]live|weeks?|months?|hipaa|compliance|compliant|ada|accessib\w*|wcag|gdpr|security|must run on|existing (system|site|domain)|domain|hosting)\b)/i;
+const RISK = /\b(risk|concern(ed)?|worried|worry|problem|issue|legacy|migrat\w*|unclear|depends on|blocked|tight|burned|failed|slow)\b/i;
+const FEATURE_HINT = /\b(feature|page|form|portal|log ?in|upload|download|notification|reminder|email|text|sms|calendar|schedul\w*|book\w*|pay\w*|invoice|report|dashboard|search|filter|profile|account|checkout|cart|chat|message|map|export|import|track\w*|approve|sign|onboard\w*)\b/i;
+
+function splitSentences(text: string): string[] {
+  const out: string[] = [];
+  for (const line of lines(text)) {
+    // Keep "Label: value" lines whole; otherwise split on sentence boundaries.
+    for (const part of line.split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/)) {
+      const s = part.trim();
+      if (s.length >= 3) out.push(s);
+    }
+  }
+  return out;
+}
+
+function cleanSentence(s: string): string {
+  return s
+    .replace(/^(we|they|she|he|client|i)\s+(really\s+)?(would like|want|need|needs|wants|must have|should have)\s+(to\s+)?/i, "")
+    .replace(/^(it|the (site|app|system|tool))\s+(should|must|needs to|has to)\s+/i, "")
+    .replace(/^(must|should|need to|needs to)\s+/i, "")
+    .replace(/[.;:]+$/, "")
+    .trim();
+}
+
+function featureTitle(s: string): string {
+  const cleaned = cleanSentence(s).replace(/^(a|an|the)\s+/i, "");
+  const words = cleaned.split(/\s+/).slice(0, 8).join(" ");
+  const title = words.charAt(0).toUpperCase() + words.slice(1);
+  return clampText(title, 60);
+}
+
+function uniq(items: string[], max = 12): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    const key = item.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function guessProjectType(text: string): ProjectType {
+  let best: ProjectType = "other";
+  let bestScore = 0;
+  for (const [type, re] of TYPE_SIGNALS) {
+    const matches = text.match(new RegExp(re.source, "gi"));
+    const score = matches ? matches.length : 0;
+    if (score > bestScore) {
+      best = type;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+export function extractRequirementsHeuristic(text: string): Requirements {
+  const sentences = splitSentences(text);
+  const req = emptyRequirements();
+  const goals: string[] = [];
+  const constraints: string[] = [];
+  const risks: string[] = [];
+  const questions: string[] = [];
+  const features: Feature[] = [];
+
+  for (const s of sentences) {
+    const labelled = /^([A-Za-z ]{2,30}):\s*(.+)$/.exec(s);
+    const label = labelled?.[1].toLowerCase() ?? "";
+    const value = labelled?.[2] ?? s;
+
+    if (QUESTION.test(s) || /^(q|question|open question|tbd|todo)\b/i.test(label)) {
+      questions.push(value.replace(/^(q|question)\s*[:-]\s*/i, ""));
+      continue;
+    }
+    if (/budget|timeline|deadline|launch|constraint/.test(label) || (CONSTRAINT.test(s) && !FEATURE_HINT.test(s))) {
+      constraints.push(labelled ? `${labelled[1].trim()}: ${value}` : value);
+      if (!RISK.test(s)) continue;
+    }
+    if (/risk|concern/.test(label) || RISK.test(s)) {
+      risks.push(value);
+      if (!MUST.test(s) && !FEATURE_HINT.test(s)) continue;
+    }
+    if (/goal|objective|outcome|why/.test(label) || (GOAL.test(s) && !MUST.test(s))) {
+      goals.push(cleanSentence(value));
+      continue;
+    }
+    if (MUST.test(s) || SHOULD.test(s) || COULD.test(s) || FEATURE_HINT.test(s) || /feature|requirement|scope/.test(label)) {
+      const priority: Priority = COULD.test(s) ? "could" : MUST.test(s) ? "must" : "should";
+      features.push({ title: featureTitle(value), detail: clampText(value, 240), priority });
+    }
+  }
+
+  const lower = " " + text.toLowerCase() + " ";
+  req.integrations = KNOWN_INTEGRATIONS.filter((name) =>
+    new RegExp(`\\b${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower),
+  );
+  req.users = uniq(
+    USER_ROLES.filter((role) => new RegExp(`\\b${role}\\b`, "i").test(text)).map((r) => r.replace(/s$/, "") + "s"),
+    8,
+  ).map((r) => r.replace(/ss$/, "s").replace(/staffs$/, "staff").replace(/leaderships$/, "leadership").replace(/teams$/, "team"));
+
+  req.goals = uniq(goals, 8);
+  req.constraints = uniq(constraints, 10);
+  req.risks = uniq(risks, 8);
+  req.questions = uniq(questions, 12);
+  const seenTitles = new Set<string>();
+  req.features = features
+    .filter((f) => {
+      const k = f.title.toLowerCase();
+      if (seenTitles.has(k)) return false;
+      seenTitles.add(k);
+      return true;
+    })
+    .slice(0, 25);
+  req.suggested_type = guessProjectType(text);
+
+  const firstMeaningful = sentences.find((s) => s.length > 30 && !QUESTION.test(s)) ?? sentences[0] ?? "";
+  req.summary = clampText(firstMeaningful.replace(/^([A-Za-z ]{2,30}):\s*/, ""), 280);
+
+  if (req.features.length === 0 && req.questions.length === 0) {
+    req.questions.push("What are the three things this must do on day one?");
+  }
+  if (!req.constraints.some((c) => /budget|\$/i.test(c))) req.questions.push("What budget range are you working with?");
+  if (!req.constraints.some((c) => /deadline|launch|by |week|month|go[- ]live/i.test(c)))
+    req.questions.push("Is there a date this needs to be live by?");
+  req.questions = uniq(req.questions, 12);
+  return req;
+}
+
+/* ------------------------------------------------------------------ */
+/* Plain-text form <-> structured requirements (for editing in admin). */
+/* ------------------------------------------------------------------ */
+
+export function featuresToText(features: Feature[]): string {
+  return features
+    .map((f) => `${f.priority}: ${f.title}${f.detail && f.detail !== f.title ? " — " + f.detail : ""}`)
+    .join("\n");
+}
+
+export function featuresFromText(text: string): Feature[] {
+  return lines(text).map((line) => {
+    const m = /^(must|should|could)\s*[:-]\s*(.*)$/i.exec(line);
+    const priority = (m ? m[1].toLowerCase() : "should") as Priority;
+    const rest = m ? m[2] : line;
+    const [title, ...detail] = rest.split(/\s+[—–-]{1,2}\s+/);
+    return { title: clampText(title.trim(), 80), detail: detail.join(" — ").trim(), priority };
+  });
+}
+
+export function requirementsToMarkdown(req: Requirements): string {
+  const section = (title: string, items: string[]) =>
+    items.length ? `## ${title}\n${items.map((i) => `- ${i}`).join("\n")}\n` : "";
+  const byPriority = (p: Priority) => req.features.filter((f) => f.priority === p).map((f) => f.title + (f.detail ? ` — ${f.detail}` : ""));
+  return [
+    req.summary,
+    section("Goals", req.goals),
+    section("Users", req.users),
+    section("Must have", byPriority("must")),
+    section("Should have", byPriority("should")),
+    section("Nice to have", byPriority("could")),
+    section("Integrations", req.integrations),
+    section("Constraints", req.constraints),
+    section("Risks", req.risks),
+    section("Open questions", req.questions),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

@@ -1,0 +1,165 @@
+# Built Once
+
+The freelance site and back office for [builtonce.org](https://builtonce.org).
+
+The public side is the portfolio, services, a project intake form and published case studies. The private side (`/admin`) runs each job end to end:
+
+1. **Requirements.** Paste meeting notes, call transcripts or email threads. Claude turns them into a brief: goals, must/should/could features, users, integrations, constraints, risks and open questions.
+2. **Plan and timeline.** Claude drafts phases with hours. Each phase is priced at hours × your rate, rounded to $50, and laid out on a week-by-week timeline. Everything stays editable.
+3. **Quote.** Send the client a proposal link. They read it, type their name to accept, and get one invoice per phase.
+4. **Payment.** Clients pay by card through Stripe Checkout. You can also record Zelle, check or cash payments yourself. The first phase is due on acceptance; each later invoice opens when you start that phase.
+5. **Maintenance.** Offer a monthly plan (Care, Grow or Partner) by link. Stripe bills it every month, and the dashboard shows monthly recurring revenue (MRR) and payment problems.
+6. **Marketing.** Draft case studies, articles, LinkedIn and Instagram posts, client emails, referral requests and cold outreach from your real projects. Publish case studies and articles to `/insights`. Track prospects through a simple pipeline with follow-up dates.
+
+Every Claude feature has a non-AI fallback, so the site runs without an Anthropic key. Stripe and email are optional too.
+
+## Stack
+
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/) with static assets, and [D1](https://developers.cloudflare.com/d1/) (SQLite) for data
+- [Hono](https://hono.dev/) with server-rendered JSX, plus a little plain JavaScript in `public/js/admin.js`
+- Anthropic TypeScript SDK with structured outputs (`src/lib/ai.ts`)
+- Stripe over plain `fetch` (`src/lib/stripe.ts`), with no SDK
+- Resend for notification emails (`src/lib/email.ts`)
+
+```
+src/
+  index.tsx            app entry, security headers, error pages
+  routes/public.tsx    home, /work, /services, /start (intake), /insights, sitemap
+  routes/portal.tsx    client links (/p, /i, /m) and the Stripe webhook
+  routes/admin/        dashboard, projects, clients, billing, marketing, settings
+  lib/                 auth, AI, Stripe, planning, requirements, services (DB writes)
+  content/portfolio.ts portfolio entries (edit this to change the work pages)
+migrations/            D1 schema
+public/                CSS, JS, images
+tests/unit/            vitest
+tests/e2e/run.mjs      full browser run against a local Worker, with mock Claude and Stripe
+```
+
+## Run it locally
+
+Needs Node 20 or newer.
+
+```bash
+npm install
+```
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+Edit `.dev.vars` and set `ADMIN_PASSWORD` (at least 8 characters) and `SESSION_SECRET` (any long random string).
+
+```bash
+npm run db:migrate:local
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:8787. Sign in at http://localhost:8787/admin.
+
+To try Claude drafting locally, add `ANTHROPIC_API_KEY` to `.dev.vars`. To try card payments, add a Stripe **test** key (`sk_test_...`).
+
+## Tests
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run test:e2e
+```
+
+The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude and Stripe servers. It needs Playwright with Chromium. It walks the whole flow: intake, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
+
+## Deploy to Cloudflare
+
+You need a free Cloudflare account.
+
+**1. Sign in and create the database.**
+
+```bash
+npx wrangler login
+```
+
+```bash
+npx wrangler d1 create builtonce
+```
+
+Copy the `database_id` it prints into `wrangler.toml`, replacing the zeros.
+
+```bash
+npm run db:migrate:remote
+```
+
+**2. Set secrets.** Each command prompts for the value.
+
+```bash
+npx wrangler secret put ADMIN_PASSWORD
+```
+
+```bash
+npx wrangler secret put SESSION_SECRET
+```
+
+Optional, add these when you're ready:
+
+| Secret | What it turns on |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Claude drafting for briefs, plans and marketing |
+| `STRIPE_SECRET_KEY` | Card payments and monthly maintenance billing |
+| `STRIPE_WEBHOOK_SECRET` | Marks invoices and plans paid automatically (see below) |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | An email to you on new inquiries, acceptances and payments |
+
+**3. Deploy.**
+
+```bash
+npm run deploy
+```
+
+Wrangler prints a `*.workers.dev` URL. Check it, sign in to `/admin`, and look at **Settings → Connections**. It shows which pieces are connected.
+
+**4. Point builtonce.org at it.** The domain currently points at GitHub Pages.
+
+1. In Cloudflare, add the site `builtonce.org` and switch the domain's nameservers at your registrar to the two Cloudflare gives you.
+2. Once the domain is active in Cloudflare, open **Workers & Pages → builtonce → Settings → Domains & Routes** and add `builtonce.org` and `www.builtonce.org` as custom domains.
+3. In the GitHub repo settings, turn off GitHub Pages so it stops claiming the domain.
+
+> **Don't merge this branch into `main` until step 4 is done.** This branch removes the old GitHub Pages files, so merging first would take the current site down.
+
+### Stripe
+
+1. In the Stripe dashboard, go to **Developers → Webhooks → Add endpoint**.
+2. URL: `https://builtonce.org/api/stripe/webhook`
+3. Events:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `invoice.paid`
+   - `invoice.payment_failed`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+4. Copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
+5. Turn on the **customer portal** (Settings → Billing → Customer portal) so maintenance clients can update their card or cancel.
+
+Test with a `sk_test_` key and Stripe's test cards first, then switch both secrets to live values.
+
+### Email (Resend)
+
+Create a Resend account, verify `builtonce.org` as a sending domain (it gives you DNS records to add in Cloudflare), and set `RESEND_API_KEY`, `NOTIFY_EMAIL` (where you want alerts) and `FROM_EMAIL` (for example `Built Once <hello@builtonce.org>`).
+
+## Settings you can change in /admin
+
+**Settings** holds your business details and contact email, booking link, social links, hourly rate (default $100), payment terms and instructions (Zelle, check), quote terms, the maintenance tiers (Care $149, Grow $349 and Partner $749 a month to start), and the brand voice Claude writes in. Changes apply right away.
+
+## Portfolio
+
+Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/img/work/`. Numbers on the case pages were counted from each project's repository. Projects built at a day job say so without naming the employer or client. To add a project, add an entry to that file. `featured: true` puts it on the home page.
+
+## Claude
+
+Claude calls go through `src/lib/ai.ts`. They use structured outputs, so responses are checked against a schema before anything is saved. They also turn on server-side refusal fallbacks (`fallbacks: "default"`): if the main model declines a request, the API retries it on a fallback model. To turn that off, remove the `betas` and `fallbacks` fields in `structured()`.

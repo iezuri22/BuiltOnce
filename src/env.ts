@@ -1,0 +1,21 @@
+import type { Settings } from "./lib/settings";
+
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  SITE_URL: string;
+  ADMIN_PASSWORD?: string;
+  SESSION_SECRET?: string;
+  ANTHROPIC_API_KEY?: string;
+  /** Only for tests / proxies. Leave unset in production. */
+  ANTHROPIC_BASE_URL?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Only for tests. Leave unset in production. */
+  STRIPE_API_BASE?: string;
+  RESEND_API_KEY?: string;
+  NOTIFY_EMAIL?: string;
+  FROM_EMAIL?: string;
+}
+
+export type AppEnv = { Bindings: Env; Variables: { settings: Settings } };

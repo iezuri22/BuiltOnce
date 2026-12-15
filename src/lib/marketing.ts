@@ -1,0 +1,169 @@
+import type { ContentKind, MarketingDraft } from "./ai";
+import type { Settings } from "./settings";
+
+/** Facts that feed a marketing draft, whether it comes from Claude or the built-in templates. */
+export interface MarketingFacts {
+  name: string;
+  tagline?: string;
+  audience?: string;
+  problem?: string;
+  solution?: string;
+  features?: string[];
+  stack?: string[];
+  link?: string;
+  /** For outreach: the prospect. */
+  prospectName?: string;
+  prospectCompany?: string;
+  prospectNotes?: string;
+}
+
+export function factsToText(f: MarketingFacts): string {
+  return [
+    `Name: ${f.name}`,
+    f.tagline && `Summary: ${f.tagline}`,
+    f.audience && `Who it's for: ${f.audience}`,
+    f.problem && `Problem: ${f.problem}`,
+    f.solution && `What was built: ${f.solution}`,
+    f.features?.length && `Features:\n${f.features.map((x) => `- ${x}`).join("\n")}`,
+    f.stack?.length && `Built with: ${f.stack.join(", ")}`,
+    f.link && `Link: ${f.link}`,
+    f.prospectName && `Prospect: ${f.prospectName}${f.prospectCompany ? ` at ${f.prospectCompany}` : ""}`,
+    f.prospectNotes && `Notes on prospect: ${f.prospectNotes}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function list(items: string[] | undefined, max = 5): string {
+  return (items ?? []).slice(0, max).map((i) => `- ${i}`).join("\n");
+}
+
+function lowerFirst(s: string | undefined): string {
+  if (!s) return "";
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
+
+/** Deterministic drafts for when Claude isn't configured. Good starting points, meant to be edited. */
+export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Settings): MarketingDraft {
+  const site = "builtonce.org";
+  const sign = `— ${settings.owner_name.split(" ")[0]}`;
+  switch (kind) {
+    case "case_study":
+      return {
+        title: `${f.name}: ${f.tagline ?? "case study"}`,
+        body: [
+          "## The challenge",
+          f.problem ?? `${f.audience ? `For ${f.audience}, ` : ""}the old way of working was slow and hard to keep track of.`,
+          "",
+          "## What I built",
+          f.solution ?? `${f.name} — ${lowerFirst(f.tagline)}.`,
+          "",
+          "## How it works",
+          list(f.features, 6),
+          "",
+          f.stack?.length ? `**Built with:** ${f.stack.join(", ")}` : "",
+          "",
+          "## Results so far",
+          `${f.name} is in use today. If your team is dealing with something similar, [let's talk](/start).`,
+        ].join("\n"),
+      };
+    case "article":
+      return {
+        title: `What I learned building ${f.name}`,
+        body: [
+          `When I started on ${f.name}, the goal was simple: ${lowerFirst(f.tagline ?? "make a messy process easy")}.`,
+          "",
+          "## Start with the problem, not the tech",
+          f.problem ?? "Before writing code, I wrote down exactly what was slowing people down.",
+          "",
+          "## Build the smallest thing that removes the pain",
+          list(f.features, 4),
+          "",
+          "## Keep it running",
+          "Software isn't done at launch. Monitoring, updates and small improvements every month keep it useful.",
+          "",
+          `Thinking about something like this for your business? [Tell me about it](/start).`,
+        ].join("\n"),
+      };
+    case "linkedin":
+      return {
+        title: `LinkedIn: ${f.name}`,
+        body: [
+          `${f.problem ? f.problem.split(".")[0] + "." : `Shipped: ${f.name}.`}`,
+          "",
+          `So I built ${f.name}${f.tagline ? ` — ${lowerFirst(f.tagline)}` : ""}.`,
+          "",
+          f.features?.length ? `What it does:\n${list(f.features, 4)}` : "",
+          "",
+          `If your team is still doing this by hand, I'd love to hear about it. More at ${site}.`,
+          "",
+          "#buildinpublic #smallbusiness #software",
+        ]
+          .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
+          .join("\n"),
+      };
+    case "instagram":
+      return {
+        title: `Instagram: ${f.name}`,
+        body: [
+          `New build: ${f.name} ✨`,
+          f.tagline ?? "",
+          "",
+          (f.features ?? []).slice(0, 3).map((x) => `→ ${x}`).join("\n"),
+          "",
+          "Need something built? Link in bio.",
+          "",
+          "#webdesign #appdevelopment #smallbusiness #freelancedeveloper #nocodelimits #builtonce",
+        ].join("\n"),
+      };
+    case "email":
+      return {
+        title: `Something new I built: ${f.name}`,
+        body: [
+          "Hi there,",
+          "",
+          `Quick note to share something I recently built: ${f.name}${f.tagline ? ` — ${lowerFirst(f.tagline)}` : ""}.`,
+          "",
+          f.features?.length ? `A few things it does:\n${list(f.features, 4)}` : "",
+          "",
+          "If you've got a project on your list for next quarter (a website, an app, a dashboard or just a process that eats too much time), reply to this email. I'm booking new work now.",
+          "",
+          sign,
+          site,
+        ].join("\n"),
+      };
+    case "referral":
+      return {
+        title: `A quick favor?`,
+        body: [
+          `Hi ${f.prospectName ?? "there"},`,
+          "",
+          `It was great working with you on ${f.name}. If you've been happy with how it turned out, would you be open to either of these?`,
+          "",
+          "1. A two- or three-sentence testimonial I can share on my site, or",
+          "2. An intro to one person who could use help with their website, app or systems.",
+          "",
+          "Either one helps a lot. And if anything about the project could have gone better, I'd like to hear that too.",
+          "",
+          "Thank you!",
+          sign,
+        ].join("\n"),
+      };
+    case "outreach":
+      return {
+        title: `Idea for ${f.prospectCompany || f.prospectName || "your team"}`,
+        body: [
+          `Hi ${f.prospectName?.split(" ")[0] ?? "there"},`,
+          "",
+          `I'm ${settings.owner_name}. I build websites, apps and dashboards for small teams.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
+          "",
+          `One idea: I recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
+          "",
+          "Open to a 15-minute call next week to see if it's a fit?",
+          "",
+          sign,
+          site,
+        ].join("\n"),
+      };
+  }
+}

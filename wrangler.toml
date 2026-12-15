@@ -1,0 +1,22 @@
+name = "builtonce"
+main = "src/index.tsx"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Static files (CSS, JS, images) are served straight from ./public.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "builtonce"
+# Run `npx wrangler d1 create builtonce` and paste the id it prints here.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+SITE_URL = "https://builtonce.org"
+
+[observability]
+enabled = true
