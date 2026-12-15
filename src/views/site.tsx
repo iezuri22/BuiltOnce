@@ -73,7 +73,7 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
   const nav = [
     ["/work", "Work"],
     ["/services", "Services"],
-    ["/#process", "Process"],
+    ["/process", "Process"],
     ["/insights", "Insights"],
   ];
   return (
@@ -125,6 +125,7 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
                 <p class="footer-label">Site</p>
                 <a href="/work">Work</a>
                 <a href="/services">Services</a>
+                <a href="/process">Process</a>
                 <a href="/insights">Insights</a>
                 <a href="/start">Start a project</a>
               </div>

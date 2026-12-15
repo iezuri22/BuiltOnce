@@ -1618,6 +1618,7 @@ html:has(.app-sheet[open]) {
   color: var(--accent-text);
 }
 
+.process h2,
 .process h3 {
   margin: 0 0 6px;
   font-size: 1.35rem;

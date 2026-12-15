@@ -276,7 +276,7 @@ try {
   step("Public site and intake form");
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const pub = await newPage(visitor);
-  for (const path of ["/", "/work", "/work/please-follow-up", "/services", "/insights"]) {
+  for (const path of ["/", "/work", "/work/please-follow-up", "/services", "/process", "/insights"]) {
     const r = await pub.goto(BASE + path);
     check(r.status() === 200, `GET ${path} is 200`);
   }
@@ -289,6 +289,12 @@ try {
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   check((await pub.locator("#efficiency .play").count()) === 6, "home shows six efficiency plays");
+  check((await pub.locator("#process, .service-rows, .tiers").count()) === 0, "home leaves process, services and plans to their own pages");
+  await pub.goto(BASE + "/process");
+  check((await pub.locator(".process li").count()) === 5 && (await pub.locator(".hero-card").count()) === 1, "process page shows the steps and an example proposal");
+  check((await pub.locator(".hp-price").count()) === 0 && !/\$\d/.test(await pub.locator(".hero-card").innerText()), "example proposal shows no prices");
+  check((await pub.locator(".site-nav a[aria-current=page]").innerText()) === "Process", "nav marks Process as the current page");
+  await pub.goto(BASE + "/");
   await pub.click("#efficiency .review-offer a");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/start?type=web_app");

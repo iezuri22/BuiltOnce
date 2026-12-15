@@ -352,7 +352,7 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
             <span>Book a call</span>
           </a>
         ) : (
-          <a href="/#process">
+          <a href="/process">
             <span class="hs-glyph">
               <Glyph d={GLYPHS.process} />
             </span>
@@ -397,9 +397,6 @@ function ServiceRows({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
 
 publicRoutes.get("/", (c) => {
   const s = c.get("settings");
-  const featured = PORTFOLIO.filter((p) => p.featured).slice(0, 4);
-  const work = featured.length >= 2 ? featured : PORTFOLIO.slice(0, 4);
-  // The intro shows the flagship's main screen; its card further down uses its second screen.
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
       <section class="hero">
@@ -452,64 +449,6 @@ publicRoutes.get("/", (c) => {
       </section>
 
       <EfficiencySection tint />
-
-      {work.length > 0 && (
-        <section class="section">
-          <div class="wrap">
-            <SectionHead eyebrow="Selected work" title="Recent projects" intro="Real software, in use by the people it was built for." />
-            <div class="work-grid">
-              {work.map((item, i) => (
-                <WorkCard item={item} num={i + 1} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section class="section section-tint">
-        <div class="wrap">
-          <SectionHead
-            eyebrow="What I do"
-            title="Services"
-            intro="One person who learns the business, builds the thing and sticks around."
-          />
-          <ServiceRows />
-        </div>
-      </section>
-
-      <section class="section" id="process">
-        <div class="wrap plan-grid">
-          <div>
-            <SectionHead eyebrow="Process" title="How it works" />
-            <ol class="process">
-              {PROCESS.map(([title, body], i) => (
-                <li>
-                  <span class="step">{String(i + 1).padStart(2, "0")}</span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p class="muted">{body}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div class="plan-visual">
-            <ExampleProposal />
-            <p class="plan-note">An example proposal: phases, dates, a fixed price for each, and where things stand.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-tint">
-        <div class="wrap">
-          <SectionHead
-            eyebrow="After launch"
-            title="Maintenance plans"
-            intro="Updates, monitoring, fixes and small improvements, every month."
-          />
-          <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
-        </div>
-      </section>
 
       <section class="cta-band">
         <div class="wrap cta-inner">
@@ -693,6 +632,56 @@ publicRoutes.get("/work/:slug", (c) => {
           </div>
         </section>
       )}
+    </SiteLayout>,
+  );
+});
+
+/* ---------------- Process ---------------- */
+
+publicRoutes.get("/process", (c) => {
+  const s = c.get("settings");
+  return c.html(
+    <SiteLayout meta={meta(c, "Process", "How a project runs: a discovery call, a written brief, a plan with dates, a quote by phase, then build, launch and upkeep.")}>
+      <section class="page-head">
+        <div class="wrap">
+          <p class="eyebrow">Process</p>
+          <h1>How it works</h1>
+          <p class="lead muted">From first call to launch, you always know what's next.</p>
+        </div>
+      </section>
+      <section class="section section-tight">
+        <div class="wrap plan-grid">
+          <ol class="process">
+            {PROCESS.map(([title, body], i) => (
+              <li>
+                <span class="step">{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <h2 class="h3">{title}</h2>
+                  <p class="muted">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div class="plan-visual">
+            <ExampleProposal />
+            <p class="plan-note">An example proposal: phases, dates and where things stand.</p>
+          </div>
+        </div>
+      </section>
+      <section class="cta-band">
+        <div class="wrap cta-inner">
+          <h2>Got a project?</h2>
+          <p>Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
+          <div class="cta-actions">
+            <a href="/start" class="btn">
+              Start a project →
+            </a>
+            <a class="cta-mail" href={`mailto:${s.contact_email}`}>
+              {s.contact_email}
+            </a>
+          </div>
+        </div>
+      </section>
     </SiteLayout>,
   );
 });
@@ -1072,6 +1061,7 @@ publicRoutes.get("/sitemap.xml", async (c) => {
     "/",
     "/work",
     "/services",
+    "/process",
     "/start",
     "/insights",
     ...PORTFOLIO.map((p) => `/work/${p.slug}`),
