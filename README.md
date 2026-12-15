@@ -91,7 +91,7 @@ npx wrangler login
 npx wrangler d1 create builtonce
 ```
 
-Copy the `database_id` it prints into `wrangler.toml`, replacing the zeros.
+Copy the `database_id` it prints into `wrangler.toml`. (Already done for the live site: the id in `wrangler.toml` is the real database.)
 
 ```bash
 npm run db:migrate:remote

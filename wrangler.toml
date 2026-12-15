@@ -11,8 +11,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "builtonce"
-# Run `npx wrangler d1 create builtonce` and paste the id it prints here.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "d7a75722-bea6-4ed9-a148-98e1544645c3"
 migrations_dir = "migrations"
 
 [vars]
