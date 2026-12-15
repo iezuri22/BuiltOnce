@@ -128,10 +128,10 @@ const PROCESS = [
 
 function ExampleProposal() {
   const rows = [
-    ["Discovery", "1 wk", "$1,000", "Paid", "paid"],
-    ["Design", "2 wks", "$2,400", "In progress", "active"],
-    ["Build", "4 wks", "$8,000", "Scheduled", ""],
-    ["Launch", "1 wk", "$1,600", "Scheduled", ""],
+    ["Discovery", "1 wk", "Done", "paid"],
+    ["Design", "2 wks", "In progress", "active"],
+    ["Build", "4 wks", "Scheduled", ""],
+    ["Launch", "1 wk", "Scheduled", ""],
   ];
   return (
     <div class="hero-card" aria-label="Example of a phased proposal">
@@ -147,12 +147,11 @@ function ExampleProposal() {
         <span style="width:13%" />
       </div>
       <ul class="hero-phases">
-        {rows.map(([name, dur, price, status, cls]) => (
+        {rows.map(([name, dur, status, cls]) => (
           <li>
             <span class={`dot ${cls}`} />
             <span class="hp-name">{name}</span>
             <span class="muted">{dur}</span>
-            <span class="hp-price">{price}</span>
             <span class={`hp-status ${cls}`}>{status}</span>
           </li>
         ))}

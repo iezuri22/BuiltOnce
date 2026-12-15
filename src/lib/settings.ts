@@ -94,7 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ].join("\n"),
   brand_voice:
     "Plain, warm and direct. Short sentences. Concrete outcomes over buzzwords. Confident but never salesy. No emojis unless the channel calls for them.",
-  show_prices: true,
+  show_prices: false,
   maintenance_tiers: DEFAULT_TIERS,
 };
 
