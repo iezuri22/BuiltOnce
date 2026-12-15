@@ -13,8 +13,7 @@ export interface SiteMeta {
   type?: "website" | "article";
 }
 
-const FONT_URL =
-  "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap";
+const FONT_URL = "https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..800;1,400..800&display=swap";
 
 export function Head({ meta }: { meta: SiteMeta }) {
   const url = meta.siteUrl.replace(/\/$/, "") + meta.path;
@@ -60,7 +59,10 @@ export function Head({ meta }: { meta: SiteMeta }) {
 export function Logo() {
   return (
     <a href="/" class="logo" aria-label="Built Once home">
-      Built Once<span class="logo-dot">.</span>
+      <span class="logo-mark" aria-hidden="true">
+        B
+      </span>
+      Built Once
     </a>
   );
 }
@@ -210,33 +212,6 @@ export function WorkCard({
         <p>{item.tagline}</p>
       </div>
     </a>
-  );
-}
-
-/** Every project as one row each: number, name, what it is, type, year. */
-export function WorkIndex({ items }: { items: PortfolioItem[] }) {
-  return (
-    <div class="index">
-      <div class="idx-head" aria-hidden="true">
-        <span>No.</span>
-        <span>Project</span>
-        <span>What it is</span>
-        <span class="idx-type">Type</span>
-        <span class="idx-year">Year</span>
-      </div>
-      {items.map((p, i) => (
-        <a class="idx-row" href={`/work/${p.slug}`} style={`--h:${p.hue}`}>
-          <span class="idx-num">{String(i + 1).padStart(2, "0")}</span>
-          <span class="idx-name">
-            {p.icon ? <img src={p.icon} alt="" loading="lazy" /> : <span class="idx-swatch" />}
-            {p.name}
-          </span>
-          <span class="idx-desc">{p.tagline}</span>
-          <span class="idx-type">{p.category}</span>
-          <span class="idx-year">{p.year}</span>
-        </a>
-      ))}
-    </div>
   );
 }
 

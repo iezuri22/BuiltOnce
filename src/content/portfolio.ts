@@ -208,6 +208,7 @@ export const PORTFOLIO: PortfolioItem[] = [
       { src: "/img/work/program-dashboards-activity.webp", alt: "What changed feed showing recent status moves", frame: "browser" },
     ],
     note: "Built in my role at a consulting firm. Client details are withheld; screens show a sample program.",
+    icon: "/img/work/program-dashboards-icon.svg",
     hue: 222,
     featured: true,
   },
@@ -233,6 +234,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "In daily use",
     year: "2026",
     note: "Built in my role at a consulting firm. Details of the firm are withheld.",
+    icon: "/img/work/status-reporting-icon.svg",
     hue: 250,
   },
   {
@@ -305,6 +307,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "Live",
     year: "2026",
     live_url: "https://vitaltouchcares.com",
+    icon: "/img/work/vitaltouch-ops-icon.webp",
     hue: 172,
   },
   {
@@ -326,6 +329,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "On the App Store",
     year: "2026",
     shots: [{ src: "/img/work/burnout-onboarding.webp", alt: "Burnout onboarding: Learn something. Then scroll.", frame: "phone" }],
+    icon: "/img/work/burnout-icon.svg",
     hue: 16,
   },
   {
@@ -346,6 +350,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     stack: ["iOS", "Google Calendar", "Outlook Calendar"],
     status: "On the App Store",
     year: "2026",
+    icon: "/img/work/ringleader-icon.svg",
     hue: 282,
   },
   {
@@ -370,6 +375,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     year: "2026",
     live_url: "https://ez-voter.vercel.app",
     note: "Started in Lovable, an AI app builder, then extended by hand.",
+    icon: "/img/work/ez-voter-icon.svg",
     hue: 352,
   },
   {
@@ -416,6 +422,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "In use",
     year: "2026",
     note: "Built in my role at a consulting firm. Client details are withheld.",
+    icon: "/img/work/training-library-icon.svg",
     hue: 198,
   },
 ];

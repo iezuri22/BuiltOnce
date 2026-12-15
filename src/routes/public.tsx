@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, portfolioBySlug } from "../content/portfolio";
 import type { AppEnv } from "../env";
@@ -7,7 +8,7 @@ import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "../l
 import { createProject, findOrCreateClient, logActivity } from "../lib/services";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
-import { SectionHead, SiteLayout, WorkCard, WorkIndex, WorkMedia, type SiteMeta } from "../views/site";
+import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -191,6 +192,98 @@ function TierCards({ showPrices, tiers }: { showPrices: boolean; tiers: AppEnv["
 
 /* ---------------- Home ---------------- */
 
+/** Home-screen labels are short, like real app names under their icons. */
+const SHORT_NAMES: Record<string, string> = {
+  "vitaltouch-ops": "VitalTouch Ops",
+  "please-follow-up": "Follow-Up",
+  "program-dashboards": "Dashboards",
+  "status-reporting": "Status Reports",
+  "vitaltouch-field": "VT Field",
+  "vitaltouch-website": "VitalTouch Web",
+  "training-library": "Trainings",
+};
+
+const GLYPHS = {
+  start: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  services: "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
+  call: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
+  process: "M5 6h14M5 12h14M5 18h9",
+};
+
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** Every project as an app icon on one screen, with a dock for getting in touch. */
+function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; email: string; bookingUrl: string }) {
+  const apps = items.filter((p) => p.icon);
+  return (
+    <div class="home-screen">
+      <div class="hs-status" aria-hidden="true">
+        <span class="hs-time" data-clock></span>
+        <span>Built Once</span>
+      </div>
+      <ul class="hs-grid" aria-label="Apps and tools I've built">
+        {apps.map((p) => (
+          <li>
+            <a class="hs-app" href={`/work/${p.slug}`} data-tip={p.tagline}>
+              <img src={p.icon ?? ""} alt="" width="64" height="64" loading="lazy" decoding="async" />
+              <span class="hs-name">{SHORT_NAMES[p.slug] ?? p.name}</span>
+              <span class="sr-only">: {p.tagline}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <nav class="hs-dock" aria-label="Get in touch">
+        <a href="/start">
+          <span class="hs-glyph">
+            <Glyph d={GLYPHS.start} />
+          </span>
+          <span>Start</span>
+        </a>
+        <a href={`mailto:${email}`}>
+          <span class="hs-glyph">
+            <Glyph d={GLYPHS.mail} />
+          </span>
+          <span>Email</span>
+        </a>
+        <a href="/services">
+          <span class="hs-glyph">
+            <Glyph d={GLYPHS.services} />
+          </span>
+          <span>Services</span>
+        </a>
+        {bookingUrl ? (
+          <a href={bookingUrl}>
+            <span class="hs-glyph">
+              <Glyph d={GLYPHS.call} />
+            </span>
+            <span>Book a call</span>
+          </a>
+        ) : (
+          <a href="/#process">
+            <span class="hs-glyph">
+              <Glyph d={GLYPHS.process} />
+            </span>
+            <span>Process</span>
+          </a>
+        )}
+      </nav>
+      <script>
+        {raw(
+          `(function(){var el=document.querySelector("[data-clock]");if(!el)return;function t(){el.textContent=new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\\s?[AP]M$/i,"");}t();setInterval(t,30000);})();`,
+        )}
+      </script>
+    </div>
+  );
+}
+
+
 function ServiceRows({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
@@ -211,63 +304,30 @@ function ServiceRows({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
 
 publicRoutes.get("/", (c) => {
   const s = c.get("settings");
-  const featured = PORTFOLIO.filter((p) => p.featured).slice(0, 6);
-  const work = featured.length >= 2 ? featured : PORTFOLIO.slice(0, 6);
+  const featured = PORTFOLIO.filter((p) => p.featured).slice(0, 4);
+  const work = featured.length >= 2 ? featured : PORTFOLIO.slice(0, 4);
   // The intro shows the flagship's main screen; its card further down uses its second screen.
-  const flagship = PORTFOLIO.find((p) => p.shots?.some((x) => x.frame === "browser"));
-  const phoneApp = PORTFOLIO.find((p) => p !== flagship && p.shots?.some((x) => x.frame === "phone"));
-  const mainShot = flagship?.shots?.find((x) => x.frame === "browser");
-  const phoneShots = phoneApp?.shots?.filter((x) => x.frame === "phone") ?? [];
-  const sideShot = phoneShots[1] ?? phoneShots[0];
-  const cardShot = (item: (typeof PORTFOLIO)[number]) => (item === flagship ? item.shots?.[1] : item === phoneApp ? phoneShots[0] : undefined);
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
       <section class="hero">
-        <div class="wrap">
-          <p class="hero-kicker">
-            <strong>{s.owner_name}</strong> · Developer &amp; AI consultant
-          </p>
-          <h1>
-            Tech, handled<span class="logo-dot">.</span>
-          </h1>
-          <div class="hero-row">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="hero-kicker">
+              <strong>{s.owner_name}</strong> · Developer &amp; AI consultant
+            </p>
+            <h1>Tech, handled.</h1>
             <p class="lead">Websites, apps, dashboards, automations and AI for small businesses. Planned, built and looked after by one person.</p>
             <div class="hero-actions">
               <a href="/start" class="btn">
-                Start a project →
+                Start a project
               </a>
-              <p>
-                or email <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-              </p>
-              <p class="availability">Open to new projects</p>
+              <a href="/work" class="btn btn-ghost">
+                See the work
+              </a>
             </div>
+            <p class="availability">Open to new projects</p>
           </div>
-          {flagship && mainShot && (
-            <div class="spread">
-              <figure class="spread-main">
-                <a href={`/work/${flagship.slug}`} class="spread-frame">
-                  <img src={mainShot.src} alt={mainShot.alt} fetchpriority="high" decoding="async" />
-                </a>
-                <figcaption>
-                  <strong>{flagship.name}</strong>
-                  <span>
-                    {flagship.category} · {flagship.status.toLowerCase()}
-                  </span>
-                </figcaption>
-              </figure>
-              {phoneApp && sideShot && (
-                <figure class="spread-side">
-                  <a href={`/work/${phoneApp.slug}`} class="spread-frame" style={`--h:${phoneApp.hue}`}>
-                    <img src={sideShot.src} alt={sideShot.alt} loading="lazy" decoding="async" />
-                  </a>
-                  <figcaption>
-                    <strong>{phoneApp.name}</strong>
-                    <span>{phoneApp.status.toLowerCase()}</span>
-                  </figcaption>
-                </figure>
-              )}
-            </div>
-          )}
+          <HomeScreen items={PORTFOLIO} email={s.contact_email} bookingUrl={s.booking_url} />
         </div>
       </section>
 
@@ -277,19 +337,12 @@ publicRoutes.get("/", (c) => {
             <SectionHead eyebrow="Selected work" title="Recent projects" intro="Real software, in use by the people it was built for." />
             <div class="work-grid">
               {work.map((item, i) => (
-                <WorkCard item={item} shot={cardShot(item)} num={i + 1} />
+                <WorkCard item={item} num={i + 1} />
               ))}
             </div>
           </div>
         </section>
       )}
-
-      <section class="section" style="padding-top:0">
-        <div class="wrap">
-          <SectionHead eyebrow="Index" title="All projects" intro={`${PORTFOLIO.length} projects: client work, my own products, and tools from my day job.`} />
-          <WorkIndex items={PORTFOLIO} />
-        </div>
-      </section>
 
       <section class="section section-tint">
         <div class="wrap">
@@ -341,7 +394,7 @@ publicRoutes.get("/", (c) => {
       <section class="cta-band">
         <div class="wrap cta-inner">
           <h2>
-            Got a project<span class="logo-dot">?</span>
+            Got a project?
           </h2>
           <p>Notes, a sketch or just a problem is enough. You'll get a brief, a timeline and a quote within two business days.</p>
           <div class="cta-actions">
@@ -578,7 +631,7 @@ publicRoutes.get("/services", (c) => {
       <section class="cta-band">
         <div class="wrap cta-inner">
           <h2>
-            Got a project<span class="logo-dot">?</span>
+            Got a project?
           </h2>
           <a href="/start" class="btn">
             Start a project →
