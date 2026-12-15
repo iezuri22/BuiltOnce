@@ -171,16 +171,19 @@ function TierCards({ showPrices, tiers }: { showPrices: boolean; tiers: AppEnv["
     <div class="tiers">
       {tiers.map((t, i) => (
         <div class={`tier ${i === 1 ? "tier-featured" : ""}`}>
-          <p class="tier-name">{t.name}</p>
+          <div class="tier-top">
+            <h3 class="tier-name">{t.name}</h3>
+            {i === 1 && <span class="tier-tag">Most picked</span>}
+          </div>
           {showPrices ? (
             <p class="tier-price">
               {formatMoney(t.monthly_cents)}
               <span class="muted">/mo</span>
             </p>
           ) : (
-            <p class="tier-price muted">Monthly</p>
+            <p class="tier-cadence">Monthly, cancel anytime</p>
           )}
-          <ul>
+          <ul class="checks">
             {t.scope.map((s) => (
               <li>{s}</li>
             ))}
@@ -468,21 +471,118 @@ function WorkingWithMe() {
   );
 }
 
-function ServiceRows({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
-  const H = headingLevel === 2 ? "h2" : "h3";
+const SERVICE_GLYPHS: Record<string, string> = {
+  process_audit: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8",
+  website: "M3 5h18v14H3zM3 9h18M6.5 7h.01M9 7h.01",
+  web_app: "M3 4h18v16H3zM9 4v16M12.5 9h5M12.5 13h5",
+  mobile_app: "M7 2.5h10v19H7zM11 18h2",
+  dashboard: "M4 20v-9M10 20V5M16 20v-6M2 20h20",
+  automation: "M20 11a8 8 0 0 0-14.3-4.9M4 13a8 8 0 0 0 14.3 4.9M5 2.5v4h4M19 21.5v-4h-4",
+  ai_tool: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+};
+
+/** Projects that show each service already built. */
+const SERVICE_PROOF: Record<string, string[]> = {
+  website: ["vitaltouch-website", "training-library"],
+  web_app: ["vitaltouch-ops", "vitaltouch-field"],
+  mobile_app: ["please-follow-up", "iby"],
+  dashboard: ["program-dashboards", "status-reporting"],
+  automation: ["war-room", "ledger"],
+  ai_tool: ["please-follow-up", "apply-yourself"],
+};
+
+const STEP_GLYPHS = [
+  "M5 4h3l1.5 4.5-2 1.3a11 11 0 0 0 6.7 6.7l1.3-2L20 16v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z",
+  "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
+  "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+  "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14",
+  "M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6zM9 12l2 2 4-4",
+];
+
+/** Inner pages open on a shorter band of the same blue as the home hero. */
+function PageBand({ eyebrow, title, lead, aside }: { eyebrow: string; title: string; lead: string; aside?: any }) {
   return (
-    <div class="service-rows">
-      {SERVICES.map((svc, i) => (
-        <a class="service-row" href={`/start?type=${svc.key}`}>
-          <span class="sr-num">{String(i + 1).padStart(2, "0")}</span>
-          <H>{svc.title}</H>
-          <p>{svc.body}</p>
-          <span class="sr-arrow" aria-hidden="true">
-            →
-          </span>
-        </a>
-      ))}
-    </div>
+    <section class={aside ? "page-band has-aside" : "page-band"}>
+      <div class="wrap page-band-grid">
+        <div class="page-band-copy">
+          <p class="eyebrow">{eyebrow}</p>
+          <h1>{title}</h1>
+          <p class="lead">{lead}</p>
+        </div>
+        {aside}
+      </div>
+    </section>
+  );
+}
+
+function AppStats({ class: cls }: { class: string }) {
+  return (
+    <ul class={cls}>
+      <li>
+        <strong>{PORTFOLIO.length}</strong> apps built
+      </li>
+      <li>
+        <strong>{PORTFOLIO.filter((p) => /daily use/i.test(p.status)).length}</strong> in daily use
+      </li>
+      <li>
+        <strong>{PORTFOLIO.filter((p) => /app store/i.test(p.status)).length}</strong> on the App Store
+      </li>
+    </ul>
+  );
+}
+
+function ServiceCards() {
+  return (
+    <ul class="svc-grid">
+      {SERVICES.filter((svc) => svc.key !== "process_audit").map((svc) => {
+        const proof = (SERVICE_PROOF[svc.key] ?? []).flatMap((slug) => {
+          const item = portfolioBySlug(slug);
+          return item ? [item] : [];
+        });
+        return (
+          <li class="svc">
+            <span class={`svc-icon svc-${svc.key}`}>
+              <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
+            </span>
+            <h2 class="h3">{svc.title}</h2>
+            <p>{svc.body}</p>
+            {proof.length > 0 && (
+              <div class="svc-proof">
+                <span>Built</span>
+                {proof.map((item) => (
+                  <a href={`/work/${item.slug}`}>
+                    {item.icon && <img src={item.icon} alt="" width="22" height="22" loading="lazy" decoding="async" />}
+                    {SHORT_NAMES[item.slug] ?? item.name}
+                  </a>
+                ))}
+              </div>
+            )}
+            <a class="svc-link" href={`/start?type=${svc.key}`}>
+              Start a project<span class="sr-only">: {svc.title}</span> <span aria-hidden="true">→</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function CtaBand({ email }: { email: string }) {
+  return (
+    <section class="cta-band">
+      <div class="wrap cta-inner">
+        <h2>Got a project?</h2>
+        <p>Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
+        <div class="cta-actions">
+          <a href="/start" class="btn">
+            Start a project →
+          </a>
+          <a class="cta-mail" href={`mailto:${email}`}>
+            {email}
+          </a>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -522,17 +622,7 @@ publicRoutes.get("/", (c) => {
               </a>
               <span class="availability">Open to new projects</span>
             </div>
-            <ul class="hero-stats">
-              <li>
-                <strong>{PORTFOLIO.length}</strong> apps built
-              </li>
-              <li>
-                <strong>{PORTFOLIO.filter((p) => /daily use/i.test(p.status)).length}</strong> in daily use
-              </li>
-              <li>
-                <strong>{PORTFOLIO.filter((p) => /app store/i.test(p.status)).length}</strong> on the App Store
-              </li>
-            </ul>
+            <AppStats class="hero-stats" />
             <p class="hero-for">Built for a home care agency, a public agency, a consulting firm and people on the App Store.</p>
           </div>
           <HomeScreen items={PORTFOLIO} email={s.contact_email} bookingUrl={s.booking_url} />
@@ -545,22 +635,7 @@ publicRoutes.get("/", (c) => {
 
       <WorkingWithMe />
 
-      <section class="cta-band">
-        <div class="wrap cta-inner">
-          <h2>
-            Got a project?
-          </h2>
-          <p>Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
-          <div class="cta-actions">
-            <a href="/start" class="btn">
-              Start a project →
-            </a>
-            <a class="cta-mail" href={`mailto:${s.contact_email}`}>
-              {s.contact_email}
-            </a>
-          </div>
-        </div>
-      </section>
+      <CtaBand email={s.contact_email} />
     </SiteLayout>,
   );
 });
@@ -573,16 +648,27 @@ publicRoutes.get("/work", (c) => {
   const items = picked ? PORTFOLIO.filter((p) => p.category === picked) : PORTFOLIO;
   return c.html(
     <SiteLayout meta={meta(c, "Work", "Websites, apps, dashboards and tools built by Built Once.")}>
-      <section class="page-head">
+      <PageBand
+        eyebrow="Work"
+        title="Things I've built"
+        lead="Apps, dashboards, sites and tools, many of them in daily use. Each one started as a problem someone described in plain words."
+        aside={
+          <div class="band-apps">
+            <div class="band-icons" aria-hidden="true">
+              {PORTFOLIO.filter((p) => p.icon)
+                .slice(0, 6)
+                .map((p) => (
+                  <img src={p.icon ?? ""} alt="" width="60" height="60" />
+                ))}
+            </div>
+            <AppStats class="band-stats" />
+          </div>
+        }
+      />
+      <section class="section section-first">
         <div class="wrap">
-          <p class="eyebrow">Work</p>
-          <h1>Work</h1>
-          <p class="lead muted">
-            Apps, dashboards, sites and tools, many of them in daily use. Each one started as a problem someone described in plain
-            words.
-          </p>
           {categories.length > 1 && (
-            <nav class="chips chip-filter" aria-label="Filter by type">
+            <nav class="chips chip-filter work-filter" aria-label="Filter by type">
               <a href="/work" class={picked ? "chip chip-quiet" : "chip"} aria-current={picked ? undefined : "page"}>
                 All
               </a>
@@ -597,14 +683,12 @@ publicRoutes.get("/work", (c) => {
               ))}
             </nav>
           )}
-        </div>
-      </section>
-      <section class="section section-tight">
-        <div class="wrap work-grid">
-          {items.map((item, i) => (
-            <WorkCard item={item} headingLevel={2} num={i + 1} />
-          ))}
-          {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
+          <div class="work-grid">
+            {items.map((item, i) => (
+              <WorkCard item={item} headingLevel={2} num={i + 1} />
+            ))}
+            {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
+          </div>
         </div>
       </section>
     </SiteLayout>,
@@ -738,20 +822,34 @@ publicRoutes.get("/process", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout meta={meta(c, "Process", "How a project runs: a discovery call, a written brief, a plan with dates, a quote by phase, then build, launch and upkeep.")}>
-      <section class="page-head">
-        <div class="wrap">
-          <p class="eyebrow">Process</p>
-          <h1>How it works</h1>
-          <p class="lead muted">From first call to launch, you always know what's next.</p>
-        </div>
-      </section>
-      <section class="section section-tight">
+      <PageBand
+        eyebrow="Process"
+        title="How it works"
+        lead="From first call to launch, you always know what's next."
+        aside={
+          <ul class="band-facts">
+            <li>
+              <strong>2 days</strong> to your brief, plan and quote
+            </li>
+            <li>
+              <strong>By phase</strong> fixed prices, paid as each one starts
+            </li>
+            <li>
+              <strong>Monthly</strong> care after launch, if you want it
+            </li>
+          </ul>
+        }
+      />
+      <section class="section section-first">
         <div class="wrap plan-grid">
           <ol class="process">
             {PROCESS.map(([title, body], i) => (
               <li>
-                <span class="step">{String(i + 1).padStart(2, "0")}</span>
+                <span class="step-icon" aria-hidden="true">
+                  <Glyph d={STEP_GLYPHS[i] ?? GLYPHS.process} />
+                </span>
                 <div>
+                  <span class="step">Step {i + 1}</span>
                   <h2 class="h3">{title}</h2>
                   <p class="muted">{body}</p>
                 </div>
@@ -764,20 +862,7 @@ publicRoutes.get("/process", (c) => {
           </div>
         </div>
       </section>
-      <section class="cta-band">
-        <div class="wrap cta-inner">
-          <h2>Got a project?</h2>
-          <p>Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
-          <div class="cta-actions">
-            <a href="/start" class="btn">
-              Start a project →
-            </a>
-            <a class="cta-mail" href={`mailto:${s.contact_email}`}>
-              {s.contact_email}
-            </a>
-          </div>
-        </div>
-      </section>
+      <CtaBand email={s.contact_email} />
     </SiteLayout>,
   );
 });
@@ -790,16 +875,26 @@ publicRoutes.get("/services", (c) => {
     <SiteLayout
       meta={meta(c, "Services & pricing", "Websites, apps, dashboards, automations and AI integrations, priced by phase, with monthly maintenance plans.")}
     >
-      <section class="page-head">
+      <PageBand
+        eyebrow="Services"
+        title="What I build"
+        lead="Websites, apps, dashboards and automations. Every project gets a written brief, a timeline and a fixed price per phase."
+        aside={
+          <div class="band-card">
+            <span class="svc-icon svc-process_audit">
+              <Glyph d={SERVICE_GLYPHS.process_audit ?? GLYPHS.services} />
+            </span>
+            <h2 class="h3">Not sure what you need?</h2>
+            <p>Start with a process review. I map how work moves through your business and hand you a ranked list of fixes, each with the time it should save.</p>
+            <a class="btn" href="/start?type=process_audit">
+              Book a process review
+            </a>
+          </div>
+        }
+      />
+      <section class="section section-first">
         <div class="wrap">
-          <p class="eyebrow">What I do</p>
-          <h1>Services</h1>
-          <p class="lead muted">Every project gets a written brief, a timeline and a fixed price per phase.</p>
-        </div>
-      </section>
-      <section class="section section-tight">
-        <div class="wrap">
-          <ServiceRows headingLevel={2} />
+          <ServiceCards />
         </div>
       </section>
       <section class="section section-tint">
@@ -833,16 +928,7 @@ publicRoutes.get("/services", (c) => {
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
       </section>
-      <section class="cta-band">
-        <div class="wrap cta-inner">
-          <h2>
-            Got a project?
-          </h2>
-          <a href="/start" class="btn">
-            Start a project →
-          </a>
-        </div>
-      </section>
+      <CtaBand email={s.contact_email} />
     </SiteLayout>,
   );
 });
@@ -1089,14 +1175,12 @@ publicRoutes.get("/insights", async (c) => {
   const posts = results ?? [];
   return c.html(
     <SiteLayout meta={meta(c, "Insights", "Case studies and practical notes on websites, apps, dashboards and automation for small teams.")}>
-      <section class="page-head">
-        <div class="wrap">
-          <p class="eyebrow">Insights</p>
-          <h1>Case studies & notes</h1>
-          <p class="lead muted">How projects came together, and what I've learned building software for small teams.</p>
-        </div>
-      </section>
-      <section class="section section-tight">
+      <PageBand
+        eyebrow="Insights"
+        title="Case studies & notes"
+        lead="How projects came together, and what I've learned building software for small teams."
+      />
+      <section class="section section-first">
         <div class="wrap post-list">
           {posts.map((p) => (
             <a class="post" href={`/insights/${p.slug}`}>
