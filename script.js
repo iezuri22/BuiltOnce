@@ -87,10 +87,28 @@ document.querySelectorAll('.animate-on-scroll').forEach(el => {
 const contactForm = document.querySelector('.contact-form');
 
 if (contactForm) {
+    const submitBtn = contactForm.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    const errorEl = contactForm.querySelector('.form-error');
+    const successEl = document.querySelector('.form-success');
+    const resetBtn = successEl ? successEl.querySelector('.form-reset') : null;
+    const fallbackEmail = 'iezuri22@gmail.com';
+
+    const showError = (message) => {
+        if (!errorEl) return;
+        errorEl.innerHTML = '';
+        errorEl.append(`${message} You can also email me directly at `);
+        const link = document.createElement('a');
+        link.href = `mailto:${fallbackEmail}`;
+        link.textContent = fallbackEmail;
+        errorEl.append(link, '.');
+        errorEl.hidden = false;
+    };
+
     contactForm.addEventListener('submit', async (e) => {
-        const submitBtn = contactForm.querySelector('button[type="submit"]');
-        const originalText = submitBtn.innerHTML;
-        
+        e.preventDefault();
+        if (errorEl) errorEl.hidden = true;
+
         // Show loading state
         submitBtn.innerHTML = `
             <span>Sending...</span>
@@ -99,13 +117,46 @@ if (contactForm) {
             </svg>
         `;
         submitBtn.disabled = true;
-        
-        // Let Formspree handle the submission
-        // The form will submit normally if Formspree is set up
-        
-        // If you want to handle it with JS (for custom success message):
-        // Note: You'll need to update the form action URL first
+
+        try {
+            const response = await fetch(contactForm.action, {
+                method: 'POST',
+                body: new FormData(contactForm),
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (response.ok) {
+                contactForm.reset();
+                if (successEl) {
+                    contactForm.hidden = true;
+                    successEl.hidden = false;
+                    successEl.focus();
+                }
+            } else {
+                let message = 'Something went wrong sending your message.';
+                try {
+                    const data = await response.json();
+                    if (data && Array.isArray(data.errors) && data.errors.length) {
+                        message = 'There was a problem: ' + data.errors.map(err => err.message).join(', ') + '.';
+                    }
+                } catch (_) { /* non-JSON response */ }
+                showError(message);
+            }
+        } catch (err) {
+            showError('Your message could not be sent. Please check your connection and try again.');
+        } finally {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
     });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            successEl.hidden = true;
+            contactForm.hidden = false;
+            contactForm.querySelector('input, select, textarea').focus();
+        });
+    }
 }
 
 // Add spin animation for loading state
