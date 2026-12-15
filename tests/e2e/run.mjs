@@ -5,8 +5,8 @@
  *
  *   portal sign-up → admin login → meeting notes → Claude brief → Claude plan → phased quote →
  *   client accepts → pays phase 1 by card → phase 2 starts and is paid by Zelle →
- *   maintenance plan → client subscribes → client portal (requests, team invites) → Stripe webhooks →
- *   marketing case study → published
+ *   maintenance plan → client subscribes → client portal (requests, team invites, email codes) →
+ *   billing link for clients without the portal → Stripe webhooks → marketing case study → published
  *
  * Usage: npm run test:e2e   (screenshots land in test-results/e2e/)
  */
@@ -182,6 +182,37 @@ const stripe = createServer(async (req, res) => {
   send(404, { error: { message: "not mocked" } });
 });
 
+/* ---------------- mock Resend (email) ---------------- */
+
+// Every email the Worker sends lands here, so the test can read sign-in codes and links.
+// Addresses at bounce.example fail, to test what happens when email can't be sent.
+const emails = [];
+const resend = createServer(async (req, res) => {
+  const body = await readBody(req);
+  if (req.method !== "POST" || req.url !== "/emails" || req.headers.authorization !== "Bearer re_e2e") {
+    res.writeHead(401).end();
+    return;
+  }
+  const json = JSON.parse(body || "{}");
+  if ((json.to ?? []).some((t) => t.endsWith("@bounce.example"))) {
+    res.writeHead(422, { "content-type": "application/json" }).end('{"message":"mailbox unavailable"}');
+    return;
+  }
+  emails.push(json);
+  res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: `email_${emails.length}` }));
+});
+const lastEmail = (to) => [...emails].reverse().find((e) => e.to?.includes(to));
+const codeIn = (e) => /code is (\d{6})/.exec(e?.text ?? "")?.[1] ?? "";
+const linkIn = (e) => /(https?:\/\/\S+\/portal\/verify\/[\w-]+)/.exec(e?.text ?? "")?.[1] ?? "";
+const notCode = (code) => String((Number(code) + 1) % 1_000_000).padStart(6, "0");
+const formPost = (path, body, cookie) =>
+  fetch(BASE + path, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE, ...(cookie ? { cookie } : {}) },
+    body,
+    redirect: "manual",
+  });
+
 function signedWebhook(event, secret = WEBHOOK_SECRET) {
   const payload = JSON.stringify(event);
   const t = Math.floor(Date.now() / 1000);
@@ -197,6 +228,7 @@ function signedWebhook(event, secret = WEBHOOK_SECRET) {
 
 const claudePort = await listen(claude);
 stripePort = await listen(stripe);
+const resendPort = await listen(resend);
 rmSync(STATE, { recursive: true, force: true });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(STATE, { recursive: true });
@@ -213,6 +245,9 @@ writeFileSync(
     "STRIPE_SECRET_KEY=sk_test_e2e",
     `STRIPE_API_BASE=http://127.0.0.1:${stripePort}`,
     `STRIPE_WEBHOOK_SECRET=${WEBHOOK_SECRET}`,
+    "RESEND_API_KEY=re_e2e",
+    `RESEND_API_BASE=http://127.0.0.1:${resendPort}`,
+    "NOTIFY_EMAIL=owner@builtonce.example",
   ].join("\n"),
 );
 
@@ -247,6 +282,7 @@ function shutdown() {
   } catch {}
   claude.close();
   stripe.close();
+  resend.close();
 }
 process.on("SIGINT", () => {
   shutdown();
@@ -305,21 +341,35 @@ try {
   await pub.click("button[type=submit]");
   check(pub.url().endsWith("/start"), "empty form stays on the page");
   check(await pub.locator(".alert-error").isVisible(), "validation error is shown");
-  const fillSignup = async (page, { name, email, company, password }) => {
+  const fillSignup = async (page, { name, email, company }) => {
     await page.fill("input[name=name]", name);
     await page.fill("input[name=email]", email);
     if (company) await page.fill("input[name=company]", company);
-    await page.fill("input[name=password]", password);
     await page.fill(
       "textarea[name=details]",
       "We need online booking so families can request visits. Staff must log in to see the schedule. Text reminders would be great.",
     );
   };
-  await fillSignup(pub, { name: "Dana Whitfield", email: "dana@example.com", company: "Bright Path Home Care", password: "short" });
+  check((await pub.locator("input[type=password]").count()) === 0, "sign-up asks for no password");
+  await pub.fill("input[name=name]", "Dana Whitfield");
+  await pub.fill("input[name=email]", "dana@example");
+  await pub.fill("textarea[name=details]", "We need online booking so families can request visits.");
   await pub.click("button[type=submit]");
-  check(await pub.locator(".alert-error", { hasText: "8 characters" }).isVisible(), "short password is refused");
+  check(await pub.locator(".alert-error", { hasText: "valid email" }).isVisible(), "a bad email is refused");
   check((await pub.locator("textarea[name=details]").inputValue()).startsWith("We need online booking"), "the form keeps what they wrote");
-  await pub.fill("input[name=password]", "bright-path-2026");
+  await fillSignup(pub, { name: "Dana Whitfield", email: "dana@example.com", company: "Bright Path Home Care" });
+  await pub.click("button[type=submit]");
+  await pub.waitForURL(/\/portal\/check\?/);
+  check(await pub.getByText("We sent a 6-digit code to dana@example.com").isVisible(), "sign-up asks the client to confirm their email");
+  const danaMail = lastEmail("dana@example.com");
+  const danaCode = codeIn(danaMail);
+  check(/^\d{6}$/.test(danaCode) && Boolean(linkIn(danaMail)), "the confirmation email has a code and a link");
+  check(!emails.some((e) => /New inquiry/.test(e.subject)), "nothing reaches the team before the email is confirmed");
+  await shot(pub, "01-check-email");
+  await pub.fill("input[name=code]", notCode(danaCode));
+  await pub.click("button[type=submit]");
+  check(await pub.locator(".alert-error", { hasText: "didn't work" }).isVisible(), "a wrong code is refused");
+  await pub.fill("input[name=code]", `${danaCode.slice(0, 3)} ${danaCode.slice(3)}`);
   await pub.click("button[type=submit]");
   await pub.waitForURL(/\/portal\/projects\/[^/?]+\?ok=welcome/);
   const portalProjectUrl = pub.url().split("?")[0];
@@ -329,6 +379,9 @@ try {
   const portalCookie = (await visitor.cookies()).find((c) => c.name === "bo_client");
   check(portalCookie && portalCookie.httpOnly && portalCookie.secure && portalCookie.sameSite === "Lax", "portal cookie is HttpOnly, Secure and SameSite=Lax");
   await shot(pub, "01-portal-signup-project");
+  check((await fetch(linkIn(danaMail))).status === 410, "the confirmation link stops working once the code is used");
+  await new Promise((r) => setTimeout(r, 300));
+  check(emails.some((e) => e.to?.includes("owner@builtonce.example") && /New inquiry: Bright Path/.test(e.subject)), "the team is emailed about the new project");
   await pub.goto(BASE + "/work");
   check((await pub.locator(".site-nav a", { hasText: "Your portal" }).count()) === 1, "header links to the portal once signed in");
   await pub.goto(BASE + "/start?type=dashboard");
@@ -338,17 +391,29 @@ try {
   const dupCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const dup = await newPage(dupCtx);
   await dup.goto(BASE + "/start");
-  await fillSignup(dup, { name: "Dana W", email: "DANA@example.com", password: "another-pass-1" });
+  await fillSignup(dup, { name: "Dana W", email: "DANA@example.com" });
   await dup.click("button[type=submit]");
-  check(await dup.locator(".alert-error", { hasText: "already a portal account" }).isVisible(), "the same email can't sign up twice");
+  await dup.waitForURL(/\/portal\/check\?/);
+  check(await dup.getByText("We sent a 6-digit code").isVisible(), "signing up with a taken email looks the same, so it can't reveal who's a client");
+  check(/Confirm your email/.test(lastEmail("dana@example.com")?.subject), "the code goes to the email's owner, not to whoever typed it");
   await dupCtx.close();
-  const nextLogin = await fetch(BASE + "/portal/login", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE },
-    body: "email=dana%40example.com&password=bright-path-2026&next=%2F%2Fevil.example",
-    redirect: "manual",
-  });
-  check(nextLogin.status === 303 && nextLogin.headers.get("location") === "/portal", "sign-in ignores an off-site next link");
+
+  const before = emails.length;
+  const unknownLogin = await formPost("/portal/login", "email=nobody%40example.com");
+  check(unknownLogin.headers.get("location") === "/portal/check?email=nobody%40example.com" && emails.length === before, "an unknown email gets the same answer and no email");
+  const nextLogin = await formPost("/portal/login", "email=dana%40example.com&next=%2F%2Fevil.example");
+  check(nextLogin.status === 303 && nextLogin.headers.get("location") === "/portal/check?email=dana%40example.com", "sign-in drops an off-site next link");
+  const loginMail = lastEmail("dana@example.com");
+  check(/sign-in code: \d{6}$/.test(loginMail?.subject) && Boolean(linkIn(loginMail)), "sign-in emails a code and a link");
+  const scan = await fetch(linkIn(loginMail));
+  check(scan.status === 200 && !scan.headers.get("set-cookie"), "opening the link (as an email scanner would) doesn't sign in or use it up");
+  const linkPath = new URL(linkIn(loginMail)).pathname;
+  const viaLink = await formPost(linkPath, "");
+  check(
+    viaLink.status === 303 && viaLink.headers.get("location") === "/portal" && /bo_client=/.test(viaLink.headers.get("set-cookie") ?? ""),
+    "the sign-in link signs in and lands on the portal",
+  );
+  check((await formPost(linkPath, "")).status === 410, "a sign-in link works once");
 
   /* ---------- 2. Admin login ---------- */
   step("Admin login and security");
@@ -538,7 +603,7 @@ try {
   const sam = await newPage(samCtx);
   await sam.goto(inviteLink);
   check(await sam.getByText("Join Bright Path Home Care").isVisible(), "invite names the organization");
-  await sam.fill("input[name=password]", "sam-ortiz-pass");
+  check((await sam.locator("input[type=password]").count()) === 0 && (await sam.locator("input[name=name]").inputValue()) === "Sam Ortiz", "joining asks only for a name");
   await sam.click("button[type=submit]");
   await sam.waitForURL(/\/portal\?ok=joined/);
   check((await sam.locator(".proj-card").count()) === 1, "invited teammate sees the same project");
@@ -564,9 +629,10 @@ try {
   const outCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const outsider = await newPage(outCtx);
   await outsider.goto(BASE + "/start");
-  await fillSignup(outsider, { name: "Lee Park", email: "lee@other.example", company: "Other Co", password: "other-co-pass" });
+  await fillSignup(outsider, { name: "Lee Park", email: "lee@bounce.example", company: "Other Co" });
   await outsider.click("button[type=submit]");
   await outsider.waitForURL(/\/portal\/projects\//);
+  check(await outsider.getByText("Your account is ready").isVisible(), "if the confirmation email can't be sent, the account is made anyway");
   check((await outsider.goto(portalProjectUrl)).status() === 404, "another client can't open this project");
   check((await outsider.goto(requestUrl)).status() === 404, "another client can't open this request");
   await outsider.goto(BASE + "/portal");
@@ -578,23 +644,133 @@ try {
   await sam.waitForURL(/\/portal\/login\?ok=signedout/);
   check((await fetch(BASE + "/portal", { headers: { cookie: `bo_client=${samCookie?.value}` }, redirect: "manual" })).status === 303, "signing out ends the session");
   await sam.fill("input[name=email]", "sam@example.com");
-  await sam.fill("input[name=password]", "wrong-password");
   await sam.click("button[type=submit]");
-  check(await sam.locator(".alert-error").isVisible(), "wrong portal password is refused");
+  await sam.waitForURL(/\/portal\/check\?/);
+  const samCode = codeIn(lastEmail("sam@example.com"));
+  for (let i = 0; i < 5; i++) {
+    await sam.fill("input[name=code]", notCode(samCode));
+    await sam.click("button[type=submit]");
+    await sam.locator(".alert-error").waitFor();
+  }
+  await sam.fill("input[name=code]", samCode);
+  await sam.click("button[type=submit]");
+  check(await sam.locator(".alert-error", { hasText: "didn't work" }).isVisible(), "five wrong codes lock that code");
+  await shot(sam, "08b-portal-code-mobile");
+  await sam.click("button:has-text('Send a new code')");
+  await sam.waitForURL(/ok=resent/);
+  const samCode2 = codeIn(lastEmail("sam@example.com"));
+  check(samCode2 && samCode2 !== samCode, "a new code is sent");
+  await sam.fill("input[name=code]", samCode2);
+  await sam.click("button[type=submit]");
+  await sam.waitForURL(BASE + "/portal");
+  check((await sam.locator(".proj-card").count()) === 1, "the new code signs in");
+  await sam.goto(BASE + "/portal/account");
+  check(await sam.getByText("There's no password").isVisible(), "account page explains email sign-in");
 
   await admin.goto(projectUrl);
   const clientHref = await admin.locator(".project-head a[href^='/admin/clients/']").getAttribute("href");
   await admin.goto(BASE + clientHref);
   check(await admin.locator("#portal", { hasText: "Sam Ortiz" }).isVisible(), "admin client page lists portal users");
-  await admin.locator("#portal tr", { hasText: "Sam Ortiz" }).locator("button", { hasText: "Reset link" }).click();
+  check(await admin.locator("#portal tr", { hasText: "Dana Whitfield" }).getByText("email confirmed").isVisible(), "admin sees who confirmed their email");
+  await admin.locator("#portal tr", { hasText: "Sam Ortiz" }).locator("button", { hasText: "Sign-in link" }).click();
   await admin.waitForLoadState();
-  const resetLink = await admin.locator("#portal .copy-field input").inputValue();
-  check(/\/portal\/reset\/[A-Za-z0-9_-]{40,}$/.test(resetLink), "admin can make a password reset link");
-  await sam.goto(resetLink);
-  await sam.fill("input[name=password]", "sam-new-pass-2");
-  await sam.click("button[type=submit]");
-  await sam.waitForURL(/\/portal\?ok=password/);
-  check((await sam.locator(".proj-card").count()) === 1, "reset link sets a new password and signs in");
+  const signinLink = await admin.locator("#portal .copy-field input").inputValue();
+  check(/\/portal\/verify\/[A-Za-z0-9_-]{40,}$/.test(signinLink), "admin can make a sign-in link to send by hand");
+  const sam2Ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const sam2 = await newPage(sam2Ctx);
+  await sam2.goto(signinLink);
+  await sam2.click("button:has-text('Continue to your portal')");
+  await sam2.waitForURL(BASE + "/portal");
+  check((await sam2.locator(".proj-card").count()) === 1, "the admin's sign-in link signs in");
+  await sam2Ctx.close();
+
+  /* ---------- 8c. Billing without the portal ---------- */
+  step("Billing link and quick billing for clients without the portal");
+  const billingLink = await admin.locator("#billing .copy-field input").inputValue();
+  check(/\/b\/[A-Za-z0-9]{20,}$/.test(billingLink), "client page has a billing link");
+  const billCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const bill = await newPage(billCtx);
+  await bill.goto(billingLink);
+  check(await bill.locator("h1", { hasText: "Bright Path Home Care" }).isVisible(), "the billing page opens without signing in");
+  check((await bill.locator(".doc-section", { hasText: "Paid" }).locator("li").count()) === 2, "billing page lists paid invoices");
+  check(await bill.locator(".doc-section", { hasText: "Care plans" }).getByText("Manage").isVisible(), "billing page shows the active care plan");
+  await admin.click("#billing summary:has-text('Add an invoice')");
+  await admin.fill("#billing form[action$='/invoices'] input[name=description]", "Extra training session");
+  await admin.fill("#billing form[action$='/invoices'] input[name=amount]", "450");
+  await admin.click("#billing form[action$='/invoices'] button[type=submit]");
+  await admin.waitForLoadState();
+  check(await admin.locator(".flash-ok", { hasText: "on their billing page" }).isVisible(), "admin adds an invoice from the client page");
+  await bill.reload();
+  check((await bill.locator(".bill-total strong").innerText()) === "$450", "billing page shows what's due");
+  await shot(bill, "08c-billing-page");
+  await bill.locator(".bill-list li", { hasText: "Extra training session" }).locator("a", { hasText: "Pay" }).click();
+  await bill.waitForURL(/\/i\//);
+  check(await bill.locator("h1", { hasText: "$450" }).isVisible(), "Pay opens the invoice");
+  await admin.click("#billing button:has-text('New link')");
+  await admin.waitForLoadState();
+  const newBillingLink = await admin.locator("#billing .copy-field input").inputValue();
+  check(newBillingLink !== billingLink && (await fetch(billingLink)).status === 404, "a new billing link turns off the old one");
+
+  await admin.goto(BASE + "/admin/clients");
+  await admin.click("summary:has-text('Add a client')");
+  await admin.fill("form[action='/admin/clients'] input[name=name]", "Rosa Diaz");
+  await admin.fill("form[action='/admin/clients'] input[name=company]", "Diaz Dental");
+  await admin.fill("form[action='/admin/clients'] input[name=email]", "rosa@diazdental.example");
+  await admin.click("form[action='/admin/clients'] button[type=submit]");
+  await admin.waitForURL(/\/admin\/clients\/[^/?#]+\?msg=/);
+  check(await admin.locator(".flash-ok", { hasText: "Client added" }).isVisible(), "admin adds a client without a project");
+  await admin.click("#billing summary:has-text('Add an invoice')");
+  check((await admin.locator("#billing form[action$='/invoices'] select[name=project_id] option").count()) === 1, "with no projects, billing offers an ongoing-work project");
+  await admin.fill("#billing form[action$='/invoices'] input[name=description]", "Website care, January");
+  await admin.fill("#billing form[action$='/invoices'] input[name=amount]", "300");
+  await admin.click("#billing form[action$='/invoices'] button[type=submit]");
+  await admin.waitForLoadState();
+  check(await admin.locator("section.card", { hasText: "Projects" }).getByText("Diaz Dental — Ongoing work").isVisible(), "the invoice goes on an ongoing-work project");
+  await admin.click("#billing summary:has-text('Offer a care plan')");
+  await admin.click("#billing form[action$='/plans'] button[type=submit]");
+  await admin.waitForLoadState();
+  check(await admin.locator(".flash-ok", { hasText: "care plan offered" }).isVisible(), "admin offers a care plan from the client page");
+  check((await admin.locator("section.card", { hasText: "Projects" }).locator("li").count()) === 1, "the plan reuses the same ongoing-work project");
+  await shot(admin, "08c-admin-client-billing");
+  await bill.goto(await admin.locator("#billing .copy-field input").inputValue());
+  check((await bill.locator(".bill-total strong").innerText()) === "$300", "the new client's billing page shows the invoice");
+  check(await bill.locator(".doc-section", { hasText: "Care plans" }).locator("a", { hasText: "Start" }).isVisible(), "and the care plan to start");
+  check(await bill.getByText("Just ask").isVisible(), "the billing page offers a portal on request");
+  await billCtx.close();
+
+  // Later, Rosa starts a project herself: her confirmed email joins the client we already had.
+  const rosaCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const rosa = await newPage(rosaCtx);
+  await rosa.goto(BASE + "/start");
+  await fillSignup(rosa, { name: "Rosa Diaz", email: "rosa@diazdental.example" });
+  await rosa.click("button[type=submit]");
+  await rosa.waitForURL(/\/portal\/check\?/);
+  await rosa.fill("input[name=code]", codeIn(lastEmail("rosa@diazdental.example")));
+  await rosa.click("button[type=submit]");
+  await rosa.waitForURL(/ok=welcome/);
+  await rosa.goto(BASE + "/portal");
+  check((await rosa.locator(".proj-card").count()) === 2, "a confirmed sign-up joins the client already in admin");
+  check(await rosa.locator(".todo", { hasText: "$300" }).isVisible(), "and sees the invoice we'd sent");
+  await rosaCtx.close();
+
+  // Sign-ups that were never confirmed wait in admin.
+  const priyaCtx = await browser.newContext();
+  const priya = await newPage(priyaCtx);
+  await priya.goto(BASE + "/start");
+  await fillSignup(priya, { name: "Priya Shah", email: "priya@example.com", company: "Shah Physio" });
+  await priya.click("button[type=submit]");
+  await priya.waitForURL(/\/portal\/check\?/);
+  await priyaCtx.close();
+  await admin.goto(BASE + "/admin/clients");
+  const waiting = admin.locator("#signups");
+  check((await waiting.locator("tr").count()) === 2, "admin lists sign-ups waiting for email confirmation");
+  await waiting.locator("tr", { hasText: "Dana W" }).locator("button", { hasText: "Dismiss" }).click();
+  await admin.waitForLoadState();
+  await admin.locator("#signups tr", { hasText: "Priya Shah" }).locator("button", { hasText: "Add as client" }).click();
+  await admin.waitForURL(/\/admin\/projects\/[^/?]+\?msg=/);
+  check(await admin.locator(".flash-ok", { hasText: "Added Priya Shah" }).isVisible(), "admin can add an unconfirmed sign-up as a client");
+  await admin.goto(BASE + "/admin/clients");
+  check((await admin.locator("#signups").count()) === 0, "handled sign-ups leave the list");
 
   /* ---------- 9. Webhooks ---------- */
   step("Stripe webhooks");

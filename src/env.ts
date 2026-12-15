@@ -15,6 +15,8 @@ export interface Env {
   /** Only for tests. Leave unset in production. */
   STRIPE_API_BASE?: string;
   RESEND_API_KEY?: string;
+  /** Only for tests. Leave unset in production. */
+  RESEND_API_BASE?: string;
   NOTIFY_EMAIL?: string;
   FROM_EMAIL?: string;
 }

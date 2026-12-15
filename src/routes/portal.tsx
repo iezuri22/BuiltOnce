@@ -3,6 +3,7 @@ import { raw } from "hono/html";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "../lib/email";
+import { clientBilling } from "../lib/portal";
 import { scheduleTimeline } from "../lib/planning";
 import {
   acceptQuote,
@@ -100,6 +101,180 @@ function Alert({ kind, children }: { kind: "ok" | "error" | "info"; children: an
 function PaymentInstructions({ settings }: { settings: Settings }) {
   return <p class="muted small">{settings.payment_instructions}</p>;
 }
+
+/* ---------------- Billing: one page per client, no sign-in ---------------- */
+
+// For clients who'd rather not use the portal: everything they can pay or start, behind one unguessable link.
+portalRoutes.get("/b/:token", async (c) => {
+  const token = c.req.param("token");
+  const db = c.env.DB;
+  const client =
+    token && token.length <= 64
+      ? await db.prepare("SELECT id, name, company FROM clients WHERE billing_token = ?").bind(token).first<{ id: string; name: string; company: string | null }>()
+      : null;
+  if (!client) return c.notFound();
+  const s = c.get("settings");
+  const [b, portalUsers] = await Promise.all([
+    clientBilling(db, client.id),
+    db.prepare("SELECT COUNT(*) AS n FROM client_users WHERE client_id = ?").bind(client.id).first<{ n: number }>(),
+  ]);
+  const open = b.invoices.filter((i) => i.status === "open");
+  const paid = b.invoices.filter((i) => i.status === "paid");
+  const due = open.reduce((sum, i) => sum + i.amount_cents, 0);
+  const today = todayIso();
+  const org = client.company || client.name;
+  const nothing = !b.invoices.length && !b.proposals.length && !b.plans.length;
+  // Invoice descriptions often start with the project's name; the project is shown underneath instead.
+  const short = (i: { description: string; project_name: string }) =>
+    i.description.startsWith(`${i.project_name} — `) ? i.description.slice(i.project_name.length + 3) : i.description;
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "no-referrer");
+  return c.html(
+    <PortalLayout c={c} title={`Billing · ${org}`}>
+      <section class="doc bill-doc">
+        <div class="doc-head">
+          <div>
+            <p class="eyebrow">Billing</p>
+            <h1>{org}</h1>
+            <p class="muted">Invoices, proposals and care plans from {s.business_name}. Bookmark this page: it stays up to date.</p>
+          </div>
+          <div class="bill-total">
+            <span>{due ? "Due now" : "Balance"}</span>
+            <strong>{formatMoney(due)}</strong>
+          </div>
+        </div>
+
+        {nothing && <p class="muted">Nothing here yet. When we send an invoice, a proposal or a care plan, it shows up on this page.</p>}
+
+        {b.proposals.length > 0 && (
+          <div class="doc-section">
+            <h2>Proposals</h2>
+            <ul class="bill-list">
+              {b.proposals.map((q) => (
+                <li>
+                  <span class="bill-main">
+                    <strong>Proposal {q.number}</strong>
+                    <span class="muted small">
+                      {q.project_name}
+                      {q.valid_until ? ` · valid until ${formatDate(q.valid_until)}` : ""}
+                    </span>
+                  </span>
+                  <span class="bill-amount">{formatMoney(q.total_cents)}</span>
+                  <a class="btn btn-small" href={`/p/${q.token}`}>
+                    Review
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {open.length > 0 && (
+          <div class="doc-section">
+            <h2>Due</h2>
+            <ul class="bill-list">
+              {open.map((i) => {
+                const late = i.due_date && i.due_date < today;
+                return (
+                  <li>
+                    <span class="bill-main">
+                      <strong>
+                        {i.number} · {short(i)}
+                      </strong>
+                      <span class="muted small">
+                        {late ? <span class="bill-late">Overdue since {formatDate(i.due_date)}</span> : i.due_date ? `Due ${formatDate(i.due_date)}` : "Due now"} ·{" "}
+                        {i.project_name}
+                      </span>
+                    </span>
+                    <span class="bill-amount">{formatMoney(i.amount_cents)}</span>
+                    <a class="btn btn-small" href={`/i/${i.token}`}>
+                      Pay
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {b.plans.length > 0 && (
+          <div class="doc-section">
+            <h2>Care plans</h2>
+            <ul class="bill-list">
+              {b.plans.map((m) => (
+                <li>
+                  <span class="bill-main">
+                    <strong>
+                      {m.name} · {m.hours_included}h a month
+                    </strong>
+                    <span class="muted small">
+                      {m.project_name}
+                      {m.status === "active" && m.current_period_end ? ` · renews ${formatDate(m.current_period_end)}` : ""}
+                    </span>
+                  </span>
+                  <span class="bill-amount">
+                    {formatMoney(m.monthly_cents)}
+                    <span class="muted small">/mo</span>
+                  </span>
+                  {m.status === "pending" ? (
+                    <a class="btn btn-small" href={`/m/${m.token}`}>
+                      Start
+                    </a>
+                  ) : m.status === "past_due" ? (
+                    <a class="btn btn-small" href={`/m/${m.token}`}>
+                      Fix payment
+                    </a>
+                  ) : (
+                    <a class="btn btn-small btn-ghost" href={`/m/${m.token}`}>
+                      {m.status === "active" ? "Manage" : "View"}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {paid.length > 0 && (
+          <div class="doc-section">
+            <h2>Paid</h2>
+            <ul class="bill-list bill-list-quiet">
+              {paid.map((i) => (
+                <li>
+                  <span class="bill-main">
+                    <a href={`/i/${i.token}`}>
+                      {i.number} · {short(i)}
+                    </a>
+                    <span class="muted small">
+                      Paid {formatDate(i.paid_at)} · {i.project_name}
+                    </span>
+                  </span>
+                  <span class="bill-amount">{formatMoney(i.amount_cents)}</span>
+                  <StatusBadge status="paid" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div class="doc-section bill-foot">
+          {open.length > 0 && <PaymentInstructions settings={s} />}
+          <p class="muted small">
+            {(portalUsers?.n ?? 0) > 0 ? (
+              <>
+                Your team also has a <a href="/portal/login">client portal</a> with timelines and requests.
+              </>
+            ) : (
+              <>
+                Want a client portal with your timeline and requests too? Just ask at <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
+              </>
+            )}
+          </p>
+        </div>
+      </section>
+    </PortalLayout>,
+  );
+});
 
 /* ---------------- Proposal ---------------- */
 

@@ -60,6 +60,7 @@ import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/ad
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
 import { type RequestRow, projectRequests } from "../../lib/portal";
 import { RequestTable } from "./requests";
+import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 import { proposalPage } from "../portal";
 
 function plural(n: number, word: string): string {
@@ -1326,38 +1327,7 @@ function MaintenanceTab({ c, p, plans, site }: { c: Context<AppEnv>; p: ProjectW
       <form method="post" action={`/admin/projects/${p.id}/maintenance`} class="card stack">
         <h2>{plans.length ? "Offer another plan" : "Offer a maintenance plan"}</h2>
         <p class="muted">The client gets a link to start the plan. With Stripe connected, they're billed monthly automatically.</p>
-        <div class="tier-pick">
-          {s.maintenance_tiers.map((t, i) => (
-            <label class="tier-option">
-              <input type="radio" name="tier" value={t.id} checked={i === 1} />
-              <span>
-                <strong>{t.name}</strong> · {formatMoney(t.monthly_cents)}/mo · {t.hours_included}h
-                <span class="muted small">{t.scope.join(" · ")}</span>
-              </span>
-            </label>
-          ))}
-          <label class="tier-option">
-            <input type="radio" name="tier" value="custom" />
-            <span>
-              <strong>Custom</strong>
-              <span class="muted small">Set the price, hours and scope below.</span>
-            </span>
-          </label>
-        </div>
-        <div class="row">
-          <label>
-            Custom price ($/mo)
-            <input name="custom_price" inputmode="decimal" />
-          </label>
-          <label>
-            Custom hours
-            <input name="custom_hours" type="number" step="0.5" min="0" />
-          </label>
-        </div>
-        <label>
-          Custom scope <span class="opt">one per line</span>
-          <textarea name="custom_scope" rows={3} />
-        </label>
+        <PlanTierFields tiers={s.maintenance_tiers} />
         <button class="btn" type="submit">
           Create offer
         </button>
@@ -1474,25 +1444,10 @@ projectRoutes.post("/:id/maintenance", async (c) => {
   const p = await loadProject(c);
   if (!p) return c.notFound();
   const form = (await c.req.parseBody()) as Form;
-  const tiers = c.get("settings").maintenance_tiers;
-  const tierId = str(form, "tier");
   const url = `/admin/projects/${p.id}?tab=maintenance`;
-  let input: Parameters<typeof createMaintenancePlan>[1];
-  if (tierId === "custom") {
-    const price = parseMoneyToCents(str(form, "custom_price"));
-    if (!price) return back(c, url, undefined, "Set a monthly price for the custom plan.");
-    input = {
-      projectId: p.id,
-      tier: "custom",
-      name: "Custom",
-      monthlyCents: price,
-      hoursIncluded: Math.max(0, Number(str(form, "custom_hours")) || 0),
-      scope: lines(str(form, "custom_scope")).join("\n"),
-    };
-  } else {
-    const t = tiers.find((x) => x.id === tierId) ?? tiers[0];
-    input = { projectId: p.id, tier: t.id, name: t.name, monthlyCents: t.monthly_cents, hoursIncluded: t.hours_included, scope: t.scope.join("\n") };
-  }
+  const offer = planOfferFromForm(form, c.get("settings").maintenance_tiers);
+  if (typeof offer === "string") return back(c, url, undefined, offer);
+  const input = { projectId: p.id, ...offer };
   await createMaintenancePlan(c.env.DB, input);
   return back(c, url, "Plan offer created. Email it to the client.");
 });

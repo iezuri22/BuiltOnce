@@ -4,7 +4,7 @@ import { notifyOwner } from "./email";
 import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "./requirements";
 import { createProject, logActivity, touchProject } from "./services";
 import type { Invoice, MaintenancePlan, Note, Phase, ProjectWithClient, Quote } from "./types";
-import { clampText, nowIso, randomId } from "./util";
+import { clampText, nowIso, randomId, randomToken } from "./util";
 
 /** Project statuses in the words a client would use. */
 export const CLIENT_PROJECT_STATUS: Record<string, string> = {
@@ -336,4 +336,55 @@ export async function countWaitingRequests(db: D1Database): Promise<number> {
     )
     .first<{ n: number }>();
   return row?.n ?? 0;
+}
+
+/* ---------------- Billing page for clients who don't use the portal ---------------- */
+
+export interface ClientBilling {
+  invoices: (Invoice & { project_name: string })[];
+  proposals: (Quote & { project_name: string })[];
+  plans: (MaintenancePlan & { project_name: string })[];
+}
+
+/** Everything a client can pay or start: open and paid invoices, proposals waiting, care plans. */
+export async function clientBilling(db: D1Database, clientId: string): Promise<ClientBilling> {
+  const [i, q, m] = await db.batch([
+    db
+      .prepare(
+        `SELECT i.*, p.name AS project_name FROM invoices i JOIN projects p ON p.id = i.project_id
+         WHERE p.client_id = ? AND i.status IN ('open', 'paid')
+         ORDER BY i.status = 'paid', CASE WHEN i.status = 'open' THEN i.due_date END, i.paid_at DESC, i.number DESC LIMIT 100`,
+      )
+      .bind(clientId),
+    db
+      .prepare(
+        `SELECT q.*, p.name AS project_name FROM quotes q JOIN projects p ON p.id = q.project_id
+         WHERE p.client_id = ? AND q.status = 'sent' ORDER BY q.created_at DESC`,
+      )
+      .bind(clientId),
+    db
+      .prepare(
+        `SELECT m.*, p.name AS project_name FROM maintenance_plans m JOIN projects p ON p.id = m.project_id
+         WHERE p.client_id = ? AND m.status IN ('pending', 'active', 'past_due', 'paused')
+         ORDER BY m.status = 'active', m.created_at DESC`,
+      )
+      .bind(clientId),
+  ]);
+  return {
+    invoices: (i.results ?? []) as ClientBilling["invoices"],
+    proposals: (q.results ?? []) as ClientBilling["proposals"],
+    plans: (m.results ?? []) as ClientBilling["plans"],
+  };
+}
+
+/** The client's billing link token, made the first time it's needed. */
+export async function billingToken(db: D1Database, clientId: string, opts: { rotate?: boolean } = {}): Promise<string | null> {
+  if (!opts.rotate) {
+    const row = await db.prepare("SELECT billing_token FROM clients WHERE id = ?").bind(clientId).first<{ billing_token: string | null }>();
+    if (!row) return null;
+    if (row.billing_token) return row.billing_token;
+  }
+  const token = randomToken();
+  await db.prepare("UPDATE clients SET billing_token = ?, updated_at = ? WHERE id = ?").bind(token, nowIso(), clientId).run();
+  return token;
 }

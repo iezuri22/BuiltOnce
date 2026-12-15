@@ -4,29 +4,34 @@ import { raw } from "hono/html";
 import type { AppEnv } from "../env";
 import {
   CLIENT_ROLES,
+  type ClientLink,
   type ClientUser,
   type PortalUser,
   absoluteUrl,
+  checkCode,
+  claimLink,
   clientLabel,
   createClientUser,
   createLink,
   currentSessionId,
   emailTaken,
   endClientSession,
+  endOtherSessions,
   findLink,
-  findUserForLogin,
+  findUserByEmail,
   isClientRole,
+  latestOpenLink,
+  linkPayload,
   listClientUsers,
-  markLinkUsed,
   normalizeEmail,
   pendingInvites,
   safePortalNext,
   sameOrigin,
-  setPassword,
   startClientSession,
 } from "../lib/accounts";
 import { emailConfigured, notifyOwner, sendEmail } from "../lib/email";
-import { passwordProblem, verifyPassword } from "../lib/passwords";
+import { type SendResult, type SignupDetails, completeSignup, sendSignIn, sendSignupConfirmation } from "../lib/signin";
+import { cleanCode } from "../lib/tokens";
 import { nextMonday, scheduleTimeline } from "../lib/planning";
 import {
   CLIENT_PROJECT_STATUS,
@@ -57,7 +62,7 @@ import { Head, Logo } from "../views/site";
  */
 export const clientPortalRoutes = new Hono<AppEnv>();
 
-const OPEN_PATHS = /^\/portal\/(login|logout|forgot|reset\/[^/]+|invite\/[^/]+)\/?$/;
+const OPEN_PATHS = /^\/portal\/(login|logout|check|resend|verify(\/[^/]+)?|invite\/[^/]+|forgot|reset\/[^/]+)\/?$/;
 
 clientPortalRoutes.use("*", async (c, next) => {
   if (c.req.method === "POST" && !sameOrigin(c)) return c.text("Cross-site request blocked.", 403);
@@ -81,7 +86,9 @@ const OK: Record<string, string> = {
   request: "Request sent. The team will reply here.",
   reply: "Reply sent.",
   joined: "You're in. Everything for your organization is here.",
-  password: "Password updated. Any other devices were signed out.",
+  others: "Signed out on your other devices.",
+  resent: "We sent a new code. Use the newest email.",
+  limited: "We've sent several codes in the last hour. Use the newest one, or try again later.",
   profile: "Saved.",
   removed: "Removed from your team.",
   revoked: "Invite canceled.",
@@ -253,37 +260,44 @@ function Avatar({ name, team = false }: { name: string; team?: boolean }) {
   );
 }
 
-/* ---------------- Sign in, sign out, password reset ---------------- */
+/* ---------------- Sign in with an emailed link or code ---------------- */
 
-function LoginPage({ c, error, email = "", next = "/portal" }: { c: Context<AppEnv>; error?: string; email?: string; next?: string }) {
+function OkAlert({ c, error }: { c: Context<AppEnv>; error?: any }) {
   const ok = OK[c.req.query("ok") ?? ""];
+  return ok && !error ? (
+    <p class="alert alert-ok" role="status">
+      {ok}
+    </p>
+  ) : null;
+}
+
+function LoginPage({ c, error, email = "", next = "/portal" }: { c: Context<AppEnv>; error?: any; email?: string; next?: string }) {
+  const s = c.get("settings");
   return (
     <AuthLayout c={c} title="Sign in">
       <h1>Sign in</h1>
-      <p class="muted">Your projects, proposals, invoices and requests.</p>
-      {ok && !error && (
-        <p class="alert alert-ok" role="status">
-          {ok}
+      <OkAlert c={c} error={error} />
+      <ErrorAlert error={error} />
+      {emailConfigured(c.env) ? (
+        <>
+          <p class="muted">We'll email you a code. No password needed.</p>
+          <form method="post" action="/portal/login" class="stack">
+            <input type="hidden" name="next" value={next} />
+            <label>
+              Work email
+              <input type="email" name="email" autocomplete="email" required value={email} autofocus />
+            </label>
+            <button class="btn btn-block" type="submit">
+              Email me a code
+            </button>
+          </form>
+        </>
+      ) : (
+        <p class="muted">
+          Sign-in links come by email. Write to <a href={`mailto:${s.contact_email}?subject=Portal%20sign-in%20link`}>{s.contact_email}</a> from the
+          address you use with us and we'll send you one. You stay signed in for 30 days on each device.
         </p>
       )}
-      <ErrorAlert error={error} />
-      <form method="post" action="/portal/login" class="stack">
-        <input type="hidden" name="next" value={next} />
-        <label>
-          Email
-          <input type="email" name="email" autocomplete="email" required value={email} autofocus={!email} />
-        </label>
-        <label>
-          <span class="label-row">
-            Password
-            <a href="/portal/forgot">Forgot it?</a>
-          </span>
-          <input type="password" name="password" autocomplete="current-password" required autofocus={Boolean(email)} />
-        </label>
-        <button class="btn btn-block" type="submit">
-          Sign in
-        </button>
-      </form>
       <p class="auth-alt">
         New here? <a href="/start">Start a project</a>
       </p>
@@ -296,22 +310,197 @@ clientPortalRoutes.get("/login", (c) => {
   return c.html(<LoginPage c={c} next={safePortalNext(c.req.query("next"))} email={c.req.query("email")?.slice(0, 200)} />);
 });
 
+function checkUrl(email: string, opts: { next?: string; signup?: boolean; ok?: string } = {}): string {
+  const q = new URLSearchParams({ email });
+  if (opts.signup) q.set("for", "signup");
+  if (opts.next && opts.next !== "/portal") q.set("next", opts.next);
+  if (opts.ok) q.set("ok", opts.ok);
+  return `/portal/check?${q}`;
+}
+
 clientPortalRoutes.post("/login", async (c) => {
   const form = await c.req.parseBody();
-  const email = String(form.email ?? "").trim().slice(0, 200);
-  const password = String(form.password ?? "").slice(0, 200);
+  const email = normalizeEmail(String(form.email ?? "").slice(0, 200));
   const next = safePortalNext(form.next);
-  const user = email ? await findUserForLogin(c.env.DB, email) : null;
-  const ok = await verifyPassword(password, user?.password_hash);
-  if (!user || !ok) {
-    await sleep(500); // slow down guessing
-    return c.html(<LoginPage c={c} error="That email and password don't match." email={email} next={next} />, 401);
+  if (!emailConfigured(c.env)) return c.redirect("/portal/login", 303);
+  if (!isEmail(email)) return c.html(<LoginPage c={c} error="Please add a valid email." email={email} next={next} />, 422);
+  // The same answer whether or not there's an account, so this page can't be used to check who's a client.
+  const user = await findUserByEmail(c.env.DB, email);
+  if (user && (await sendSignIn(c, user, next)) === "failed") {
+    return c.html(<LoginPage c={c} error={<SendFailed c={c} />} email={email} next={next} />, 503);
   }
-  // Signing in as someone else on the same browser: drop the old session first.
-  const old = await currentSessionId(c);
-  if (old) await c.env.DB.prepare("DELETE FROM client_sessions WHERE id = ?").bind(old).run();
-  await startClientSession(c, user.id);
-  return c.redirect(next, 303);
+  return c.redirect(checkUrl(email, { next }), 303);
+});
+
+function SendFailed({ c }: { c: Context<AppEnv> }) {
+  const s = c.get("settings");
+  return (
+    <>
+      We couldn't send the email just now. Try again in a minute, or write to <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
+    </>
+  );
+}
+
+function CheckEmailPage({ c, email, next, signup, error }: { c: Context<AppEnv>; email: string; next: string; signup: boolean; error?: string }) {
+  return (
+    <AuthLayout c={c} title="Check your email">
+      <h1>Check your email</h1>
+      <OkAlert c={c} error={error} />
+      <p class="muted">
+        {signup ? (
+          <>
+            We sent a 6-digit code to <strong>{email}</strong>. Enter it to confirm your email and send your project.
+          </>
+        ) : (
+          <>
+            If <strong>{email}</strong> has a portal account, we sent a 6-digit code to it.
+          </>
+        )}
+      </p>
+      <ErrorAlert error={error} />
+      <form method="post" action="/portal/verify" class="stack">
+        <input type="hidden" name="email" value={email} />
+        <input type="hidden" name="next" value={next} />
+        <input type="hidden" name="kind" value={signup ? "signup" : "login"} />
+        <label>
+          Code
+          <input
+            class="code-input"
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength={8}
+            placeholder="000000"
+            required
+            autofocus
+          />
+        </label>
+        <button class="btn btn-block" type="submit">
+          {signup ? "Confirm and send" : "Sign in"}
+        </button>
+      </form>
+      <p class="muted small">The email also has a link you can use instead.</p>
+      <div class="auth-alt auth-alt-row">
+        <form method="post" action="/portal/resend">
+          <input type="hidden" name="email" value={email} />
+          <input type="hidden" name="kind" value={signup ? "signup" : "login"} />
+          <input type="hidden" name="next" value={next} />
+          <button class="linklike" type="submit">
+            Send a new code
+          </button>
+        </form>
+        <a href={signup ? "/start" : "/portal/login"}>Use a different email</a>
+      </div>
+    </AuthLayout>
+  );
+}
+
+clientPortalRoutes.get("/check", (c) => {
+  const email = normalizeEmail(c.req.query("email")?.slice(0, 200) ?? "");
+  if (!isEmail(email)) return c.redirect("/portal/login", 303);
+  return c.html(<CheckEmailPage c={c} email={email} next={safePortalNext(c.req.query("next"))} signup={c.req.query("for") === "signup"} />);
+});
+
+clientPortalRoutes.post("/resend", async (c) => {
+  const form = await c.req.parseBody();
+  const email = normalizeEmail(String(form.email ?? "").slice(0, 200));
+  const next = safePortalNext(form.next);
+  const signup = form.kind === "signup";
+  if (!isEmail(email) || !emailConfigured(c.env)) return c.redirect("/portal/login", 303);
+  const db = c.env.DB;
+  let result: SendResult | null = null;
+  if (signup) {
+    const latest = await latestOpenLink(db, email, "signup");
+    const details = latest && linkPayload<SignupDetails>(latest);
+    if (details) result = await sendSignupConfirmation(c, details);
+  } else {
+    const user = await findUserByEmail(db, email);
+    if (user) result = await sendSignIn(c, user, next);
+  }
+  if (result === "failed") return c.html(<CheckEmailPage c={c} email={email} next={next} signup={signup} error="We couldn't send the email just now. Try again in a minute." />, 503);
+  return c.redirect(checkUrl(email, { next, signup, ok: result === "limited" ? "limited" : "resent" }), 303);
+});
+
+/** Finish whatever a link or code was for: sign in, or confirm a sign-up and sign in. */
+async function useLink(c: Context<AppEnv>, link: ClientLink, fallbackNext: string): Promise<Response | null> {
+  if (!(await claimLink(c.env.DB, link.id))) return null;
+  if (link.kind === "signup") {
+    const details = linkPayload<SignupDetails>(link);
+    if (!details) return null;
+    const { userId, projectId } = await completeSignup(c, details, { verified: true });
+    await startClientSession(c, userId, { verified: true });
+    return c.redirect(`/portal/projects/${projectId}?ok=welcome`, 303);
+  }
+  if (!link.user_id) return null;
+  const user = await c.env.DB.prepare("SELECT id FROM client_users WHERE id = ?").bind(link.user_id).first<{ id: string }>();
+  if (!user) return null;
+  // Links made in admin are copied and sent by hand, so they don't prove the email address.
+  await startClientSession(c, user.id, { verified: link.code_hash !== null });
+  return c.redirect(safePortalNext(linkPayload<{ next?: string }>(link)?.next ?? fallbackNext), 303);
+}
+
+clientPortalRoutes.post("/verify", async (c) => {
+  const form = await c.req.parseBody();
+  const email = normalizeEmail(String(form.email ?? "").slice(0, 200));
+  const next = safePortalNext(form.next);
+  const code = cleanCode(form.code);
+  const link = code && isEmail(email) ? await checkCode(c.env.DB, email, code) : null;
+  const done = link ? await useLink(c, link, next) : null;
+  if (done) return done;
+  await sleep(400); // slow down guessing
+  const signup = form.kind === "signup";
+  return c.html(
+    <CheckEmailPage c={c} email={email} next={next} signup={signup} error="That code didn't work. Use the newest email we sent, or send a new code." />,
+    422,
+  );
+});
+
+function LinkExpired({ c, what }: { c: Context<AppEnv>; what: "invite" | "signin" }) {
+  return (
+    <AuthLayout c={c} title="Link expired">
+      <h1>This link has expired</h1>
+      <p class="muted">
+        {what === "invite" ? "Invites work once, for 14 days. Ask whoever invited you to send a new one." : "Sign-in links work once, and only for a short time."}
+      </p>
+      <p class="auth-alt">
+        <a href="/portal/login">{what === "invite" ? "Go to sign in" : "Get a new code"}</a>
+      </p>
+    </AuthLayout>
+  );
+}
+
+// Opening the link shows a button rather than signing in straight away: some email scanners open
+// every link in a message, and that shouldn't use it up.
+clientPortalRoutes.get("/verify/:token", async (c) => {
+  const link = await findLink(c.env.DB, c.req.param("token"), ["login", "signup"]);
+  if (!link) return c.html(<LinkExpired c={c} what="signin" />, 410);
+  const current = c.get("clientUser");
+  const signup = link.kind === "signup";
+  return c.html(
+    <AuthLayout c={c} title={signup ? "Confirm your email" : "Sign in"}>
+      <h1>{signup ? "Confirm your email" : "Sign in"}</h1>
+      <p class="muted">
+        {signup ? "Confirm " : "Continue as "}
+        <strong>{link.email}</strong>
+        {signup ? " and we'll send your project to the team." : "."}
+      </p>
+      {current && current.email !== link.email && <p class="alert alert-info">You're signed in as {current.email} on this device. Continuing switches to {link.email}.</p>}
+      <form method="post" class="stack">
+        <button class="btn btn-block" type="submit">
+          {signup ? "Confirm and send" : "Continue to your portal"}
+        </button>
+      </form>
+    </AuthLayout>,
+  );
+});
+
+clientPortalRoutes.post("/verify/:token", async (c) => {
+  const link = await findLink(c.env.DB, c.req.param("token"), ["login", "signup"]);
+  const done = link ? await useLink(c, link, "/portal") : null;
+  if (done) return done;
+  // Used a moment ago (a double click): if that signed this browser in, just carry on.
+  if (c.get("clientUser")) return c.redirect("/portal", 303);
+  return c.html(<LinkExpired c={c} what="signin" />, 410);
 });
 
 clientPortalRoutes.post("/logout", async (c) => {
@@ -319,126 +508,18 @@ clientPortalRoutes.post("/logout", async (c) => {
   return c.redirect("/portal/login?ok=signedout", 303);
 });
 
-clientPortalRoutes.get("/forgot", (c) => {
-  const s = c.get("settings");
-  return c.html(
-    <AuthLayout c={c} title="Reset your password">
-      <h1>Reset your password</h1>
-      {emailConfigured(c.env) ? (
-        <>
-          <p class="muted">We'll email you a link to set a new one.</p>
-          <form method="post" action="/portal/forgot" class="stack">
-            <label>
-              Email
-              <input type="email" name="email" autocomplete="email" required autofocus />
-            </label>
-            <button class="btn btn-block" type="submit">
-              Send reset link
-            </button>
-          </form>
-        </>
-      ) : (
-        <p class="muted">
-          Email us at <a href={`mailto:${s.contact_email}?subject=Portal%20password%20reset`}>{s.contact_email}</a> from the address you sign in with, and we'll
-          send you a link to set a new password.
-        </p>
-      )}
-      <p class="auth-alt">
-        <a href="/portal/login">Back to sign in</a>
-      </p>
-    </AuthLayout>,
-  );
-});
-
-clientPortalRoutes.post("/forgot", async (c) => {
-  const form = await c.req.parseBody();
-  const email = String(form.email ?? "").trim().slice(0, 200);
-  if (email && isEmail(email) && emailConfigured(c.env)) {
-    const user = await emailTaken(c.env.DB, email);
-    if (user) {
-      const token = await createLink(c.env.DB, { kind: "reset", clientId: user.client_id, userId: user.id, email });
-      await sendEmail(
-        c.env,
-        normalizeEmail(email),
-        "Reset your Built Once portal password",
-        `Use this link to set a new password for your Built Once client portal:\n\n${absoluteUrl(c, `/portal/reset/${token}`)}\n\nIt works once, for the next 24 hours. If you didn't ask for this, you can ignore this email.`,
-      );
-    }
-  }
-  return c.html(
-    <AuthLayout c={c} title="Check your email">
-      <h1>Check your email</h1>
-      <p class="muted">If there's a portal account for that address, a reset link is on its way. It works for 24 hours.</p>
-      <p class="auth-alt">
-        <a href="/portal/login">Back to sign in</a>
-      </p>
-    </AuthLayout>,
-  );
-});
-
-function LinkExpired({ c, what }: { c: Context<AppEnv>; what: "invite" | "reset" }) {
-  return (
-    <AuthLayout c={c} title="Link expired">
-      <h1>This link has expired</h1>
-      <p class="muted">
-        {what === "invite"
-          ? "Invites work once, for 14 days. Ask whoever invited you to send a new one."
-          : "Reset links work once, for 24 hours."}
-      </p>
-      <p class="auth-alt">
-        {what === "reset" ? <a href="/portal/forgot">Get a new link</a> : <a href="/portal/login">Go to sign in</a>}
-      </p>
-    </AuthLayout>
-  );
-}
-
-function ResetPage({ c, error }: { c: Context<AppEnv>; error?: string }) {
-  return (
-    <AuthLayout c={c} title="Set a new password">
-      <h1>Set a new password</h1>
-      <ErrorAlert error={error} />
-      <form method="post" class="stack">
-        <label>
-          New password
-          <span class="hint">At least 8 characters.</span>
-          <input type="password" name="password" autocomplete="new-password" minlength={8} required autofocus />
-        </label>
-        <button class="btn btn-block" type="submit">
-          Save and sign in
-        </button>
-      </form>
-    </AuthLayout>
-  );
-}
-
-clientPortalRoutes.get("/reset/:token", async (c) => {
-  const link = await findLink(c.env.DB, c.req.param("token"), "reset");
-  if (!link?.user_id) return c.html(<LinkExpired c={c} what="reset" />, 410);
-  return c.html(<ResetPage c={c} />);
-});
-
-clientPortalRoutes.post("/reset/:token", async (c) => {
-  const db = c.env.DB;
-  const link = await findLink(db, c.req.param("token"), "reset");
-  if (!link?.user_id) return c.html(<LinkExpired c={c} what="reset" />, 410);
-  const form = await c.req.parseBody();
-  const password = String(form.password ?? "");
-  const problem = passwordProblem(password, link.email);
-  if (problem) return c.html(<ResetPage c={c} error={problem} />, 422);
-  await setPassword(db, link.user_id, password);
-  await markLinkUsed(db, link.id).run();
-  await startClientSession(c, link.user_id);
-  return c.redirect("/portal?ok=password", 303);
-});
+// Passwords are gone: old bookmarks and emails land on sign-in.
+clientPortalRoutes.get("/forgot", (c) => c.redirect("/portal/login", 301));
+clientPortalRoutes.get("/reset/:token", (c) => c.redirect("/portal/login", 301));
 
 /* ---------------- Accepting a team invite ---------------- */
 
 async function inviteContext(db: D1Database, token: string) {
-  const link = await findLink(db, token, "invite");
-  if (!link) return null;
+  const link = await findLink(db, token, ["invite"]);
+  if (!link?.client_id) return null;
   const client = await db.prepare("SELECT name, company FROM clients WHERE id = ?").bind(link.client_id).first<{ name: string; company: string | null }>();
   if (!client) return null;
-  return { link, org: client.company || client.name };
+  return { link, clientId: link.client_id, org: client.company || client.name };
 }
 
 function InvitePage({ c, org, email, name, error }: { c: Context<AppEnv>; org: string; email: string; name: string; error?: any }) {
@@ -455,16 +536,12 @@ function InvitePage({ c, org, email, name, error }: { c: Context<AppEnv>; org: s
         </label>
         <label>
           Your name
-          <input name="name" autocomplete="name" required value={name} autofocus={!name} />
-        </label>
-        <label>
-          Choose a password
-          <span class="hint">At least 8 characters.</span>
-          <input type="password" name="password" autocomplete="new-password" minlength={8} required autofocus={Boolean(name)} />
+          <input name="name" autocomplete="name" required value={name} autofocus />
         </label>
         <button class="btn btn-block" type="submit">
           Join and sign in
         </button>
+        <p class="muted small">No password to remember. {emailConfigured(c.env) ? "Next time, sign in with a code we email you." : ""}</p>
       </form>
     </AuthLayout>
   );
@@ -498,21 +575,17 @@ clientPortalRoutes.post("/invite/:token", async (c) => {
   if (!ctx) return c.html(<LinkExpired c={c} what="invite" />, 410);
   const form = await c.req.parseBody();
   const name = String(form.name ?? "").trim().slice(0, 200);
-  const password = String(form.password ?? "");
-  const problem = !name ? "Please add your name." : passwordProblem(password, ctx.link.email);
-  if (problem) return c.html(<InvitePage c={c} org={ctx.org} email={ctx.link.email} name={name} error={problem} />, 422);
+  if (!name) return c.html(<InvitePage c={c} org={ctx.org} email={ctx.link.email} name={name} error="Please add your name." />, 422);
   if (await emailTaken(db, ctx.link.email)) return c.redirect(`/portal/invite/${c.req.param("token")}`, 303);
+  if (!(await claimLink(db, ctx.link.id))) return c.html(<LinkExpired c={c} what="invite" />, 410);
   let userId: string;
   try {
-    userId = await createClientUser(db, { clientId: ctx.link.client_id, name, email: ctx.link.email, password, role: ctx.link.role });
+    userId = await createClientUser(db, { clientId: ctx.clientId, name, email: ctx.link.email, role: ctx.link.role });
   } catch {
     // Two submits at once: the second hits the unique email.
     return c.redirect(`/portal/login?email=${encodeURIComponent(ctx.link.email)}`, 303);
   }
-  await markLinkUsed(db, ctx.link.id).run();
   await logActivity(db, null, "portal", `${name} joined ${ctx.org}'s portal`);
-  const old = await currentSessionId(c);
-  if (old) await db.prepare("DELETE FROM client_sessions WHERE id = ?").bind(old).run();
   await startClientSession(c, userId);
   return c.redirect("/portal?ok=joined", 303);
 });
@@ -1256,7 +1329,7 @@ clientPortalRoutes.post("/team/invite", async (c) => {
         : `${email} already has a portal account with another organization. Use a different email, or email us and we'll sort it out.`;
     return c.html(await teamPage(c, { error, values }), 422);
   }
-  const token = await createLink(db, { kind: "invite", clientId: u.client_id, email, name: values.name || null, role, createdBy: `client:${u.id}` });
+  const { token } = await createLink(db, { kind: "invite", clientId: u.client_id, email, name: values.name || null, role, createdBy: `client:${u.id}` });
   const link = absoluteUrl(c, `/portal/invite/${token}`);
   const org = clientLabel(u);
   const emailed = await sendEmail(
@@ -1307,9 +1380,13 @@ clientPortalRoutes.post("/team/invites/:linkId/revoke", async (c) => {
 
 /* ---------------- Account ---------------- */
 
-function AccountPage({ c, error, pwError }: { c: Context<AppEnv>; error?: string; pwError?: string }) {
+async function accountPage(c: Context<AppEnv>, error?: string) {
   const u = me(c);
   const s = c.get("settings");
+  const others = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM client_sessions WHERE user_id = ? AND id != ? AND expires_at > ?")
+    .bind(u.id, (await currentSessionId(c)) ?? "", nowIso())
+    .first<{ n: number }>();
+  const otherCount = others?.n ?? 0;
   return (
     <AppLayout c={c} title="Account">
       <section class="app-head">
@@ -1341,53 +1418,49 @@ function AccountPage({ c, error, pwError }: { c: Context<AppEnv>; error?: string
             </button>
           </div>
         </form>
-        <form method="post" action="/portal/account/password" class="app-card stack">
-          <h2 class="app-h2">Password</h2>
-          <ErrorAlert error={pwError} />
-          <label>
-            Current password
-            <input type="password" name="current" autocomplete="current-password" required />
-          </label>
-          <label>
-            New password
-            <span class="hint">At least 8 characters. Other devices will be signed out.</span>
-            <input type="password" name="password" autocomplete="new-password" minlength={8} required />
-          </label>
-          <div>
-            <button class="btn" type="submit">
-              Change password
-            </button>
-          </div>
-        </form>
+        <section class="app-card stack">
+          <h2 class="app-h2">Signing in</h2>
+          <p class="muted">
+            {emailConfigured(c.env) ? (
+              <>
+                There's no password. Each time you sign in, we email a code to <strong>{u.email}</strong>.
+              </>
+            ) : (
+              <>
+                There's no password. To sign in on another device, ask us for a sign-in link at{" "}
+                <a href={`mailto:${s.contact_email}?subject=Portal%20sign-in%20link`}>{s.contact_email}</a>.
+              </>
+            )}{" "}
+            You stay signed in for 30 days on each device.
+          </p>
+          <p class="muted small">
+            {otherCount === 0 ? "You're not signed in anywhere else." : `Also signed in on ${otherCount} other ${otherCount === 1 ? "device" : "devices"}.`}
+          </p>
+          {otherCount > 0 && (
+            <form method="post" action="/portal/account/sessions">
+              <button class="btn btn-ghost" type="submit">
+                Sign out other devices
+              </button>
+            </form>
+          )}
+        </section>
       </div>
     </AppLayout>
   );
 }
 
-clientPortalRoutes.get("/account", (c) => c.html(<AccountPage c={c} />));
+clientPortalRoutes.get("/account", async (c) => c.html(await accountPage(c)));
 
 clientPortalRoutes.post("/account", async (c) => {
   const u = me(c);
   const form = await c.req.parseBody();
   const name = String(form.name ?? "").trim().slice(0, 200);
-  if (!name) return c.html(<AccountPage c={c} error="Please add your name." />, 422);
+  if (!name) return c.html(await accountPage(c, "Please add your name."), 422);
   await c.env.DB.prepare("UPDATE client_users SET name = ?, updated_at = ? WHERE id = ?").bind(name, nowIso(), u.id).run();
   return c.redirect("/portal/account?ok=profile", 303);
 });
 
-clientPortalRoutes.post("/account/password", async (c) => {
-  const u = me(c);
-  const db = c.env.DB;
-  const form = await c.req.parseBody();
-  const current = String(form.current ?? "").slice(0, 200);
-  const password = String(form.password ?? "");
-  const row = await findUserForLogin(db, u.email);
-  if (!(await verifyPassword(current, row?.password_hash))) {
-    await sleep(500);
-    return c.html(<AccountPage c={c} pwError="Your current password didn't match." />, 422);
-  }
-  const problem = passwordProblem(password, u.email);
-  if (problem) return c.html(<AccountPage c={c} pwError={problem} />, 422);
-  await setPassword(db, u.id, password, (await currentSessionId(c)) ?? undefined);
-  return c.redirect("/portal/account?ok=password", 303);
+clientPortalRoutes.post("/account/sessions", async (c) => {
+  await endOtherSessions(c.env.DB, me(c).id, await currentSessionId(c));
+  return c.redirect("/portal/account?ok=others", 303);
 });

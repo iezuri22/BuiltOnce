@@ -1,12 +1,29 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../../env";
-import { CLIENT_ROLES, absoluteUrl, createLink, emailTaken, isClientRole, listClientUsers, normalizeEmail, pendingInvites } from "../../lib/accounts";
-import { sendEmail } from "../../lib/email";
-import { logActivity } from "../../lib/services";
-import type { Client, Payment, Project } from "../../lib/types";
-import { formatDate, formatMoney, isEmail, nowIso } from "../../lib/util";
+import {
+  ADMIN_LINK_TTL,
+  CLIENT_ROLES,
+  type ClientLink,
+  absoluteUrl,
+  claimLink,
+  createLink,
+  emailTaken,
+  isClientRole,
+  linkPayload,
+  listClientUsers,
+  normalizeEmail,
+  pendingInvites,
+} from "../../lib/accounts";
+import { emailConfigured, mailtoLink, sendEmail } from "../../lib/email";
+import { billingToken } from "../../lib/portal";
+import { createInvoice, createMaintenancePlan, createProject, findOrCreateClient, logActivity } from "../../lib/services";
+import { type SignupDetails, completeSignup, unconfirmedSignups } from "../../lib/signin";
+import { PROJECT_TYPES, isProjectType } from "../../lib/requirements";
+import type { Client, Invoice, MaintenancePlan, Payment, Project } from "../../lib/types";
+import { formatDate, formatMoney, isEmail, nowIso, parseMoneyToCents } from "../../lib/util";
 import { AdminLayout, Badge, CopyField, Empty, back } from "../../views/admin-layout";
+import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 
 export const clientRoutes = new Hono<AppEnv>();
 
@@ -20,16 +37,90 @@ clientRoutes.get("/", async (c) => {
      FROM clients c ORDER BY c.updated_at DESC`,
   ).all<Client & { project_count: number; lifetime_cents: number; active_plans: number; portal_users: number }>();
   const rows = results ?? [];
+  const signups = await unconfirmedSignups(c.env.DB);
   return c.html(
     <AdminLayout
       c={c}
       title="Clients"
       actions={
-        <a class="btn" href="/admin/projects/new">
+        <a class="btn btn-ghost" href="/admin/projects/new">
           New project
         </a>
       }
     >
+      {signups.length > 0 && (
+        <section class="card" id="signups">
+          <div class="card-head">
+            <h2>Waiting for email confirmation</h2>
+            <span class="muted small">{signups.length}</span>
+          </div>
+          <p class="hint">
+            They filled in Start a project but haven't confirmed their email yet. Add one yourself if you know them; they can sign in later with a code.
+          </p>
+          <table class="table">
+            <tbody>
+              {signups.map((l) => (
+                <tr>
+                  <td>
+                    <strong>{l.details?.name ?? l.name ?? l.email}</strong>
+                    {l.details?.company && <span class="muted"> · {l.details.company}</span>}
+                    <div class="muted small">
+                      {l.email} · {isProjectType(l.details?.type) ? PROJECT_TYPES[l.details!.type as keyof typeof PROJECT_TYPES] : "Project"} · {formatDate(l.created_at)}
+                    </div>
+                    {l.details?.details && <div class="small clamp-2">{l.details.details}</div>}
+                  </td>
+                  <td class="num">
+                    <div class="inline-actions">
+                      <form method="post" action={`/admin/clients/signups/${l.id}/add`}>
+                        <button class="btn btn-small" type="submit">
+                          Add as client
+                        </button>
+                      </form>
+                      <form method="post" action={`/admin/clients/signups/${l.id}/dismiss`} data-confirm="Dismiss this sign-up?">
+                        <button class="linklike danger" type="submit">
+                          Dismiss
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      <details class="card sub-details" open={rows.length === 0}>
+        <summary>
+          <strong>Add a client</strong> <span class="muted small">For clients who come to you directly. Bill them without a project or a portal account.</span>
+        </summary>
+        <form method="post" action="/admin/clients" class="stack">
+          <div class="row">
+            <label>
+              Name
+              <input name="name" required />
+            </label>
+            <label>
+              Company
+              <input name="company" />
+            </label>
+          </div>
+          <div class="row">
+            <label>
+              Email
+              <input name="email" type="email" />
+            </label>
+            <label>
+              Phone
+              <input name="phone" />
+            </label>
+          </div>
+          <div>
+            <button class="btn" type="submit">
+              Add client
+            </button>
+          </div>
+        </form>
+      </details>
       <section class="card">
         {rows.length ? (
           <table class="table">
@@ -62,7 +153,7 @@ clientRoutes.get("/", async (c) => {
             </tbody>
           </table>
         ) : (
-          <Empty>Clients appear here when someone signs up through Start a project, or when you add a project.</Empty>
+          <Empty>Clients appear here when someone signs up through Start a project, or when you add one.</Empty>
         )}
       </section>
     </AdminLayout>,
@@ -79,16 +170,52 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
   const db = c.env.DB;
   const cl = await db.prepare("SELECT * FROM clients WHERE id = ?").bind(id).first<Client>();
   if (!cl) return null;
-  const [projectsR, paymentsR, othersR] = await db.batch([
+  const [projectsR, paymentsR, othersR, invoicesR, plansR] = await db.batch([
     db.prepare("SELECT * FROM projects WHERE client_id = ? ORDER BY created_at DESC").bind(cl.id),
     db.prepare("SELECT pay.* FROM payments pay JOIN projects p ON p.id = pay.project_id WHERE p.client_id = ? ORDER BY pay.paid_at DESC").bind(cl.id),
     db.prepare("SELECT id, name, company, email FROM clients WHERE id != ? ORDER BY lower(COALESCE(company, name))").bind(cl.id),
+    db
+      .prepare(
+        `SELECT i.*, p.name AS project_name FROM invoices i JOIN projects p ON p.id = i.project_id
+         WHERE p.client_id = ? AND i.status IN ('draft', 'open') ORDER BY i.status = 'draft', i.due_date, i.number`,
+      )
+      .bind(cl.id),
+    db
+      .prepare(
+        `SELECT m.*, p.name AS project_name FROM maintenance_plans m JOIN projects p ON p.id = m.project_id
+         WHERE p.client_id = ? AND m.status != 'canceled' ORDER BY m.status = 'active' DESC, m.created_at DESC`,
+      )
+      .bind(cl.id),
   ]);
   const projects = (projectsR.results ?? []) as Project[];
   const payments = (paymentsR.results ?? []) as Payment[];
   const others = (othersR.results ?? []) as Pick<Client, "id" | "name" | "company" | "email">[];
-  const [users, invites] = await Promise.all([listClientUsers(db, cl.id), pendingInvites(db, cl.id)]);
+  const invoices = (invoicesR.results ?? []) as (Invoice & { project_name: string })[];
+  const plans = (plansR.results ?? []) as (MaintenancePlan & { project_name: string })[];
+  const [users, invites, token] = await Promise.all([listClientUsers(db, cl.id), pendingInvites(db, cl.id), billingToken(db, cl.id)]);
   const base = `/admin/clients/${cl.id}`;
+  const s = c.get("settings");
+  const billingUrl = absoluteUrl(c, `/b/${token}`);
+  const org = cl.company || cl.name;
+  const openDue = invoices.filter((i) => i.status === "open").reduce((sum, i) => sum + i.amount_cents, 0);
+  const billingMail = mailtoLink(
+    cl.email,
+    `Your billing page with ${s.business_name}`,
+    `Hi ${cl.name.split(" ")[0]},\n\nHere's your billing page with ${s.business_name}. Invoices, proposals and care plans for ${org} are all in one place, and you can pay by card or bank there. No sign-in needed.\n\n${billingUrl}\n\nBookmark it: it stays up to date.\n\n${s.owner_name.split(" ")[0]}`,
+  );
+  const ProjectPick = () => (
+    <label>
+      Project
+      <select name="project_id">
+        {projects
+          .filter((p) => p.status !== "lost")
+          .map((p) => (
+            <option value={p.id}>{p.name}</option>
+          ))}
+        <option value="new">New: {org} — Ongoing work</option>
+      </select>
+    </label>
+  );
   return (
     <AdminLayout
       c={c}
@@ -152,7 +279,7 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
               <div class="flash flash-ok" role="status">
                 <p>
                   {shown.label}
-                  {shown.emailed ? " We emailed it to them too." : " Email isn't set up, so send them this link yourself."}
+                  {shown.emailed ? " We emailed it to them too." : emailConfigured(c.env) ? " The email didn't send, so send them this link yourself." : " Email isn't set up, so send them this link yourself."}
                 </p>
                 <CopyField value={shown.link} label={shown.label} />
               </div>
@@ -165,12 +292,13 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                       <td>
                         {u.name} <Badge status={u.role === "owner" ? "active" : "draft"} label={CLIENT_ROLES[u.role]} />
                         <div class="muted small">
-                          {u.email} · {u.last_login_at ? `last in ${formatDate(u.last_login_at)}` : "never signed in"}
+                          {u.email} · {u.email_verified_at ? "email confirmed" : "email not confirmed"} ·{" "}
+                          {u.last_login_at ? `last in ${formatDate(u.last_login_at)}` : "never signed in"}
                         </div>
                         <div class="inline-actions small">
-                          <form method="post" action={`${base}/portal/${u.id}/reset`}>
+                          <form method="post" action={`${base}/portal/${u.id}/link`}>
                             <button class="linklike" type="submit">
-                              Reset link
+                              Sign-in link
                             </button>
                           </form>
                           <form method="post" action={`${base}/portal/${u.id}/role`}>
@@ -190,7 +318,7 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                 </tbody>
               </table>
             ) : (
-              <p class="muted small">No one at this client can sign in yet. Invite them below.</p>
+              <p class="muted small">No one at this client uses the portal. That's fine: bill them with the billing link. Invite them if they want a portal.</p>
             )}
             {invites.length > 0 && (
               <>
@@ -244,6 +372,91 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
           </section>
         </div>
         <div class="stack">
+          <section class="card" id="billing">
+            <div class="card-head">
+              <h2>Billing</h2>
+              <span class="muted small">{openDue ? `${formatMoney(openDue)} due` : "Nothing due"}</span>
+            </div>
+            <p class="hint">Their invoices, proposals and care plans on one page they can pay from. No sign-in, so it works without the portal.</p>
+            <CopyField value={billingUrl} label="Billing link" />
+            <div class="inline-actions small">
+              <a href={billingUrl} target="_blank" rel="noopener">
+                Open
+              </a>
+              {cl.email && <a href={billingMail}>Email it to {cl.name.split(" ")[0]}</a>}
+              <form method="post" action={`${base}/billing/rotate`} data-confirm="Make a new billing link? The old one stops working.">
+                <button class="linklike" type="submit">
+                  New link
+                </button>
+              </form>
+            </div>
+            {(invoices.length > 0 || plans.length > 0) && (
+              <table class="table">
+                <tbody>
+                  {invoices.map((i) => (
+                    <tr>
+                      <td>
+                        <a href={`/admin/projects/${i.project_id}?tab=billing`}>{i.number}</a> {i.description}
+                        <div class="muted small">{i.project_name}</div>
+                      </td>
+                      <td class="num">{formatMoney(i.amount_cents)}</td>
+                      <td>
+                        <Badge status={i.status} />
+                      </td>
+                    </tr>
+                  ))}
+                  {plans.map((m) => (
+                    <tr>
+                      <td>
+                        <a href={`/admin/projects/${m.project_id}?tab=maintenance`}>{m.name} care plan</a>
+                        <div class="muted small">{m.project_name}</div>
+                      </td>
+                      <td class="num">{formatMoney(m.monthly_cents)}/mo</td>
+                      <td>
+                        <Badge status={m.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <details class="sub-card">
+              <summary>Add an invoice</summary>
+              <form method="post" action={`${base}/invoices`} class="stack">
+                <ProjectPick />
+                <label>
+                  Description
+                  <input name="description" required placeholder="e.g. March support hours" />
+                </label>
+                <div class="row">
+                  <label>
+                    Amount ($)
+                    <input name="amount" inputmode="decimal" required />
+                  </label>
+                  <label class="check">
+                    <input type="checkbox" name="open" value="1" checked /> Due now (otherwise saved as a draft)
+                  </label>
+                </div>
+                <div>
+                  <button class="btn btn-small" type="submit">
+                    Create invoice
+                  </button>
+                </div>
+              </form>
+            </details>
+            <details class="sub-card">
+              <summary>Offer a care plan</summary>
+              <form method="post" action={`${base}/plans`} class="stack">
+                <ProjectPick />
+                <PlanTierFields tiers={s.maintenance_tiers} compact />
+                <div>
+                  <button class="btn btn-small" type="submit">
+                    Create offer
+                  </button>
+                </div>
+              </form>
+            </details>
+          </section>
           <section class="card">
             <h2>Projects</h2>
             {projects.length ? (
@@ -336,14 +549,14 @@ clientRoutes.post("/:id/portal/invite", async (c) => {
       undefined,
       taken.client_id === id ? `${email} already has access.` : `${email} already has a portal account with another client. Merge the clients, or use another email.`,
     );
-  const token = await createLink(db, { kind: "invite", clientId: id, email, name: name || null, role, createdBy: "admin" });
+  const { token } = await createLink(db, { kind: "invite", clientId: id, email, name: name || null, role, createdBy: "admin" });
   const link = absoluteUrl(c, `/portal/invite/${token}`);
   const org = cl.company || cl.name;
   const emailed = await sendEmail(
     c.env,
     email,
     `Your ${org} client portal on Built Once`,
-    `${name ? `Hi ${name.split(" ")[0]},\n\n` : ""}We've set up a client portal for ${org}. It's where you'll find your proposals, timeline, invoices and care plan, and where you can send requests to the team.\n\nSet your password here:\n${link}\n\nThe link works once, for 14 days.`,
+    `${name ? `Hi ${name.split(" ")[0]},\n\n` : ""}We've set up a client portal for ${org}. It's where you'll find your proposals, timeline, invoices and care plan, and where you can send requests to the team.\n\nJoin here (no password needed):\n${link}\n\nThe link works once, for 14 days.`,
   );
   await logActivity(db, null, "portal", `Invited ${email} to ${org}'s portal`);
   const page = await clientPage(c, id, { label: `Invite link for ${email}.`, link, emailed });
@@ -357,18 +570,27 @@ async function portalUser(c: Context<AppEnv>) {
   return u ?? null;
 }
 
-clientRoutes.post("/:id/portal/:userId/reset", async (c) => {
+// A one-time sign-in link to send by hand, for when email isn't set up or a code didn't arrive.
+clientRoutes.post("/:id/portal/:userId/link", async (c) => {
   const u = await portalUser(c);
   if (!u) return c.notFound();
-  const token = await createLink(c.env.DB, { kind: "reset", clientId: u.client_id, userId: u.id, email: u.email, createdBy: "admin" });
-  const link = absoluteUrl(c, `/portal/reset/${token}`);
+  const { token } = await createLink(c.env.DB, {
+    kind: "login",
+    clientId: u.client_id,
+    userId: u.id,
+    email: u.email,
+    createdBy: "admin",
+    payload: { next: "/portal" },
+    ttlMs: ADMIN_LINK_TTL,
+  });
+  const link = absoluteUrl(c, `/portal/verify/${token}`);
   const emailed = await sendEmail(
     c.env,
     u.email,
-    "Reset your Built Once portal password",
-    `Use this link to set a new password for your Built Once client portal:\n\n${link}\n\nIt works once, for the next 24 hours.`,
+    `Your ${c.get("settings").business_name} sign-in link`,
+    `Sign in to your client portal with this link:\n\n${link}\n\nIt works once, for the next 3 days.`,
   );
-  const page = await clientPage(c, u.client_id, { label: `Password reset link for ${u.email}. It works once, for 24 hours.`, link, emailed });
+  const page = await clientPage(c, u.client_id, { label: `Sign-in link for ${u.email}. It works once, for 3 days.`, link, emailed });
   return c.html(page!);
 });
 
@@ -394,6 +616,97 @@ clientRoutes.post("/:id/portal/invites/:linkId/revoke", async (c) => {
     .bind(c.req.param("linkId"), c.req.param("id"))
     .run();
   return back(c, `/admin/clients/${c.req.param("id")}#portal`, "Invite canceled.");
+});
+
+/* ---------------- Adding clients, and sign-ups that weren't confirmed ---------------- */
+
+clientRoutes.post("/", async (c) => {
+  const db = c.env.DB;
+  const form = await c.req.parseBody();
+  const val = (k: string, max: number) => String(form[k] ?? "").trim().slice(0, max);
+  const name = val("name", 200);
+  const email = normalizeEmail(val("email", 200));
+  if (!name) return back(c, "/admin/clients", undefined, "Add the client's name.");
+  if (email && !isEmail(email)) return back(c, "/admin/clients", undefined, "That email doesn't look right.");
+  const existing = email ? await db.prepare("SELECT id FROM clients WHERE lower(email) = ?").bind(email).first<{ id: string }>() : null;
+  if (existing) return back(c, `/admin/clients/${existing.id}`, "That email already belongs to this client.");
+  const cl = await findOrCreateClient(db, { name, email: email || null, company: val("company", 200) || null, phone: val("phone", 50) || null, source: "Added manually" });
+  await logActivity(db, null, "client", `Added ${name}`);
+  return back(c, `/admin/clients/${cl.id}#billing`, "Client added. Bill them from here, or invite them to the portal.");
+});
+
+clientRoutes.post("/signups/:linkId/add", async (c) => {
+  const db = c.env.DB;
+  const link = await db.prepare("SELECT * FROM client_links WHERE id = ? AND kind = 'signup' AND used_at IS NULL").bind(c.req.param("linkId")).first<ClientLink>();
+  const details = link && linkPayload<SignupDetails>(link);
+  if (!link || !details || !(await claimLink(db, link.id))) return back(c, "/admin/clients", undefined, "That sign-up was already handled.");
+  const { projectId } = await completeSignup(c, details, { verified: false });
+  return back(c, `/admin/projects/${projectId}`, `Added ${details.name}. They can sign in to the portal with an emailed code.`);
+});
+
+clientRoutes.post("/signups/:linkId/dismiss", async (c) => {
+  await c.env.DB.prepare("DELETE FROM client_links WHERE id = ? AND kind = 'signup' AND used_at IS NULL").bind(c.req.param("linkId")).run();
+  return back(c, "/admin/clients", "Sign-up dismissed.");
+});
+
+/* ---------------- Billing without a project or the portal ---------------- */
+
+/** The project a quick invoice or plan goes on: one they picked, or an "Ongoing work" project made once per client. */
+async function billingProject(c: Context<AppEnv>, clientId: string, picked: unknown): Promise<string | null> {
+  const db = c.env.DB;
+  if (typeof picked === "string" && picked && picked !== "new") {
+    const p = await db.prepare("SELECT id FROM projects WHERE id = ? AND client_id = ?").bind(picked, clientId).first<{ id: string }>();
+    return p?.id ?? null;
+  }
+  const cl = await db.prepare("SELECT name, company FROM clients WHERE id = ?").bind(clientId).first<{ name: string; company: string | null }>();
+  if (!cl) return null;
+  const name = `${cl.company || cl.name} — Ongoing work`;
+  const existing = await db.prepare("SELECT id FROM projects WHERE client_id = ? AND name = ?").bind(clientId, name).first<{ id: string }>();
+  if (existing) return existing.id;
+  const id = await createProject(db, {
+    clientId,
+    name,
+    type: "other",
+    status: "active",
+    summary: "Work billed outside a fixed-price project: support hours, small jobs and care plans.",
+  });
+  await logActivity(db, id, "project", `Project “${name}” created for billing`);
+  return id;
+}
+
+clientRoutes.post("/:id/billing/rotate", async (c) => {
+  const id = c.req.param("id");
+  if (!(await billingToken(c.env.DB, id, { rotate: true }))) return c.notFound();
+  return back(c, `/admin/clients/${id}#billing`, "New billing link made. The old one no longer works.");
+});
+
+clientRoutes.post("/:id/invoices", async (c) => {
+  const id = c.req.param("id");
+  const url = `/admin/clients/${id}#billing`;
+  const form = await c.req.parseBody();
+  const description = String(form.description ?? "").trim().slice(0, 300);
+  const amount = parseMoneyToCents(String(form.amount ?? ""));
+  if (!description || !amount) return back(c, url, undefined, "Add a description and an amount.");
+  const projectId = await billingProject(c, id, form.project_id);
+  if (!projectId) return c.notFound();
+  const invoice = await createInvoice(c.env.DB, c.get("settings"), { projectId, description, amountCents: amount, open: form.open === "1" });
+  return back(
+    c,
+    url,
+    invoice.status === "open" ? `Invoice ${invoice.number} is on their billing page now.` : `Invoice ${invoice.number} saved as a draft. Open it from the project when it's due.`,
+  );
+});
+
+clientRoutes.post("/:id/plans", async (c) => {
+  const id = c.req.param("id");
+  const url = `/admin/clients/${id}#billing`;
+  const form = await c.req.parseBody();
+  const offer = planOfferFromForm(form, c.get("settings").maintenance_tiers);
+  if (typeof offer === "string") return back(c, url, undefined, offer);
+  const projectId = await billingProject(c, id, form.project_id);
+  if (!projectId) return c.notFound();
+  await createMaintenancePlan(c.env.DB, { projectId, ...offer });
+  return back(c, url, `${offer.name} care plan offered. They can start it from their billing page.`);
 });
 
 clientRoutes.post("/:id/merge", async (c) => {

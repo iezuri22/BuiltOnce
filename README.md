@@ -11,7 +11,11 @@ The public side is the portfolio, services and published case studies. To start 
 5. **Maintenance.** Offer a monthly plan (Care, Grow or Partner) by link. Stripe bills it every month, and the dashboard shows monthly recurring revenue (MRR) and payment problems.
 6. **Marketing.** Draft case studies, articles, LinkedIn and Instagram posts, client emails, referral requests and cold outreach from your real projects. Publish case studies and articles to `/insights`. Track prospects through a simple pipeline with follow-up dates.
 
-**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. Requests (changes, bugs and questions) are threads: they land in **Admin → Requests**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make password reset links, remove access, and merge duplicate clients (for example, someone who signed up when you'd already added them). Sign-up never joins an existing client by email, because email addresses aren't verified. Invites and reset links are emailed when Resend is set up; until then you get a link to copy and send yourself.
+**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. Requests (changes, bugs and questions) are threads: they land in **Admin → Requests**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make sign-in links, remove access, and merge duplicate clients.
+
+**No passwords.** People sign in with a 6-digit code or a one-time link that we email them (15 minutes, five tries per code, five emails an hour per address). Signing up works the same way: nothing is created until the email is confirmed, and sign-ups that never confirm wait under **Admin → Clients** so you can add them yourself. A confirmed sign-up whose email matches a client you added in admin (with nobody in the portal yet) joins that client, so their invoices and plans are already there. Email sign-in needs Resend (below). Until it's set up, sign-up makes the account straight away and signs that browser in for 30 days, and you make sign-in links in admin to send by hand.
+
+**Clients who don't want the portal.** Every client has a billing link (`/b/<token>`, on their admin page) that needs no sign-in: what's due, proposals to review, care plans to start or manage, and paid invoices, each linking to its pay page. From a client's admin page you can add a client with no project, add a one-off invoice, or offer a care plan; when there's no project to put it on, an "Ongoing work" project is made for it. Making a new billing link turns off the old one.
 
 Every Claude feature has a non-AI fallback, so the site runs without an Anthropic key. Stripe and email are optional too.
 
@@ -27,10 +31,10 @@ Every Claude feature has a non-AI fallback, so the site runs without an Anthropi
 src/
   index.tsx            app entry, security headers, error pages
   routes/public.tsx    home, /work, /services, /start (portal sign-up), /insights, sitemap
-  routes/client-portal.tsx  /portal: sign-in, invites, resets, projects, requests, team, account
-  routes/portal.tsx    client links (/p, /i, /m) and the Stripe webhook
+  routes/client-portal.tsx  /portal: email sign-in (codes and links), invites, projects, requests, team, account
+  routes/portal.tsx    client links (/p, /i, /m, /b billing page) and the Stripe webhook
   routes/admin/        dashboard, projects, clients, requests, billing, marketing, settings
-  lib/                 auth, accounts and passwords (portal), AI, Stripe, planning, requirements, services (DB writes)
+  lib/                 auth, portal accounts, sign-in and tokens, AI, Stripe, planning, requirements, services (DB writes)
   content/portfolio.ts portfolio entries (edit this to change the work pages)
 migrations/            D1 schema
 public/                CSS, JS, images
@@ -78,7 +82,7 @@ npm test
 npm run test:e2e
 ```
 
-The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude and Stripe servers. It needs Playwright with Chromium. It walks the whole flow: portal sign-up, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, team invites, access between clients, sign-out, reset links), webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
+The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude, Stripe and Resend servers (the test reads sign-in codes from the mock inbox). It needs Playwright with Chromium. It walks the whole flow: portal sign-up confirmed by code, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, team invites, access between clients, sign-out, code lockout, sign-in links), billing links and quick invoices for clients without the portal, webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
 
 ## Deploy to Cloudflare
 
@@ -117,7 +121,7 @@ Optional, add these when you're ready:
 | `ANTHROPIC_API_KEY` | Claude drafting for briefs, plans and marketing |
 | `STRIPE_SECRET_KEY` | Card payments and monthly maintenance billing |
 | `STRIPE_WEBHOOK_SECRET` | Marks invoices and plans paid automatically (see below) |
-| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | An email to you on new inquiries, requests, acceptances and payments; portal invites, password resets and request replies to clients |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | Sign-in codes and sign-up confirmation for clients; portal invites and request replies; an email to you on new inquiries, requests, acceptances and payments |
 
 **3. Deploy.**
 
@@ -153,7 +157,7 @@ Test with a `sk_test_` key and Stripe's test cards first, then switch both secre
 
 ### Email (Resend)
 
-Create a Resend account, verify `builtonce.org` as a sending domain (it gives you DNS records to add in Cloudflare), and set `RESEND_API_KEY`, `NOTIFY_EMAIL` (where you want alerts) and `FROM_EMAIL` (for example `Built Once <hello@builtonce.org>`).
+Create a Resend account, verify `builtonce.org` as a sending domain (it gives you DNS records to add in Cloudflare), and set `RESEND_API_KEY`, `NOTIFY_EMAIL` (where you want alerts) and `FROM_EMAIL` (for example `Built Once <hello@builtonce.org>`). This is what turns on email sign-in: without it, clients can't get codes, so the portal falls back to sign-in links you send yourself.
 
 ## Settings you can change in /admin
 

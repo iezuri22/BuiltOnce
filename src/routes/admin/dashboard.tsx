@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { scheduleTimeline } from "../../lib/planning";
+import { unconfirmedSignups } from "../../lib/signin";
 import type { Activity, Phase, Project } from "../../lib/types";
 import { addDays, formatDate, formatMoney, todayIso } from "../../lib/util";
 import { AdminLayout, Badge, Empty } from "../../views/admin-layout";
@@ -215,6 +216,15 @@ dashboardRoutes.get("/", async (c) => {
     attention.push({ href: `/admin/requests/${r.id}`, text: `Reply: ${r.title}`, meta: `${r.project_name} · ${formatDate(r.updated_at)}`, kind: "request" });
   for (const r of (inquiries.results ?? []) as any[])
     attention.push({ href: `/admin/projects/${r.id}`, text: `New inquiry: ${r.name}`, meta: formatDate(r.created_at), kind: "inquiry" });
+  // Sign-ups not confirmed within an hour probably won't be: worth a direct email.
+  const hourAgo = new Date(Date.now() - 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  for (const l of (await unconfirmedSignups(db)).filter((x) => x.created_at < hourAgo))
+    attention.push({
+      href: "/admin/clients#signups",
+      text: `Unconfirmed sign-up: ${l.details?.company || l.details?.name || l.email}`,
+      meta: formatDate(l.created_at),
+      kind: "inquiry",
+    });
   for (const r of (overdueInvoices.results ?? []) as any[])
     attention.push({ href: `/admin/projects/${r.project_id}?tab=billing`, text: `Overdue ${r.number} · ${formatMoney(r.amount_cents)}`, meta: `due ${formatDate(r.due_date)}`, kind: "overdue" });
   for (const r of (waitingQuotes.results ?? []) as any[]) {

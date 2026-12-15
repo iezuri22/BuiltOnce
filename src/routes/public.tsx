@@ -4,9 +4,9 @@ import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
 import { PLAYS } from "../content/efficiency";
 import type { AppEnv } from "../env";
-import { createClientUser, emailTaken, sameOrigin, startClientSession } from "../lib/accounts";
-import { passwordProblem } from "../lib/passwords";
-import { createClientRecord, submitProjectRequest } from "../lib/portal";
+import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
+import { emailConfigured } from "../lib/email";
+import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../lib/signin";
 import { isProjectType } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
@@ -952,7 +952,7 @@ publicRoutes.get("/services", (c) => {
 
 /* ---------------- Start a project: create a portal account and send the brief ---------------- */
 
-function StartForm({ values, error, type }: { values: Record<string, string>; error?: any; type?: string }) {
+function StartForm({ values, error, type, verify }: { values: Record<string, string>; error?: any; type?: string; verify: boolean }) {
   const v = (k: string) => values[k] ?? "";
   return (
     <form method="post" action="/start" class="intake" novalidate>
@@ -985,11 +985,6 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
             <input name="phone" type="tel" autocomplete="tel" value={v("phone")} />
           </label>
         </div>
-        <label>
-          Choose a password
-          <span class="hint">At least 8 characters. You'll use it to sign in to your portal.</span>
-          <input name="password" type="password" required minlength={8} autocomplete="new-password" />
-        </label>
       </div>
       <div class="intake-part" role="group" aria-labelledby="part-project">
         <p class="intake-legend" id="part-project">
@@ -1002,10 +997,11 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
         <input name="company_url" tabindex={-1} autocomplete="off" />
       </label>
       <button class="btn btn-block" type="submit">
-        Create account and send
+        {verify ? "Continue" : "Create account and send"}
       </button>
       <p class="muted small">
-        Already have an account? <a href="/portal/login">Sign in</a>. We reply within two business days.
+        {verify ? "No password. We'll email you a code to confirm it's you. " : "No password needed. "}
+        Already a client? <a href="/portal/login">Sign in</a>.
       </p>
     </form>
   );
@@ -1048,7 +1044,7 @@ publicRoutes.get("/start", (c) => {
               )}
             </p>
           </div>
-          <StartForm values={{}} type={picked} />
+          <StartForm values={{}} type={picked} verify={emailConfigured(c.env)} />
         </div>
       </section>
     </SiteLayout>,
@@ -1059,26 +1055,41 @@ publicRoutes.post("/start", async (c) => {
   if (!sameOrigin(c)) return c.text("Cross-site request blocked.", 403);
   if (c.get("clientUser")) return c.redirect("/portal/projects/new", 303);
   const values = formValues(await c.req.parseBody());
-  const password = values.password ?? "";
-  delete values.password;
 
   // Honeypot: bots fill every field. Pretend it worked.
   if (values.company_url) return c.redirect("/start/thanks", 303);
+  delete values.company_url;
 
   const db = c.env.DB;
+  const s = c.get("settings");
+  const verify = emailConfigured(c.env);
+  const email = normalizeEmail(values.email ?? "");
+  const loginLink = `/portal/login?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portal/projects/new")}`;
   let error: any;
   if (!values.name) error = "Please add your name.";
-  else if (!values.email || !isEmail(values.email)) error = "Please add a valid email.";
-  else if (passwordProblem(password, values.email)) error = passwordProblem(password, values.email);
+  else if (!email || !isEmail(email)) error = "Please add a valid email.";
   else if (!values.details || values.details.length < 10) error = "Please tell us a little about the project.";
-  else if (await emailTaken(db, values.email))
+  else if (!verify && (await emailTaken(db, email)))
     error = (
       <>
-        There's already a portal account for {values.email}.{" "}
-        <a href={`/portal/login?email=${encodeURIComponent(values.email)}&next=${encodeURIComponent("/portal/projects/new")}`}>Sign in</a> to start a
-        new project.
+        There's already a portal account for {email}. <a href={loginLink}>Sign in</a> to start a new project.
       </>
     );
+
+  const details = { ...values, email } as SignupDetails;
+  if (!error && verify) {
+    // Nothing is created until they confirm the email: then the account and project are made (lib/signin.ts).
+    const sent = await sendSignupConfirmation(c, details);
+    if (sent === "sent") return c.redirect(`/portal/check?for=signup&email=${encodeURIComponent(email)}`, 303);
+    if (sent === "limited") error = "We've sent several emails to that address in the last hour. Use the newest one, or try again later.";
+    else if (await emailTaken(db, email))
+      error = (
+        <>
+          We couldn't send the confirmation email just now. Try again in a minute, or write to <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
+        </>
+      );
+    // Otherwise email failed for a new address: don't lose the lead, make the account now (below).
+  }
 
   if (error) {
     return c.html(
@@ -1086,7 +1097,7 @@ publicRoutes.post("/start", async (c) => {
         <section class="page-head">
           <div class="wrap narrow">
             <h1>Start a project</h1>
-            <StartForm values={values} error={error} />
+            <StartForm values={values} error={error} verify={verify} />
           </div>
         </section>
       </SiteLayout>,
@@ -1094,28 +1105,8 @@ publicRoutes.post("/start", async (c) => {
     );
   }
 
-  const clientId = await createClientRecord(db, {
-    name: values.name,
-    email: values.email,
-    company: values.company,
-    phone: values.phone,
-    website: values.website,
-    source: values.source || "Website",
-  });
-  let userId: string;
-  try {
-    userId = await createClientUser(db, { clientId, name: values.name, email: values.email, password, role: "owner" });
-  } catch {
-    // The same email signed up twice at once: keep the first account.
-    await db.prepare("DELETE FROM clients WHERE id = ?").bind(clientId).run();
-    return c.redirect(`/portal/login?email=${encodeURIComponent(values.email)}`, 303);
-  }
-  const projectId = await submitProjectRequest(c, {
-    clientId,
-    company: values.company || null,
-    person: { name: values.name, email: values.email },
-    values,
-  });
+  // Email isn't set up (or failed): make the account now and sign this browser in.
+  const { userId, projectId } = await completeSignup(c, details, { verified: false });
   await startClientSession(c, userId);
   return c.redirect(`/portal/projects/${projectId}?ok=welcome`, 303);
 });
