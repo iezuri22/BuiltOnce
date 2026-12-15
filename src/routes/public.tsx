@@ -219,6 +219,91 @@ function Glyph({ d }: { d: string }) {
   );
 }
 
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+/** What opens when an app is tapped: kept in a <template>, so its images only load once it opens. */
+function AppPreview({ item: p }: { item: (typeof PORTFOLIO)[number] }) {
+  const building = /develop/i.test(p.status);
+  let host = "";
+  try {
+    host = p.live_url ? new URL(p.live_url).hostname.replace(/^www\./, "") : "";
+  } catch {
+    host = "";
+  }
+  return (
+    <template id={`app-${p.slug}`}>
+      <div class="sheet-head">
+        <img class="sheet-icon" src={p.icon ?? ""} alt="" width="64" height="64" />
+        <div>
+          <h2 id="sheet-name">{p.name}</h2>
+          <p class="sheet-meta">
+            {p.category} · {p.year}
+            <span class={`sheet-status${building ? " is-building" : ""}`}>{p.status}</span>
+          </p>
+        </div>
+      </div>
+      {p.shots?.length ? <WorkMedia item={p} eager /> : null}
+      <p class="sheet-tagline">{p.tagline}</p>
+      <ul class="sheet-points">
+        {p.features.slice(0, 3).map((f) => (
+          <li>{f}</li>
+        ))}
+      </ul>
+      <div class="sheet-actions">
+        <a class="btn" href={`/work/${p.slug}`}>
+          Read the case study
+        </a>
+        {host && (
+          <a class="btn btn-ghost" href={p.live_url ?? ""} target="_blank" rel="noopener">
+            Visit {host} ↗
+          </a>
+        )}
+      </div>
+    </template>
+  );
+}
+
+/*
+ * The home screen's clock, and apps that open: a tapped icon grows into a card
+ * (and shrinks back on close). Without JavaScript, or with a modifier key, the
+ * icon is a plain link to the case study.
+ */
+const HOME_SCREEN_JS = `(function(){
+var el=document.querySelector("[data-clock]");
+if(el){var t=function(){el.textContent=new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\\s?[AP]M$/i,"");};t();setInterval(t,30000);}
+var d=document.getElementById("app-sheet");
+if(!d||typeof d.showModal!=="function")return;
+var body=d.querySelector("[data-sheet-body]"),still=matchMedia("(prefers-reduced-motion: reduce)"),from=null,busy=false;
+function zoom(a){var r=a.getBoundingClientRect(),b=d.getBoundingClientRect();return "translate("+(r.left+r.width/2-b.left-b.width/2)+"px,"+(r.top+r.height/2-b.top-b.height/2)+"px) scale("+(r.width/b.width)+")";}
+document.querySelectorAll(".hs-app[data-app]").forEach(function(a){
+a.addEventListener("click",function(e){
+if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+var tpl=document.getElementById("app-"+a.getAttribute("data-app"));if(!tpl)return;
+e.preventDefault();from=a;
+body.replaceChildren(tpl.content.cloneNode(true));
+d.showModal();d.scrollTop=0;
+if(!still.matches&&d.animate)d.animate([{transform:zoom(a.querySelector("img")),opacity:0},{transform:"none",opacity:1}],{duration:360,easing:"cubic-bezier(.2,.9,.25,1)"});
+});
+});
+function shut(){
+if(!d.open||busy)return;
+if(still.matches||!from||!d.animate){d.close();return;}
+busy=true;
+var an=d.animate([{transform:"none",opacity:1},{transform:zoom(from.querySelector("img")),opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,.9,.5)",fill:"forwards"});
+an.onfinish=function(){d.close();an.cancel();busy=false;};
+}
+d.addEventListener("cancel",function(e){e.preventDefault();shut();});
+d.addEventListener("click",function(e){if(e.target===d||e.target.closest("[data-close]"))shut();});
+d.addEventListener("close",function(){if(from)from.focus();});
+})();`;
+
 /** Every project as an app icon on one screen, with a dock for getting in touch. */
 function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; email: string; bookingUrl: string }) {
   const apps = items.filter((p) => p.icon);
@@ -231,7 +316,7 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
       <ul class="hs-grid" aria-label="Apps and tools I've built">
         {apps.map((p) => (
           <li>
-            <a class="hs-app" href={`/work/${p.slug}`} data-tip={p.tagline}>
+            <a class="hs-app" href={`/work/${p.slug}`} data-tip={p.tagline} data-app={p.slug}>
               <img src={p.icon ?? ""} alt="" width="64" height="64" loading="lazy" decoding="async" />
               <span class="hs-name">{SHORT_NAMES[p.slug] ?? p.name}</span>
               <span class="sr-only">: {p.tagline}</span>
@@ -274,11 +359,18 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
           </a>
         )}
       </nav>
-      <script>
-        {raw(
-          `(function(){var el=document.querySelector("[data-clock]");if(!el)return;function t(){el.textContent=new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\\s?[AP]M$/i,"");}t();setInterval(t,30000);})();`,
-        )}
-      </script>
+      {apps.map((p) => (
+        <AppPreview item={p} />
+      ))}
+      <dialog class="app-sheet" id="app-sheet" aria-labelledby="sheet-name">
+        <button type="button" class="sheet-close" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <div class="sheet-body" data-sheet-body></div>
+      </dialog>
+      <script>{raw(HOME_SCREEN_JS)}</script>
     </div>
   );
 }
@@ -312,11 +404,26 @@ publicRoutes.get("/", (c) => {
       <section class="hero">
         <div class="wrap hero-grid">
           <div class="hero-copy">
-            <p class="hero-kicker">
-              <strong>{s.owner_name}</strong> · Developer &amp; AI consultant
-            </p>
+            <div class="hero-person">
+              <span class="hero-avatar" title="Open to new projects">
+                {s.photo_url ? (
+                  <img src={s.photo_url} alt={s.owner_name} width="56" height="56" />
+                ) : (
+                  <span class="hero-initials" aria-hidden="true">
+                    {initials(s.owner_name)}
+                  </span>
+                )}
+              </span>
+              <p>
+                <strong>{s.owner_name}</strong>
+                <span>
+                  Developer &amp; AI consultant
+                  {s.location ? ` · ${s.location}` : ""}
+                </span>
+              </p>
+            </div>
             <h1>Tech, handled.</h1>
-            <p class="lead">Websites, apps, dashboards, automations and AI for small businesses. Planned, built and looked after by one person.</p>
+            <p class="lead">Websites, apps and automations for small businesses. I plan it, build it and keep it running.</p>
             <div class="hero-actions">
               <a href="/start" class="btn">
                 Start a project
@@ -324,8 +431,20 @@ publicRoutes.get("/", (c) => {
               <a href="/work" class="btn btn-ghost">
                 See the work
               </a>
+              <span class="availability">Open to new projects</span>
             </div>
-            <p class="availability">Open to new projects</p>
+            <ul class="hero-stats">
+              <li>
+                <strong>{PORTFOLIO.length}</strong> apps built
+              </li>
+              <li>
+                <strong>{PORTFOLIO.filter((p) => /daily use/i.test(p.status)).length}</strong> in daily use
+              </li>
+              <li>
+                <strong>{PORTFOLIO.filter((p) => /app store/i.test(p.status)).length}</strong> on the App Store
+              </li>
+            </ul>
+            <p class="hero-for">Built for a home care agency, a public agency, a consulting firm and people on the App Store.</p>
           </div>
           <HomeScreen items={PORTFOLIO} email={s.contact_email} bookingUrl={s.booking_url} />
         </div>

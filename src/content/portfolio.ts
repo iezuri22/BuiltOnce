@@ -93,7 +93,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "Live",
     year: "2026",
     live_url: "https://pleasefollowup.app",
-    icon: "/img/work/please-follow-up-icon.webp",
+    icon: "/img/work/please-follow-up-icon.svg",
     shots: [
       { src: "/img/work/please-follow-up-leads.webp", alt: "Leads list grouped by event with follow-up status", frame: "phone" },
       { src: "/img/work/please-follow-up-followups.webp", alt: "Follow-ups screen with reply rate and up-next queue", frame: "phone" },
@@ -177,7 +177,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "Live",
     year: "2026",
     live_url: "https://kindle-kith.vercel.app",
-    icon: "/img/work/ez-reader-icon.webp",
+    icon: "/img/work/ez-reader-icon.svg",
     note: "Started in Lovable, an AI app builder, then extended by hand.",
     hue: 26,
     featured: true,
@@ -307,7 +307,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     status: "Live",
     year: "2026",
     live_url: "https://vitaltouchcares.com",
-    icon: "/img/work/vitaltouch-ops-icon.webp",
+    icon: "/img/work/vitaltouch-website-icon.svg",
     hue: 172,
   },
   {

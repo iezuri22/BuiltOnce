@@ -605,14 +605,90 @@ strong {
   align-items: center;
 }
 
-.hero-kicker {
-  margin: 0 0 20px;
-  color: var(--muted);
-  font-size: 1rem;
+.hero-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 30px;
 }
 
-.hero-kicker strong {
+.hero-person p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.hero-person strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.hero-person p span {
+  color: var(--muted);
+}
+
+.hero-avatar {
+  position: relative;
+  flex: none;
+}
+
+/* The green "available" dot, like a status badge on an avatar. */
+.hero-avatar::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: #22a559;
+}
+
+.hero-avatar img,
+.hero-initials {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.hero-initials {
+  background: #141414;
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 40px;
+  margin: 40px 0 0;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.hero-stats strong {
+  display: block;
+  margin-bottom: 4px;
   color: var(--text);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.hero-for {
+  max-width: 44ch;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .hero-copy h1 {
@@ -630,6 +706,7 @@ strong {
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
 
@@ -637,7 +714,7 @@ strong {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 28px 0 0;
+  margin: 0 0 0 10px;
   color: var(--muted);
   font-size: 0.95rem;
 }
@@ -749,6 +826,160 @@ strong {
     opacity: 0;
     transform: translate(-50%, 4px);
   }
+}
+
+/* An app's preview card, opened from its icon. */
+.app-sheet {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 30px 80px rgba(16, 24, 40, 0.28);
+}
+
+.app-sheet::backdrop {
+  background: rgba(18, 20, 26, 0.4);
+  backdrop-filter: blur(6px);
+}
+
+.app-sheet[open]::backdrop {
+  animation: sheet-fade 0.3s ease;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+html:has(.app-sheet[open]) {
+  overflow: hidden;
+}
+
+.sheet-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sheet-close:hover {
+  background: var(--surface-3);
+}
+
+.sheet-body {
+  padding: 26px 28px 28px;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-right: 44px;
+}
+
+.sheet-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 15px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.14);
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.sheet-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.sheet-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22a559;
+}
+
+.sheet-status.is-building::before {
+  background: #e0a106;
+}
+
+.app-sheet .media {
+  aspect-ratio: 16 / 9;
+  margin-top: 22px;
+}
+
+.sheet-tagline {
+  margin: 20px 0 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sheet-points {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 0.95rem;
+}
+
+.sheet-points li {
+  position: relative;
+  padding: 7px 0 7px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.sheet-points li::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
 }
 
 .hs-dock {
@@ -2424,6 +2655,32 @@ label.check input {
     width: 58px;
     height: 58px;
     border-radius: 14px;
+  }
+
+  .app-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    border-radius: 26px 26px 0 0;
+  }
+
+  .sheet-body {
+    padding: 22px 20px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .sheet-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .availability {
+    flex-basis: 100%;
+    margin: 6px 0 0 2px;
+  }
+
+  .hero-stats {
+    gap: 14px 28px;
+    margin-top: 32px;
   }
 
   /* Narrow cells: let a long name take a second line instead of "VitalTouch ..." */

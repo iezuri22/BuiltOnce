@@ -47,6 +47,10 @@ settingsRoutes.get("/", (c) => {
               Tagline
               <input name="tagline" value={s.tagline} />
             </label>
+            <label>
+              Your photo <span class="opt">a link to a square image, shown on the home page</span>
+              <input name="photo_url" value={s.photo_url} placeholder="https://… or /img/me.jpg" />
+            </label>
             <div class="row">
               <label>
                 Contact email (shown on site)
@@ -228,6 +232,7 @@ settingsRoutes.post("/", async (c) => {
     tagline: v("tagline", 300),
     contact_email: email,
     location: v("location", 100),
+    photo_url: /^(https:\/\/|\/img\/)/.test(v("photo_url", 500)) ? v("photo_url", 500) : "",
     booking_url: v("booking_url", 300),
     linkedin_url: v("linkedin_url", 300),
     github_url: v("github_url", 300),

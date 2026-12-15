@@ -281,6 +281,13 @@ try {
     check(r.status() === 200, `GET ${path} is 200`);
   }
   check((await pub.goto(BASE + "/work/does-not-exist")).status() === 404, "unknown case study is 404");
+  await pub.goto(BASE + "/");
+  await pub.click(".hs-app[data-app=ringleader]");
+  check(await pub.locator("#app-sheet h2", { hasText: "Ringleader" }).isVisible(), "tapping an app opens its preview");
+  check(pub.url() === BASE + "/", "the preview opens in place");
+  await pub.keyboard.press("Escape");
+  await pub.locator("#app-sheet").waitFor({ state: "hidden" });
+  check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   await pub.goto(BASE + "/start?type=web_app");
   check((await pub.locator("select[name=type]").inputValue()) === "web_app", "service link preselects the project type");
   await pub.click("button[type=submit]");

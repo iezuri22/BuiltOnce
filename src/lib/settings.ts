@@ -15,6 +15,8 @@ export interface Settings {
   tagline: string;
   contact_email: string;
   location: string;
+  /** Square photo for the home page: an https:// link or a path under /img/. */
+  photo_url: string;
   booking_url: string;
   linkedin_url: string;
   github_url: string;
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tagline: "Websites, apps, dashboards, automations and AI for small businesses.",
   contact_email: "iezuri22@gmail.com",
   location: "",
+  photo_url: "",
   booking_url: "",
   linkedin_url: "",
   github_url: "https://github.com/iezuri22",
