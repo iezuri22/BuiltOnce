@@ -969,7 +969,7 @@ projectRoutes.post("/:id/phases/:phaseId/status", async (c) => {
 /* ---------------- Quote ---------------- */
 
 function defaultIntro(p: ProjectWithClient, ownerName: string): string {
-  return `Hi ${firstName(p.client_name)},\n\nThanks for walking me through ${p.name}. Below is what I heard, how I'd build it, and what each phase costs. You pay for each phase as it starts, so you're never far ahead of the work.\n\nIf anything looks off, tell me and I'll revise it.\n\n${ownerName.split(" ")[0]}`;
+  return `Hi ${firstName(p.client_name)},\n\nThanks for walking us through ${p.name}. Below is what we heard, how we'd build it, and what each phase costs. You pay for each phase as it starts, so you're never far ahead of the work.\n\nIf anything looks off, tell us and we'll revise it.\n\n${ownerName.split(" ")[0]}`;
 }
 
 function QuoteTab({ p, quotes, planTotal, phases, site, ownerName }: { p: ProjectWithClient; quotes: Quote[]; planTotal: number; phases: number; site: string; ownerName: string }) {
@@ -1335,7 +1335,7 @@ function MaintenancePlanCard({ p, m, site, stripe, ownerName }: { p: ProjectWith
   const mail = mailtoLink(
     p.client_email,
     `Keeping ${p.name} healthy`,
-    `Hi ${firstName(p.client_name)},\n\nNow that ${p.name} is live, I'd like to keep it secure, updated and improving. The ${m.name} plan is ${formatMoney(m.monthly_cents)}/month and includes ${m.hours_included} hour(s) of work each month:\n\n${lines(m.scope).map((x) => `- ${x}`).join("\n")}\n\nYou can start it here: ${link}\n\nCancel anytime.\n${ownerName.split(" ")[0]}`,
+    `Hi ${firstName(p.client_name)},\n\nNow that ${p.name} is live, we'd like to keep it secure, updated and improving. The ${m.name} plan is ${formatMoney(m.monthly_cents)}/month and includes ${m.hours_included} hour(s) of work each month:\n\n${lines(m.scope).map((x) => `- ${x}`).join("\n")}\n\nYou can start it here: ${link}\n\nCancel anytime.\n${ownerName.split(" ")[0]}`,
   );
   const base = `/admin/projects/${p.id}/maintenance/${m.id}`;
   return (

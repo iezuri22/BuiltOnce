@@ -58,7 +58,7 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
           "## The challenge",
           f.problem ?? `${f.audience ? `For ${f.audience}, ` : ""}the old way of working was slow and hard to keep track of.`,
           "",
-          "## What I built",
+          "## What we built",
           f.solution ?? `${f.name} — ${lowerFirst(f.tagline)}.`,
           "",
           "## How it works",
@@ -72,12 +72,12 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
       };
     case "article":
       return {
-        title: `What I learned building ${f.name}`,
+        title: `What we learned building ${f.name}`,
         body: [
-          `When I started on ${f.name}, the goal was simple: ${lowerFirst(f.tagline ?? "make a messy process easy")}.`,
+          `When we started on ${f.name}, the goal was simple: ${lowerFirst(f.tagline ?? "make a messy process easy")}.`,
           "",
           "## Start with the problem, not the tech",
-          f.problem ?? "Before writing code, I wrote down exactly what was slowing people down.",
+          f.problem ?? "Before writing code, we wrote down exactly what was slowing people down.",
           "",
           "## Build the smallest thing that removes the pain",
           list(f.features, 4),
@@ -85,7 +85,7 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
           "## Keep it running",
           "Software isn't done at launch. Monitoring, updates and small improvements every month keep it useful.",
           "",
-          `Thinking about something like this for your business? [Tell me about it](/start).`,
+          `Thinking about something like this for your business? [Tell us about it](/start).`,
         ].join("\n"),
       };
     case "linkedin":
@@ -94,11 +94,11 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
         body: [
           `${f.problem ? f.problem.split(".")[0] + "." : `Shipped: ${f.name}.`}`,
           "",
-          `So I built ${f.name}${f.tagline ? ` — ${lowerFirst(f.tagline)}` : ""}.`,
+          `So we built ${f.name}${f.tagline ? ` — ${lowerFirst(f.tagline)}` : ""}.`,
           "",
           f.features?.length ? `What it does:\n${list(f.features, 4)}` : "",
           "",
-          `If your team is still doing this by hand, I'd love to hear about it. More at ${site}.`,
+          `If your team is still doing this by hand, we'd love to hear about it. More at ${site}.`,
           "",
           "#buildinpublic #smallbusiness #software",
         ]
@@ -121,15 +121,15 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
       };
     case "email":
       return {
-        title: `Something new I built: ${f.name}`,
+        title: `Something new we built: ${f.name}`,
         body: [
           "Hi there,",
           "",
-          `Quick note to share something I recently built: ${f.name}${f.tagline ? ` — ${lowerFirst(f.tagline)}` : ""}.`,
+          `Quick note to share something we recently built: ${f.name}${f.tagline ? ` — ${lowerFirst(f.tagline)}` : ""}.`,
           "",
           f.features?.length ? `A few things it does:\n${list(f.features, 4)}` : "",
           "",
-          "If you've got a project on your list for next quarter (a website, an app, a dashboard or just a process that eats too much time), reply to this email. I'm booking new work now.",
+          "If you've got a project on your list for next quarter (a website, an app, a dashboard or just a process that eats too much time), reply to this email. We're booking new work now.",
           "",
           sign,
           site,
@@ -143,10 +143,10 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
           "",
           `It was great working with you on ${f.name}. If you've been happy with how it turned out, would you be open to either of these?`,
           "",
-          "1. A two- or three-sentence testimonial I can share on my site, or",
+          "1. A two- or three-sentence testimonial we can share on our site, or",
           "2. An intro to one person who could use help with their website, app or systems.",
           "",
-          "Either one helps a lot. And if anything about the project could have gone better, I'd like to hear that too.",
+          "Either one helps a lot. And if anything about the project could have gone better, we'd like to hear that too.",
           "",
           "Thank you!",
           sign,
@@ -158,11 +158,11 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
         body: [
           `Hi ${f.prospectName?.split(" ")[0] ?? "there"},`,
           "",
-          `I'm ${settings.owner_name}. I help small teams cut the busywork out of how they run: forms that file themselves, follow-ups that get written, reports that update on their own.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
+          `I'm ${settings.owner_name}. My team and I help small teams cut the busywork out of how they run: forms that file themselves, follow-ups that get written, reports that update on their own.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
           "",
           f.angle
-            ? `One idea: ${lowerFirst(f.angle)} I've already built this in ${f.name}${f.tagline ? ` (${lowerFirst(f.tagline)})` : ""}.`
-            : `One idea: I recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
+            ? `One idea: ${lowerFirst(f.angle)} We've already built this in ${f.name}${f.tagline ? ` (${lowerFirst(f.tagline)})` : ""}.`
+            : `One idea: we recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
           "",
           "Open to a 15-minute call next week to see if it's a fit?",
           "",

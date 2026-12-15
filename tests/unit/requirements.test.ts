@@ -61,6 +61,8 @@ describe("guessProjectType", () => {
     expect(guessProjectType("We need an AI strategy before we spend money on tools")).toBe("process_audit");
     expect(guessProjectType("We waste so much time on paperwork, where does our time go?")).toBe("process_audit");
     expect(guessProjectType("Can you do a process review of our front office?")).toBe("process_audit");
+    expect(guessProjectType("We need an online training platform with courses, quizzes and certificates for new staff")).toBe("elearning");
+    expect(guessProjectType("Our caregivers need an LMS for state-required lessons")).toBe("elearning");
     expect(guessProjectType("Automate our invoices so we stop manual entry into QuickBooks")).toBe("automation");
     expect(guessProjectType("An AI assistant that summarizes our meeting notes")).toBe("ai_tool");
     expect(guessProjectType("")).toBe("other");

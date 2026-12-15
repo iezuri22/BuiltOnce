@@ -1,5 +1,5 @@
 /*
- * Ways I make a business run faster ("plays"). Each one is something already
+ * Ways we make a business run faster ("plays"). Each one is something already
  * built in a portfolio project, so the claim can be checked on its case page.
  *
  * The home page shows the featured plays. Admin → Marketing → Plays shows all

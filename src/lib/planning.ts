@@ -54,6 +54,12 @@ const TEMPLATES: Record<ProjectType, PhaseDraft[]> = {
     { name: "Savings report", description: "For each slow or manual step: the fix (a form, an automation, a dashboard or AI), the hours it saves, what it costs to build and run, and the risks. Ranked, so you know where to start.", deliverables: ["Ranked list of fixes", "Hours saved vs. cost for each", "Recommended first project"], weeks: 1, hours: 8 },
     { name: "First fix", description: "Build the top fix on your own examples so you see the time it saves before committing to more.", deliverables: ["Working first fix", "Before/after time check with your team"], weeks: 1, hours: 12 },
   ],
+  elearning: [
+    { name: "Discovery & course map", description: "Agree on who learns what, map the courses and decide how progress and completion are tracked.", deliverables: ["Learner roles", "Course map", "Completion and certificate rules"], weeks: 1, hours: 10 },
+    { name: "Platform design", description: "Design the learner home, lesson player, quizzes and the admin views, for desktop and phone.", deliverables: ["Screen designs", "Lesson and quiz templates", "Admin and reporting views"], weeks: 1.5, hours: 20 },
+    { name: "Build", description: "Build accounts, courses, lessons, quizzes, progress tracking and certificates.", deliverables: ["Working platform on a preview link", "Quizzes and certificates", "Progress reports"], weeks: 4, hours: 70 },
+    { name: "Courses & launch", description: "Load the first courses, test with real learners, launch and train your admins.", deliverables: ["First courses live", "Fixes from learner testing", "Admin training"], weeks: 1, hours: 14 },
+  ],
   ai_tool: [
     { name: "Discovery & use cases", description: "Pick the highest-value tasks for AI and define what good output looks like.", deliverables: ["Use-case shortlist", "Example inputs/outputs", "Success criteria"], weeks: 1, hours: 10 },
     { name: "Prototype", description: "A working prototype on your real examples so you can judge quality early.", deliverables: ["Working prototype", "Quality review"], weeks: 2, hours: 28 },

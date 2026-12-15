@@ -151,9 +151,9 @@ export async function proposalPage(c: Context<AppEnv>, quote: Quote, preview: bo
             )}
           </Alert>
         )}
-        {quote.status === "declined" && <Alert kind="info">This proposal was declined. If anything changes, just reply to my email.</Alert>}
+        {quote.status === "declined" && <Alert kind="info">This proposal was declined. If anything changes, just reply to our email.</Alert>}
         {quote.status === "void" && <Alert kind="info">This proposal has been replaced or withdrawn.</Alert>}
-        {expired && <Alert kind="info">This proposal expired on {formatDate(quote.valid_until, "long")}. Email me and I'll refresh it.</Alert>}
+        {expired && <Alert kind="info">This proposal expired on {formatDate(quote.valid_until, "long")}. Email us and we'll refresh it.</Alert>}
 
         {quote.intro && (
           <div class="doc-section intro">
@@ -534,7 +534,7 @@ portalRoutes.get("/m/:token", async (c) => {
               </form>
             ) : (
               <p>
-                <strong>To start this plan</strong>, reply to my email and I'll set up monthly billing.
+                <strong>To start this plan</strong>, reply to our email and we'll set up monthly billing.
               </p>
             )}
             <p class="muted small">Billed monthly. Cancel anytime; the plan runs to the end of the paid month.</p>
@@ -610,7 +610,7 @@ portalRoutes.post("/m/:token/subscribe", async (c) => {
     return c.redirect(session.url, 303);
   } catch (err) {
     console.error("subscription checkout failed", err);
-    return c.redirect(`/m/${plan.token}?err=${encodeURIComponent("Online signup is unavailable right now. Please reply to my email instead.")}`, 303);
+    return c.redirect(`/m/${plan.token}?err=${encodeURIComponent("Online signup is unavailable right now. Please reply to our email instead.")}`, 303);
   }
 });
 
@@ -640,7 +640,7 @@ portalRoutes.post("/m/:token/manage", async (c) => {
     return c.redirect(portal.url, 303);
   } catch (err) {
     console.error("billing portal failed", err);
-    return c.redirect(`/m/${plan.token}?err=${encodeURIComponent("Billing management is unavailable right now. Please email me.")}`, 303);
+    return c.redirect(`/m/${plan.token}?err=${encodeURIComponent("Billing management is unavailable right now. Please email us.")}`, 303);
   }
 });
 

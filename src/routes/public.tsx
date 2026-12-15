@@ -28,7 +28,7 @@ const SERVICES = [
   {
     key: "process_audit",
     title: "Process reviews",
-    body: "I map how work actually moves through your business, find where the hours go and hand you a ranked list of fixes, each with the time it should save.",
+    body: "We map how work actually moves through your business, find where the hours go and hand you a ranked list of fixes, each with the time it should save.",
   },
   {
     key: "website",
@@ -60,6 +60,11 @@ const SERVICES = [
     title: "AI integrations",
     body: "AI inside the tools you already use, for the repetitive work: drafts, summaries, sorting. Not sure where it fits? Start with a process review.",
   },
+  {
+    key: "elearning",
+    title: "Training & e-learning",
+    body: "Training platforms people actually finish: courses, step-by-step lessons, quizzes, progress tracking and certificates, for staff, customers or members.",
+  },
 ];
 
 /** The efficiency plays on the home page: before, after, and the project where it's already built. */
@@ -71,7 +76,7 @@ function EfficiencySection({ tint = false }: { tint?: boolean }) {
         <SectionHead
           eyebrow="Efficiency"
           title="Less busywork"
-          intro="The slow, manual parts of running a business, and what I replace them with. Every fix here is one I've already built."
+          intro="The slow, manual parts of running a business, and what we replace them with. Every fix here is one we've already built."
         />
         <ul class="plays">
           {plays.map((p) => {
@@ -105,7 +110,7 @@ function EfficiencySection({ tint = false }: { tint?: boolean }) {
           <div>
             <h3>Process review</h3>
             <p>
-              Not sure where the hours go? I map how work moves through your business and hand you a ranked list of fixes, each with the time it should
+              Not sure where the hours go? We map how work moves through your business and hand you a ranked list of fixes, each with the time it should
               save. The report is yours to keep, whoever builds the fixes.
             </p>
           </div>
@@ -119,10 +124,10 @@ function EfficiencySection({ tint = false }: { tint?: boolean }) {
 }
 
 const PROCESS = [
-  ["Discovery call", "We talk through what you need. I turn the conversation into a clear requirements brief you can review and correct."],
+  ["Discovery call", "We talk through what you need, then turn the conversation into a clear requirements brief you can review and correct."],
   ["Plan & timeline", "You get phases, deliverables and dates on a timeline, so you know what happens when."],
   ["Phased quote", "Every phase has a fixed price. You pay as each phase starts, never for work that hasn't begun."],
-  ["Build & launch", "Weekly progress, preview links you can click, and a launch you don't have to babysit."],
+  ["Build & launch", "Your project team works in weekly cycles: progress updates, preview links you can click, and a launch you don't have to babysit."],
   ["Keep it running", "An optional monthly plan keeps it secure, updated and getting better."],
 ];
 
@@ -317,7 +322,7 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
         <span class="hs-time" data-clock></span>
         <span>Built Once</span>
       </div>
-      <ul class="hs-grid" aria-label="Apps and tools I've built">
+      <ul class="hs-grid" aria-label="Apps and tools we've built">
         {apps.map((p) => (
           <li>
             <a class="hs-app" href={`/work/${p.slug}`} data-tip={p.tagline} data-app={p.slug}>
@@ -436,17 +441,17 @@ function ClientSpotlight() {
 }
 
 const PILLARS = [
-  ["End to end", "One person from the first call to launch: the brief, the design, the build and everything after."],
-  ["Learns your business", "I start with how work really moves through your team, then fix the slowest parts first."],
-  ["Sticks around", "A monthly care plan keeps what I build secure, up to date and getting better."],
+  ["A dedicated team", "Every project gets its own team, from the first call to launch: strategy, design, build and testing."],
+  ["Learns your business", "We start with how work really moves through your team, then fix the slowest parts first."],
+  ["Sticks around", "A monthly care plan keeps what we build secure, up to date and getting better."],
 ];
 
-function WorkingWithMe() {
+function WorkingWithUs() {
   const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
     <section class="section">
       <div class="wrap">
-        <SectionHead eyebrow="Working with me" title="One person, start to finish" />
+        <SectionHead eyebrow="Working with us" title="A team on every project" />
         <div class="pillars">
           {PILLARS.map(([title, body], i) => (
             <div class="pillar">
@@ -479,6 +484,7 @@ const SERVICE_GLYPHS: Record<string, string> = {
   dashboard: "M4 20v-9M10 20V5M16 20v-6M2 20h20",
   automation: "M20 11a8 8 0 0 0-14.3-4.9M4 13a8 8 0 0 0 14.3 4.9M5 2.5v4h4M19 21.5v-4h-4",
   ai_tool: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+  elearning: "M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6",
 };
 
 /** Projects that show each service already built. */
@@ -489,6 +495,7 @@ const SERVICE_PROOF: Record<string, string[]> = {
   dashboard: ["program-dashboards", "status-reporting"],
   automation: ["war-room", "ledger"],
   ai_tool: ["please-follow-up", "apply-yourself"],
+  elearning: ["training-library", "vitaltouch-ops"],
 };
 
 const STEP_GLYPHS = [
@@ -532,20 +539,26 @@ function AppStats({ class: cls }: { class: string }) {
 }
 
 function ServiceCards() {
+  const list = SERVICES.filter((svc) => svc.key !== "process_audit");
+  // A card left alone on the last row of both the 3- and 2-column grids spans the row instead.
+  const wideLast = list.length % 3 === 1 && list.length % 2 === 1;
   return (
     <ul class="svc-grid">
-      {SERVICES.filter((svc) => svc.key !== "process_audit").map((svc) => {
+      {list.map((svc, i) => {
         const proof = (SERVICE_PROOF[svc.key] ?? []).flatMap((slug) => {
           const item = portfolioBySlug(slug);
           return item ? [item] : [];
         });
         return (
-          <li class="svc">
-            <span class={`svc-icon svc-${svc.key}`}>
-              <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
-            </span>
-            <h2 class="h3">{svc.title}</h2>
-            <p>{svc.body}</p>
+          <li class={wideLast && i === list.length - 1 ? "svc svc-wide" : "svc"}>
+            <div class="svc-main">
+              <span class={`svc-icon svc-${svc.key}`}>
+                <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
+              </span>
+              <h2 class="h3">{svc.title}</h2>
+              <p>{svc.body}</p>
+            </div>
+            <div class="svc-side">
             {proof.length > 0 && (
               <div class="svc-proof">
                 <span>Built</span>
@@ -560,6 +573,7 @@ function ServiceCards() {
             <a class="svc-link" href={`/start?type=${svc.key}`}>
               Start a project<span class="sr-only">: {svc.title}</span> <span aria-hidden="true">→</span>
             </a>
+            </div>
           </li>
         );
       })}
@@ -606,13 +620,13 @@ publicRoutes.get("/", (c) => {
               <p>
                 <strong>{s.owner_name}</strong>
                 <span>
-                  Developer &amp; AI consultant
+                  Founder &amp; AI consultant
                   {s.location ? ` · ${s.location}` : ""}
                 </span>
               </p>
             </div>
             <h1>Tech, handled.</h1>
-            <p class="lead">I find the busywork slowing your business down and build the websites, apps and automations that take it off your plate.</p>
+            <p class="lead">We find the busywork slowing your business down and build the websites, apps and automations that take it off your plate.</p>
             <div class="hero-actions">
               <a href="/start" class="btn">
                 Start a project
@@ -633,7 +647,7 @@ publicRoutes.get("/", (c) => {
 
       <EfficiencySection tint />
 
-      <WorkingWithMe />
+      <WorkingWithUs />
 
       <CtaBand email={s.contact_email} />
     </SiteLayout>,
@@ -650,7 +664,7 @@ publicRoutes.get("/work", (c) => {
     <SiteLayout meta={meta(c, "Work", "Websites, apps, dashboards and tools built by Built Once.")}>
       <PageBand
         eyebrow="Work"
-        title="Things I've built"
+        title="Things we've built"
         lead="Apps, dashboards, sites and tools, many of them in daily use. Each one started as a problem someone described in plain words."
         aside={
           <div class="band-apps">
@@ -748,7 +762,7 @@ publicRoutes.get("/work/:slug", (c) => {
             <div class="case-main">
               <h2>The problem</h2>
               <p>{item.problem}</p>
-              <h2>What I built</h2>
+              <h2>What we built</h2>
               <p>{item.solution}</p>
               <h2>Highlights</h2>
               <ul class="checks">
@@ -829,13 +843,13 @@ publicRoutes.get("/process", (c) => {
         aside={
           <ul class="band-facts">
             <li>
+              <strong>Your team</strong> dedicated to your project, start to finish
+            </li>
+            <li>
               <strong>2 days</strong> to your brief, plan and quote
             </li>
             <li>
               <strong>By phase</strong> fixed prices, paid as each one starts
-            </li>
-            <li>
-              <strong>Monthly</strong> care after launch, if you want it
             </li>
           </ul>
         }
@@ -877,15 +891,15 @@ publicRoutes.get("/services", (c) => {
     >
       <PageBand
         eyebrow="Services"
-        title="What I build"
-        lead="Websites, apps, dashboards and automations. Every project gets a written brief, a timeline and a fixed price per phase."
+        title="What we build"
+        lead="Websites, apps, dashboards, training platforms and automations. Every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
         aside={
           <div class="band-card">
             <span class="svc-icon svc-process_audit">
               <Glyph d={SERVICE_GLYPHS.process_audit ?? GLYPHS.services} />
             </span>
             <h2 class="h3">Not sure what you need?</h2>
-            <p>Start with a process review. I map how work moves through your business and hand you a ranked list of fixes, each with the time it should save.</p>
+            <p>Start with a process review. We map how work moves through your business and hand you a ranked list of fixes, each with the time it should save.</p>
             <a class="btn" href="/start?type=process_audit">
               Book a process review
             </a>
@@ -924,7 +938,7 @@ publicRoutes.get("/services", (c) => {
       </section>
       <section class="section">
         <div class="wrap">
-          <SectionHead eyebrow="After launch" title="Maintenance plans" intro="Optional monthly plans for anything I build (and sometimes things I didn't). Cancel anytime." />
+          <SectionHead eyebrow="After launch" title="Maintenance plans" intro="Optional monthly plans for anything we build (and sometimes things we didn't). Cancel anytime." />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
       </section>
@@ -1016,7 +1030,7 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
         <input name="website" type="url" placeholder="https://" value={v("website")} />
       </label>
       <label>
-        How did you hear about me? <span class="opt">optional</span>
+        How did you hear about us? <span class="opt">optional</span>
         <input name="source" value={v("source")} />
       </label>
       <label class="hp" aria-hidden="true">
@@ -1026,7 +1040,7 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
       <button class="btn btn-block" type="submit">
         Send project details
       </button>
-      <p class="muted small">I reply within two business days. Your details are only used to respond to you.</p>
+      <p class="muted small">We reply within two business days. Your details are only used to respond to you.</p>
     </form>
   );
 }
@@ -1041,7 +1055,7 @@ publicRoutes.get("/start", (c) => {
           <div>
             <p class="eyebrow">Start a project</p>
             <h1>Start a project</h1>
-            <p class="lead muted">No spec needed. Describe the problem in your own words and I'll turn it into a plan.</p>
+            <p class="lead muted">No spec needed. Describe the problem in your own words and we'll turn it into a plan.</p>
             <ol class="mini-steps">
               <li>
                 <strong>You send this form.</strong> It takes about three minutes.
@@ -1080,8 +1094,8 @@ publicRoutes.post("/start", async (c) => {
 
   let error: string | undefined;
   if (!values.name) error = "Please add your name.";
-  else if (!values.email || !isEmail(values.email)) error = "Please add a valid email so I can reply.";
-  else if (!values.details || values.details.length < 10) error = "Please tell me a little about the project.";
+  else if (!values.email || !isEmail(values.email)) error = "Please add a valid email so we can reply.";
+  else if (!values.details || values.details.length < 10) error = "Please tell us a little about the project.";
 
   if (error) {
     return c.html(
@@ -1154,7 +1168,7 @@ publicRoutes.get("/start/thanks", (c) => {
           <p class="eyebrow">Received</p>
           <h1>Got it, thanks</h1>
           <p class="lead muted">
-            I'll read it closely and reply within two business days with a few questions and times to talk. In the meantime, have a look at
+            We'll read it closely and reply within two business days with a few questions and times to talk. In the meantime, have a look at
             some recent work.
           </p>
           <a class="btn" href="/work">
@@ -1178,7 +1192,7 @@ publicRoutes.get("/insights", async (c) => {
       <PageBand
         eyebrow="Insights"
         title="Case studies & notes"
-        lead="How projects came together, and what I've learned building software for small teams."
+        lead="How projects came together, and what we've learned building software for small teams."
       />
       <section class="section section-first">
         <div class="wrap post-list">

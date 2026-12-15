@@ -58,7 +58,7 @@ async function structured<T extends z.ZodType>(
 }
 
 function businessContext(settings: Settings): string {
-  return `You work for ${settings.business_name}, the freelance practice of ${settings.owner_name}, a developer and AI consultant who makes small businesses, nonprofits and healthcare organizations run more efficiently. The work is finding the slow, manual parts of how a business runs (paperwork, follow-ups, reporting, scheduling, billing, training) and replacing them with websites, web apps, mobile apps, dashboards, automations and AI integrations. A process review maps where the time goes and ranks the fixes by hours saved. AI is one tool among several, used where it clearly saves time. Clients pay by project phase and can keep their software healthy with a monthly maintenance plan.`;
+  return `You work for ${settings.business_name}, a studio led by ${settings.owner_name}, a developer and AI consultant, that makes small businesses, nonprofits and healthcare organizations run more efficiently. Every project gets a dedicated team. The work is finding the slow, manual parts of how a business runs (paperwork, follow-ups, reporting, scheduling, billing, training) and replacing them with websites, web apps, mobile apps, dashboards, automations, e-learning and training platforms and AI integrations. A process review maps where the time goes and ranks the fixes by hours saved. AI is one tool among several, used where it clearly saves time. Clients pay by project phase and can keep their software healthy with a monthly maintenance plan.`;
 }
 
 export async function extractRequirementsAI(
@@ -113,7 +113,7 @@ export type ContentKind = keyof typeof CONTENT_KINDS;
 
 const KIND_GUIDANCE: Record<ContentKind, string> = {
   case_study:
-    "A website case study, 350-600 words, with sections: The challenge, What I built, How it works, Results so far. Use only facts provided; where results aren't given, describe what the software now makes possible instead of inventing numbers.",
+    "A website case study, 350-600 words, with sections: The challenge, What we built, How it works, Results so far. Use only facts provided; where results aren't given, describe what the software now makes possible instead of inventing numbers.",
   article:
     "A practical website article (500-800 words) a small-business owner would find useful, ending with a one-line invitation to get in touch. Use ## headings.",
   linkedin:
@@ -135,7 +135,7 @@ export async function draftMarketingAI(
 ): Promise<MarketingDraft> {
   const system = `${businessContext(settings)}
 
-You write marketing for ${settings.business_name} in ${settings.owner_name}'s voice (first person). Brand voice: ${settings.brand_voice}
+You write marketing for ${settings.business_name}. Speak as "we", the ${settings.business_name} team; never describe it as one person working alone. Personal emails and posts come from ${settings.owner_name} and may use "I" for ${settings.owner_name} alone while still saying "we" for the work. Brand voice: ${settings.brand_voice}
 
 Never invent clients, quotes, testimonials, statistics or results. Use only the facts provided; if a detail is missing, write around it. Contact: ${settings.contact_email}. Website: builtonce.org.`;
   const user = `Write: ${CONTENT_KINDS[input.kind]}

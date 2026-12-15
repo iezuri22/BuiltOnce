@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hourly_rate_cents: 10000,
   quote_valid_days: 30,
   payment_terms_days: 7,
-  payment_instructions: "Prefer not to pay by card? Reply to your invoice email and I'll send Zelle or ACH details.",
+  payment_instructions: "Prefer not to pay by card? Reply to your invoice email and we'll send Zelle or ACH details.",
   quote_terms: [
     "Work is billed by phase. Each phase is invoiced when it starts; the first phase is due when you accept.",
     "Each phase includes one round of revisions. New features outside this scope are quoted separately before any work starts.",
