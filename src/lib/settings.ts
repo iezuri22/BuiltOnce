@@ -71,7 +71,7 @@ export const DEFAULT_TIERS: MaintenanceTier[] = [
 export const DEFAULT_SETTINGS: Settings = {
   business_name: "Built Once",
   owner_name: "Ifeanyi Ezurike",
-  tagline: "AI integrations and custom software that save small businesses time and money.",
+  tagline: "Websites, apps, dashboards, automations and AI for small businesses.",
   contact_email: "iezuri22@gmail.com",
   location: "",
   booking_url: "",

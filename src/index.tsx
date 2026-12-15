@@ -42,7 +42,7 @@ app.notFound((c) =>
       <section class="page-head">
         <div class="wrap narrow center">
           <p class="eyebrow">404</p>
-          <h1>That page doesn't exist.</h1>
+          <h1>Page not found</h1>
           <p class="lead muted">The link may be old, or mistyped.</p>
           <a class="btn" href="/">
             Go home

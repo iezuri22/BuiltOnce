@@ -7,7 +7,7 @@ import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "../l
 import { createProject, findOrCreateClient, logActivity } from "../lib/services";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
-import { SectionHead, SiteLayout, WorkCard, WorkIndex, WorkMedia, usesAI, type SiteMeta } from "../views/site";
+import { SectionHead, SiteLayout, WorkCard, WorkIndex, WorkMedia, type SiteMeta } from "../views/site";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -23,16 +23,6 @@ function meta(c: Context<AppEnv>, title: string, description: string, extra: Par
 }
 
 const SERVICES = [
-  {
-    key: "ai_audit",
-    title: "AI audit",
-    body: "A short, fixed-price look at how your team works: which tasks AI can take over, what each one saves and costs, and what to do first.",
-  },
-  {
-    key: "ai_tool",
-    title: "AI integrations",
-    body: "AI inside the tools you already use: drafting emails and reports, pulling tasks out of meetings, sorting requests, answering from your own documents.",
-  },
   {
     key: "website",
     title: "Websites",
@@ -58,6 +48,11 @@ const SERVICES = [
     title: "Automations",
     body: "Stop copy-pasting between systems. Connect the tools you already pay for so work moves on its own.",
   },
+  {
+    key: "ai_tool",
+    title: "AI integrations",
+    body: "AI inside the tools you already use, for the repetitive work: drafts, summaries, sorting. Not sure where it fits? Start with a short audit.",
+  },
 ];
 
 /** Real tasks from shipped projects that AI now does. Every claim here comes from the project's own case study. */
@@ -82,26 +77,6 @@ const AI_JOBS = [
     task: "Prepping for referral visits",
     now: "Talking points and follow-up drafts land in the rep's Outlook. Phone numbers, emails, ID numbers and birth dates are stripped out before anything reaches the AI.",
   },
-  {
-    slug: "vitaltouch-ops",
-    task: "Calls no one is free to answer",
-    now: "Calls and texts are logged to the right record, with an AI receptionist as the fallback.",
-  },
-];
-
-const AI_STEPS = [
-  [
-    "Audit",
-    "I look at how your team spends its week and list the tasks AI could take on, with the hours each one saves and what it costs to build and run. You keep the list whether or not I build anything.",
-  ],
-  [
-    "Build",
-    "I build the best ideas into the tools you already use: Outlook, Gmail, Smartsheet, SharePoint, QuickBooks or your own database. Drafts wait for a person to approve them before anything reaches a customer.",
-  ],
-  [
-    "Run",
-    "Spending caps, logs, and a fallback for when the AI is down. Personal details stay out of prompts unless they're needed. A monthly plan keeps it tuned as the models improve.",
-  ],
 ];
 
 function AiSection({ tint = false }: { tint?: boolean }) {
@@ -111,8 +86,8 @@ function AiSection({ tint = false }: { tint?: boolean }) {
       <div class="wrap">
         <SectionHead
           eyebrow="AI consulting"
-          title="Jobs I've handed to AI"
-          intro="Each of these used to be someone's manual work. They come from software I've built, and the same approach works in most small businesses: find the repeat work, let AI draft it, keep a person in charge."
+          title="AI integrations"
+          intro="AI that takes repetitive work off your team, with a person checking the output. A few jobs it already does in my projects:"
         />
         <div class="ai-jobs">
           <div class="ai-head" aria-hidden="true">
@@ -130,21 +105,11 @@ function AiSection({ tint = false }: { tint?: boolean }) {
             </div>
           ))}
         </div>
-        <div class="ai-steps">
-          {AI_STEPS.map(([title, body], i) => (
-            <div class="ai-step">
-              <span class="step">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </div>
-          ))}
-        </div>
-        <div class="ai-cta">
-          <a href="/start?type=ai_audit" class="btn">
-            Get an AI audit →
+        <p class="ai-cta">
+          <a href="/start?type=ai_audit" class="link-arrow">
+            Not sure where AI fits? Ask about an audit →
           </a>
-          <p class="muted">Fixed price, quoted up front. Most audits take two to three weeks.</p>
-        </div>
+        </p>
       </div>
     </section>
   );
@@ -255,32 +220,22 @@ publicRoutes.get("/", (c) => {
   const phoneShots = phoneApp?.shots?.filter((x) => x.frame === "phone") ?? [];
   const sideShot = phoneShots[1] ?? phoneShots[0];
   const cardShot = (item: (typeof PORTFOLIO)[number]) => (item === flagship ? item.shots?.[1] : item === phoneApp ? phoneShots[0] : undefined);
-  const aiCount = PORTFOLIO.filter(usesAI).length;
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
       <section class="hero">
         <div class="wrap">
           <p class="hero-kicker">
-            {s.business_name} is the AI consulting and software practice of <strong>{s.owner_name}</strong>.
+            <strong>{s.owner_name}</strong> · Developer &amp; AI consultant
           </p>
           <h1>
-            I help small businesses <br />
-            save time and money <br />
-            with AI<span class="logo-dot">.</span>
+            Tech, handled<span class="logo-dot">.</span>
           </h1>
           <div class="hero-row">
-            <p class="lead">
-              Most teams lose hours every week to work AI can now do: typing meeting notes into tasks, writing the same follow-ups, building
-              the monthly report by hand. I find those hours, put a cost and a saving on each one, and build the fix into the tools you
-              already use. AI is built into {aiCount} of the {PORTFOLIO.length} projects on this site.
-            </p>
+            <p class="lead">Websites, apps, dashboards, automations and AI for small businesses. Planned, built and looked after by one person.</p>
             <div class="hero-actions">
-              <a href="/start?type=ai_audit" class="btn">
-                Get an AI audit →
+              <a href="/start" class="btn">
+                Start a project →
               </a>
-              <p>
-                Need something built? <a href="/start">Start a project</a>
-              </p>
               <p>
                 or email <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
               </p>
@@ -316,12 +271,10 @@ publicRoutes.get("/", (c) => {
         </div>
       </section>
 
-      <AiSection tint />
-
       {work.length > 0 && (
         <section class="section">
           <div class="wrap">
-            <SectionHead eyebrow="Selected work" title="Recent projects" intro="Real software, in use by the people it was built for. Each one started as a problem someone described in plain words." />
+            <SectionHead eyebrow="Selected work" title="Recent projects" intro="Real software, in use by the people it was built for." />
             <div class="work-grid">
               {work.map((item, i) => (
                 <WorkCard item={item} shot={cardShot(item)} num={i + 1} />
@@ -333,7 +286,7 @@ publicRoutes.get("/", (c) => {
 
       <section class="section" style="padding-top:0">
         <div class="wrap">
-          <SectionHead eyebrow="Index" title="Everything I've built" intro={`All ${PORTFOLIO.length} projects: client work, products of my own, and tools built in my day job. The ones marked AI have AI features I built.`} />
+          <SectionHead eyebrow="Index" title="All projects" intro={`${PORTFOLIO.length} projects: client work, my own products, and tools from my day job.`} />
           <WorkIndex items={PORTFOLIO} />
         </div>
       </section>
@@ -341,18 +294,20 @@ publicRoutes.get("/", (c) => {
       <section class="section section-tint">
         <div class="wrap">
           <SectionHead
-            eyebrow="Services"
-            title="What I do"
-            intro="Most small teams don't need an agency or an AI platform. They need one person who can understand the business, build the thing, and stick around."
+            eyebrow="What I do"
+            title="Services"
+            intro="One person who learns the business, builds the thing and sticks around."
           />
           <ServiceRows />
         </div>
       </section>
 
-      <section class="section" id="process">
+      <AiSection />
+
+      <section class="section section-tint" id="process">
         <div class="wrap plan-grid">
           <div>
-            <SectionHead eyebrow="Process" title="How a project runs" />
+            <SectionHead eyebrow="Process" title="How it works" />
             <ol class="process">
               {PROCESS.map(([title, body], i) => (
                 <li>
@@ -372,12 +327,12 @@ publicRoutes.get("/", (c) => {
         </div>
       </section>
 
-      <section class="section section-tint">
+      <section class="section">
         <div class="wrap">
           <SectionHead
             eyebrow="After launch"
             title="Maintenance plans"
-            intro="Software needs care: updates, monitoring, fixes and small improvements. Pick a monthly plan and it's handled."
+            intro="Updates, monitoring, fixes and small improvements, every month."
           />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
@@ -386,9 +341,9 @@ publicRoutes.get("/", (c) => {
       <section class="cta-band">
         <div class="wrap cta-inner">
           <h2>
-            Tell me what's slowing your team down<span class="logo-dot">.</span>
+            Got a project<span class="logo-dot">?</span>
           </h2>
-          <p>Notes, a napkin sketch or just a problem is enough. You'll get a requirements brief, a timeline and a phased quote, usually within two business days.</p>
+          <p>Notes, a sketch or just a problem is enough. You'll get a brief, a timeline and a quote within two business days.</p>
           <div class="cta-actions">
             <a href="/start" class="btn">
               Start a project →
@@ -575,16 +530,13 @@ publicRoutes.get("/services", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout
-      meta={meta(c, "Services & pricing", "AI audits and integrations, custom software, phase-by-phase pricing and monthly maintenance plans from Built Once.")}
+      meta={meta(c, "Services & pricing", "Websites, apps, dashboards, automations and AI integrations, priced by phase, with monthly maintenance plans.")}
     >
       <section class="page-head">
         <div class="wrap">
-          <p class="eyebrow">Services</p>
-          <h1>What I can do for you</h1>
-          <p class="lead muted">
-            Start with an AI audit to find where AI saves your team time, or bring a project you already have in mind. Either way you get a
-            written brief, a timeline and a fixed price per phase.
-          </p>
+          <p class="eyebrow">What I do</p>
+          <h1>Services</h1>
+          <p class="lead muted">Every project gets a written brief, a timeline and a fixed price per phase.</p>
         </div>
       </section>
       <section class="section section-tight">
@@ -592,12 +544,11 @@ publicRoutes.get("/services", (c) => {
           <ServiceRows headingLevel={2} />
         </div>
       </section>
-      <AiSection />
       <section class="section section-tint">
         <div class="wrap two-col">
           <div>
             <p class="eyebrow">Pricing</p>
-            <h2>Fixed price per phase. Pay as you go.</h2>
+            <h2>Priced by phase</h2>
             <p class="muted">
               Every project is broken into phases (discovery, design, build, launch), each with its own deliverables and a fixed price. You pay
               for a phase when it starts, so you're never paying far ahead of the work, and you can stop at the end of any phase.
@@ -620,17 +571,17 @@ publicRoutes.get("/services", (c) => {
       </section>
       <section class="section">
         <div class="wrap">
-          <SectionHead eyebrow="Maintenance" title="Keep it running." intro="Optional monthly plans for anything I build (and sometimes things I didn't). Cancel anytime." />
+          <SectionHead eyebrow="After launch" title="Maintenance plans" intro="Optional monthly plans for anything I build (and sometimes things I didn't). Cancel anytime." />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
       </section>
       <section class="cta-band">
         <div class="wrap cta-inner">
           <h2>
-            Ready when you are<span class="logo-dot">.</span>
+            Got a project<span class="logo-dot">?</span>
           </h2>
-          <a href="/start" class="btn btn-light">
-            Start a project
+          <a href="/start" class="btn">
+            Start a project →
           </a>
         </div>
       </section>
@@ -745,8 +696,8 @@ publicRoutes.get("/start", (c) => {
         <div class="wrap start-grid">
           <div>
             <p class="eyebrow">Start a project</p>
-            <h1>Tell me what you're trying to do</h1>
-            <p class="lead muted">You don't need a spec. Describe the problem in your own words and I'll turn it into a plan.</p>
+            <h1>Start a project</h1>
+            <p class="lead muted">No spec needed. Describe the problem in your own words and I'll turn it into a plan.</p>
             <ol class="mini-steps">
               <li>
                 <strong>You send this form.</strong> It takes about three minutes.
@@ -857,7 +808,7 @@ publicRoutes.get("/start/thanks", (c) => {
       <section class="page-head">
         <div class="wrap narrow center">
           <p class="eyebrow">Received</p>
-          <h1>Thank you, it's on my desk.</h1>
+          <h1>Got it, thanks</h1>
           <p class="lead muted">
             I'll read it closely and reply within two business days with a few questions and times to talk. In the meantime, have a look at
             some recent work.

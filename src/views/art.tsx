@@ -16,31 +16,25 @@ export function artKindFor(category: string): ArtKind {
   return "webapp";
 }
 
-const SURF = "#1a1a1f";
+const SURF = "#fff";
 
 function Browser({ children, hue }: { children: any; hue: number }) {
   return (
     <g>
-      <rect x="40" y="30" width="400" height="250" rx="14" fill="#141418" stroke={`hsl(${hue} 25% 28%)`} />
-      <rect x="40" y="30" width="400" height="30" rx="14" fill="#1d1d22" />
-      <rect x="40" y="46" width="400" height="14" fill="#1d1d22" />
-      <circle cx="60" cy="45" r="4.5" fill="#3a3a42" />
-      <circle cx="75" cy="45" r="4.5" fill="#3a3a42" />
-      <circle cx="90" cy="45" r="4.5" fill="#3a3a42" />
-      <rect x="150" y="39" width="180" height="12" rx="6" fill="#2a2a30" />
+      <rect x="40" y="30" width="400" height="250" rx="14" fill="#fff" stroke={`hsl(${hue} 30% 84%)`} />
+      <rect x="40" y="30" width="400" height="30" rx="14" fill="#f4f4f5" />
+      <rect x="40" y="46" width="400" height="14" fill="#f4f4f5" />
+      <circle cx="60" cy="45" r="4.5" fill="#d4d4d8" />
+      <circle cx="75" cy="45" r="4.5" fill="#d4d4d8" />
+      <circle cx="90" cy="45" r="4.5" fill="#d4d4d8" />
+      <rect x="150" y="39" width="180" height="12" rx="6" fill="#e4e4e7" />
       {children}
     </g>
   );
 }
 
 export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; label?: string }) {
-  // Written as light-theme lightness values, mapped onto the dark site: pale fills become dark
-  // surfaces, mid tones stay as the bright accent, and dark "text" bars become light.
-  const c = (l: number, s = 70) => {
-    const L = l >= 60 ? 6 + (100 - l) * 0.62 : l >= 44 ? Math.min(l + 10, 66) : 100 - l * 0.75;
-    const S = l >= 60 ? s * 0.45 : s;
-    return `hsl(${hue} ${Math.round(S)}% ${Math.round(L)}%)`;
-  };
+  const c = (l: number, s = 70) => `hsl(${hue} ${s}% ${l}%)`;
   const bg = (
     <>
       <rect width="480" height="300" fill={c(95, 60)} />
@@ -74,7 +68,7 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
       body = (
         <g>
           <rect x="170" y="18" width="140" height="270" rx="26" fill="#2a2a30" />
-          <rect x="178" y="26" width="124" height="254" rx="20" fill="#0f0f12" />
+          <rect x="178" y="26" width="124" height="254" rx="20" fill="#fff" />
           <rect x="218" y="32" width="44" height="10" rx="5" fill="#2a2a30" />
           <rect x="192" y="56" width="70" height="10" rx="5" fill={c(25, 20)} />
           <circle cx="240" cy="118" r="38" fill="none" stroke={c(90, 50)} stroke-width="10" />

@@ -2,13 +2,13 @@ import { z } from "zod";
 import { clampText, lines } from "./util";
 
 export const PROJECT_TYPES = {
-  ai_audit: "AI audit / find where AI saves time",
-  ai_tool: "AI integration / AI tool",
   website: "Website",
   web_app: "Web app / portal",
   mobile_app: "Mobile app",
   dashboard: "Dashboard / reporting",
   automation: "Automation / integration",
+  ai_tool: "AI integration / AI tool",
+  ai_audit: "AI audit / where could AI help?",
   other: "Something else",
 } as const;
 export type ProjectType = keyof typeof PROJECT_TYPES;

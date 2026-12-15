@@ -296,7 +296,7 @@ try {
   await pub.selectOption("select[name=budget]", { index: 2 });
   await pub.click("button[type=submit]");
   await pub.waitForURL("**/start/thanks");
-  check(await pub.getByText("it's on my desk").isVisible(), "thank-you page after intake");
+  check(await pub.getByText("Got it, thanks").isVisible(), "thank-you page after intake");
 
   /* ---------- 2. Admin login ---------- */
   step("Admin login and security");

@@ -58,7 +58,7 @@ async function structured<T extends z.ZodType>(
 }
 
 function businessContext(settings: Settings): string {
-  return `You work for ${settings.business_name}, the freelance practice of ${settings.owner_name}, an AI consultant and developer who helps small businesses, nonprofits and healthcare organizations save time and money with AI (finding the tasks AI can take over, then building the integrations into the tools they already use) and also builds websites, web apps, mobile apps, dashboards and automations. Clients pay by project phase and can keep their software healthy with a monthly maintenance plan.`;
+  return `You work for ${settings.business_name}, the freelance practice of ${settings.owner_name}, a developer and AI consultant who builds websites, web apps, mobile apps, dashboards, automations and AI integrations for small businesses, nonprofits and healthcare organizations, and advises them on where AI can save time. Clients pay by project phase and can keep their software healthy with a monthly maintenance plan.`;
 }
 
 export async function extractRequirementsAI(

@@ -45,7 +45,7 @@ export function Head({ meta }: { meta: SiteMeta }) {
       <meta property="og:url" content={url} />
       <meta property="og:image" content={meta.siteUrl.replace(/\/$/, "") + "/img/og.png"} />
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="theme-color" content="#0b0b0b" />
+      <meta name="theme-color" content="#fafaf8" />
       <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -140,7 +140,7 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
                 © {year} {s.business_name} · {s.owner_name}
                 {s.location ? ` · ${s.location}` : ""}
               </span>
-              <span>AI consulting, websites, apps, dashboards</span>
+              <span>Websites, apps, automations &amp; AI</span>
             </div>
           </footer>
         </body>
@@ -214,11 +214,6 @@ export function WorkCard({
 }
 
 /** Every project as one row each: number, name, what it is, type, year. */
-/** True when the project has AI features built in (it calls a language model). */
-export function usesAI(p: PortfolioItem): boolean {
-  return p.stack.some((t) => /claude api|openai|llm/i.test(t));
-}
-
 export function WorkIndex({ items }: { items: PortfolioItem[] }) {
   return (
     <div class="index">
@@ -235,7 +230,6 @@ export function WorkIndex({ items }: { items: PortfolioItem[] }) {
           <span class="idx-name">
             {p.icon ? <img src={p.icon} alt="" loading="lazy" /> : <span class="idx-swatch" />}
             {p.name}
-            {usesAI(p) && <span class="idx-ai">AI</span>}
           </span>
           <span class="idx-desc">{p.tagline}</span>
           <span class="idx-type">{p.category}</span>
