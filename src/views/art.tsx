@@ -16,23 +16,31 @@ export function artKindFor(category: string): ArtKind {
   return "webapp";
 }
 
+const SURF = "#1a1a1f";
+
 function Browser({ children, hue }: { children: any; hue: number }) {
   return (
     <g>
-      <rect x="40" y="30" width="400" height="250" rx="14" fill="#fff" stroke={`hsl(${hue} 30% 85%)`} />
-      <rect x="40" y="30" width="400" height="30" rx="14" fill={`hsl(${hue} 40% 96%)`} />
-      <rect x="40" y="46" width="400" height="14" fill={`hsl(${hue} 40% 96%)`} />
-      <circle cx="60" cy="45" r="4.5" fill="#ff6b5f" />
-      <circle cx="75" cy="45" r="4.5" fill="#ffbd2e" />
-      <circle cx="90" cy="45" r="4.5" fill="#29c940" />
-      <rect x="150" y="39" width="180" height="12" rx="6" fill="#fff" />
+      <rect x="40" y="30" width="400" height="250" rx="14" fill="#141418" stroke={`hsl(${hue} 25% 28%)`} />
+      <rect x="40" y="30" width="400" height="30" rx="14" fill="#1d1d22" />
+      <rect x="40" y="46" width="400" height="14" fill="#1d1d22" />
+      <circle cx="60" cy="45" r="4.5" fill="#3a3a42" />
+      <circle cx="75" cy="45" r="4.5" fill="#3a3a42" />
+      <circle cx="90" cy="45" r="4.5" fill="#3a3a42" />
+      <rect x="150" y="39" width="180" height="12" rx="6" fill="#2a2a30" />
       {children}
     </g>
   );
 }
 
 export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; label?: string }) {
-  const c = (l: number, s = 70) => `hsl(${hue} ${s}% ${l}%)`;
+  // Written as light-theme lightness values, mapped onto the dark site: pale fills become dark
+  // surfaces, mid tones stay as the bright accent, and dark "text" bars become light.
+  const c = (l: number, s = 70) => {
+    const L = l >= 60 ? 6 + (100 - l) * 0.62 : l >= 44 ? Math.min(l + 10, 66) : 100 - l * 0.75;
+    const S = l >= 60 ? s * 0.45 : s;
+    return `hsl(${hue} ${Math.round(S)}% ${Math.round(L)}%)`;
+  };
   const bg = (
     <>
       <rect width="480" height="300" fill={c(95, 60)} />
@@ -65,9 +73,9 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
     case "mobile":
       body = (
         <g>
-          <rect x="170" y="18" width="140" height="270" rx="26" fill="#111" />
-          <rect x="178" y="26" width="124" height="254" rx="20" fill="#fff" />
-          <rect x="218" y="32" width="44" height="10" rx="5" fill="#111" />
+          <rect x="170" y="18" width="140" height="270" rx="26" fill="#2a2a30" />
+          <rect x="178" y="26" width="124" height="254" rx="20" fill="#0f0f12" />
+          <rect x="218" y="32" width="44" height="10" rx="5" fill="#2a2a30" />
           <rect x="192" y="56" width="70" height="10" rx="5" fill={c(25, 20)} />
           <circle cx="240" cy="118" r="38" fill="none" stroke={c(90, 50)} stroke-width="10" />
           <circle cx="240" cy="118" r="38" fill="none" stroke={c(50)} stroke-width="10" stroke-dasharray="170 240" stroke-linecap="round" transform="rotate(-90 240 118)" />
@@ -78,10 +86,10 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
               <rect x="216" y={181 + i * 34} width={56 - i * 10} height="7" rx="3.5" fill={c(40, 15)} />
             </g>
           ))}
-          <rect x="60" y="80" width="90" height="56" rx="12" fill="#fff" stroke={c(88, 40)} />
+          <rect x="60" y="80" width="90" height="56" rx="12" fill={SURF} stroke={c(88, 40)} />
           <rect x="72" y="94" width="40" height="7" rx="3.5" fill={c(50)} />
           <rect x="72" y="110" width="62" height="7" rx="3.5" fill={c(80, 30)} />
-          <rect x="330" y="170" width="96" height="56" rx="12" fill="#fff" stroke={c(88, 40)} />
+          <rect x="330" y="170" width="96" height="56" rx="12" fill={SURF} stroke={c(88, 40)} />
           <path d="M344 210 l12 -12 l10 8 l18 -18 l14 10" stroke={c(50)} stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         </g>
       );
@@ -115,7 +123,7 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
             [400, 200],
           ].map(([x, y], i) => (
             <g>
-              <rect x={x - 50} y={y - 28} width="100" height="56" rx="14" fill="#fff" stroke={c(85, 40)} />
+              <rect x={x - 50} y={y - 28} width="100" height="56" rx="14" fill={SURF} stroke={c(85, 40)} />
               <circle cx={x - 26} cy={y} r="11" fill={i === 2 ? c(50) : c(85, 50)} />
               <rect x={x - 8} y={y - 8} width="44" height="7" rx="3.5" fill={c(30, 15)} />
               <rect x={x - 8} y={y + 4} width="30" height="6" rx="3" fill={c(75, 15)} />
@@ -135,7 +143,7 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
           <rect x="216" y="148" width="170" height="7" rx="3.5" fill="#fff" opacity=".9" />
           <rect x="216" y="160" width="185" height="7" rx="3.5" fill="#fff" opacity=".9" />
           <rect x="216" y="172" width="120" height="7" rx="3.5" fill="#fff" opacity=".9" />
-          <rect x="60" y="232" width="362" height="34" rx="17" fill="#fff" stroke={c(85, 40)} />
+          <rect x="60" y="232" width="362" height="34" rx="17" fill={SURF} stroke={c(85, 40)} />
           <circle cx="402" cy="249" r="11" fill={c(50)} />
           <path d="M80 210 l6 -14 l6 14 l14 6 l-14 6 l-6 14 l-6 -14 l-14 -6z" fill={c(60)} />
         </Browser>
@@ -150,7 +158,7 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
               <rect x={70 + col * 124} y="88" width="50" height="8" rx="4" fill={c(35, 20)} />
               {[0, 1, 2].slice(0, 3 - (col === 2 ? 1 : 0)).map((row) => (
                 <g>
-                  <rect x={70 + col * 124} y={106 + row * 50} width="94" height="40" rx="8" fill="#fff" stroke={c(88, 40)} />
+                  <rect x={70 + col * 124} y={106 + row * 50} width="94" height="40" rx="8" fill={SURF} stroke={c(88, 40)} />
                   <rect x={80 + col * 124} y={116 + row * 50} width={60 - row * 10} height="6" rx="3" fill={c(35, 15)} />
                   <rect x={80 + col * 124} y={128 + row * 50} width="24" height="8" rx="4" fill={row === 0 && col === 1 ? c(50) : c(85, 50)} />
                 </g>
@@ -171,7 +179,7 @@ export function ProjectArt({ kind, hue, label }: { kind: ArtKind; hue: number; l
           <rect x="356" y="74" width="66" height="22" rx="11" fill={c(50)} />
           {[0, 1, 2, 3, 4].map((i) => (
             <g>
-              <rect x="146" y={110 + i * 32} width="276" height="24" rx="6" fill={i % 2 ? "#fff" : c(97, 40)} />
+              <rect x="146" y={110 + i * 32} width="276" height="24" rx="6" fill={i % 2 ? SURF : c(97, 40)} />
               <circle cx="160" cy={122 + i * 32} r="6" fill={c(80, 40)} />
               <rect x="174" y={118 + i * 32} width="90" height="7" rx="3.5" fill={c(40, 15)} />
               <rect x="372" y={117 + i * 32} width="38" height="10" rx="5" fill={i === 0 ? c(85, 60) : c(92, 20)} />

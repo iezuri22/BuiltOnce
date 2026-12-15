@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { raw } from "hono/html";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "../lib/email";
@@ -32,32 +33,35 @@ export const portalRoutes = new Hono<AppEnv>();
 function PortalLayout({ c, title, children }: { c: Context<AppEnv>; title: string; children: any }) {
   const s = c.get("settings");
   return (
-    <html lang="en">
-      <Head
-        meta={{
-          title,
-          description: `${title} from ${s.business_name}`,
-          path: new URL(c.req.url).pathname,
-          siteUrl: c.env.SITE_URL,
-          settings: s,
-          noindex: true,
-        }}
-      />
-      <body class="portal">
-        <header class="portal-header">
-          <div class="wrap header-inner">
-            <Logo />
-            <span class="muted small">
-              Questions? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-            </span>
-          </div>
-        </header>
-        <main class="wrap portal-main">{children}</main>
-        <footer class="portal-footer wrap muted small">
-          {s.business_name} · {s.owner_name} · {new Date().getUTCFullYear()}
-        </footer>
-      </body>
-    </html>
+    <>
+      {raw("<!DOCTYPE html>")}
+      <html lang="en">
+        <Head
+          meta={{
+            title,
+            description: `${title} from ${s.business_name}`,
+            path: new URL(c.req.url).pathname,
+            siteUrl: c.env.SITE_URL,
+            settings: s,
+            noindex: true,
+          }}
+        />
+        <body class="portal">
+          <header class="portal-header">
+            <div class="wrap header-inner">
+              <Logo />
+              <span class="muted small">
+                Questions? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
+              </span>
+            </div>
+          </header>
+          <main class="wrap portal-main">{children}</main>
+          <footer class="portal-footer wrap muted small">
+            {s.business_name} · {s.owner_name} · {new Date().getUTCFullYear()}
+          </footer>
+        </body>
+      </html>
+    </>
   );
 }
 

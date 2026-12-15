@@ -7,7 +7,7 @@ import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "../l
 import { createProject, findOrCreateClient, logActivity } from "../lib/services";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
-import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
+import { SectionHead, SiteLayout, WorkCard, WorkIndex, WorkMedia, usesAI, type SiteMeta } from "../views/site";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -24,42 +24,131 @@ function meta(c: Context<AppEnv>, title: string, description: string, extra: Par
 
 const SERVICES = [
   {
+    key: "ai_audit",
+    title: "AI audit",
+    body: "A short, fixed-price look at how your team works: which tasks AI can take over, what each one saves and costs, and what to do first.",
+  },
+  {
+    key: "ai_tool",
+    title: "AI integrations",
+    body: "AI inside the tools you already use: drafting emails and reports, pulling tasks out of meetings, sorting requests, answering from your own documents.",
+  },
+  {
     key: "website",
     title: "Websites",
     body: "Fast, accessible sites that explain what you do and turn visitors into calls, bookings and donations.",
-    icon: "M4 6h16v12H4z M4 9h16",
   },
   {
     key: "web_app",
     title: "Web apps & portals",
     body: "Client portals, intake and scheduling, internal tools: logins, roles, payments and the workflows behind them.",
-    icon: "M4 5h16v14H4z M9 5v14 M12 9h5 M12 13h5",
   },
   {
     key: "mobile_app",
     title: "Mobile apps",
     body: "iPhone and Android apps your customers or staff open every day, from first sketch to App Store.",
-    icon: "M8 3h8v18H8z M11 18h2",
   },
   {
     key: "dashboard",
     title: "Dashboards & reporting",
     body: "Your numbers in one place, refreshed on their own, with the right view for leadership, staff and funders.",
-    icon: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",
   },
   {
     key: "automation",
     title: "Automations",
     body: "Stop copy-pasting between systems. Connect the tools you already pay for so work moves on its own.",
-    icon: "M5 7h6v4H5z M13 13h6v4h-6z M11 9h4v4",
-  },
-  {
-    key: "ai_tool",
-    title: "AI tools",
-    body: "Practical AI that summarizes notes, drafts documents and answers questions from your data, with a human review step.",
-    icon: "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z",
   },
 ];
+
+/** Real tasks from shipped projects that AI now does. Every claim here comes from the project's own case study. */
+const AI_JOBS = [
+  {
+    slug: "war-room",
+    task: "Turning meeting notes into a task list",
+    now: "Claude turns notes and transcripts into tasks with owners and due dates, synced with the team's Smartsheet.",
+  },
+  {
+    slug: "please-follow-up",
+    task: "Following up after an event",
+    now: "Scan a business card and get a follow-up written in your business's voice. Nothing sends until you approve it.",
+  },
+  {
+    slug: "status-reporting",
+    task: "Writing the monthly status summary",
+    now: "Drafted with Claude from the weekly reports. If the AI is unavailable, a plain draft is made instead.",
+  },
+  {
+    slug: "vitaltouch-field",
+    task: "Prepping for referral visits",
+    now: "Talking points and follow-up drafts land in the rep's Outlook. Phone numbers, emails, ID numbers and birth dates are stripped out before anything reaches the AI.",
+  },
+  {
+    slug: "vitaltouch-ops",
+    task: "Calls no one is free to answer",
+    now: "Calls and texts are logged to the right record, with an AI receptionist as the fallback.",
+  },
+];
+
+const AI_STEPS = [
+  [
+    "Audit",
+    "I look at how your team spends its week and list the tasks AI could take on, with the hours each one saves and what it costs to build and run. You keep the list whether or not I build anything.",
+  ],
+  [
+    "Build",
+    "I build the best ideas into the tools you already use: Outlook, Gmail, Smartsheet, SharePoint, QuickBooks or your own database. Drafts wait for a person to approve them before anything reaches a customer.",
+  ],
+  [
+    "Run",
+    "Spending caps, logs, and a fallback for when the AI is down. Personal details stay out of prompts unless they're needed. A monthly plan keeps it tuned as the models improve.",
+  ],
+];
+
+function AiSection({ tint = false }: { tint?: boolean }) {
+  const jobs = AI_JOBS.map((j) => ({ ...j, item: portfolioBySlug(j.slug) })).filter((j) => j.item);
+  return (
+    <section class={tint ? "section section-tint" : "section"} id="ai">
+      <div class="wrap">
+        <SectionHead
+          eyebrow="AI consulting"
+          title="Jobs I've handed to AI"
+          intro="Each of these used to be someone's manual work. They come from software I've built, and the same approach works in most small businesses: find the repeat work, let AI draft it, keep a person in charge."
+        />
+        <div class="ai-jobs">
+          <div class="ai-head" aria-hidden="true">
+            <span>The task</span>
+            <span>What happens now</span>
+            <span>Built in</span>
+          </div>
+          {jobs.map((j) => (
+            <div class="ai-row">
+              <p class="ai-task">{j.task}</p>
+              <p class="ai-now">{j.now}</p>
+              <a class="ai-where" href={`/work/${j.slug}`}>
+                {j.item!.name} →
+              </a>
+            </div>
+          ))}
+        </div>
+        <div class="ai-steps">
+          {AI_STEPS.map(([title, body], i) => (
+            <div class="ai-step">
+              <span class="step">{String(i + 1).padStart(2, "0")}</span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+        <div class="ai-cta">
+          <a href="/start?type=ai_audit" class="btn">
+            Get an AI audit →
+          </a>
+          <p class="muted">Fixed price, quoted up front. Most audits take two to three weeks.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const PROCESS = [
   ["Discovery call", "We talk through what you need. I turn the conversation into a clear requirements brief you can review and correct."],
@@ -68,14 +157,6 @@ const PROCESS = [
   ["Build & launch", "Weekly progress, preview links you can click, and a launch you don't have to babysit."],
   ["Keep it running", "An optional monthly plan keeps it secure, updated and getting better."],
 ];
-
-function Icon({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d={d} />
-    </svg>
-  );
-}
 
 function ExampleProposal() {
   const rows = [
@@ -145,87 +226,149 @@ function TierCards({ showPrices, tiers }: { showPrices: boolean; tiers: AppEnv["
 
 /* ---------------- Home ---------------- */
 
+function ServiceRows({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
+  const H = headingLevel === 2 ? "h2" : "h3";
+  return (
+    <div class="service-rows">
+      {SERVICES.map((svc, i) => (
+        <a class="service-row" href={`/start?type=${svc.key}`}>
+          <span class="sr-num">{String(i + 1).padStart(2, "0")}</span>
+          <H>{svc.title}</H>
+          <p>{svc.body}</p>
+          <span class="sr-arrow" aria-hidden="true">
+            →
+          </span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 publicRoutes.get("/", (c) => {
   const s = c.get("settings");
   const featured = PORTFOLIO.filter((p) => p.featured).slice(0, 6);
-  const work = featured.length >= 3 ? featured : PORTFOLIO.slice(0, 6);
+  const work = featured.length >= 2 ? featured : PORTFOLIO.slice(0, 6);
+  // The intro shows the flagship's main screen; its card further down uses its second screen.
+  const flagship = PORTFOLIO.find((p) => p.shots?.some((x) => x.frame === "browser"));
+  const phoneApp = PORTFOLIO.find((p) => p !== flagship && p.shots?.some((x) => x.frame === "phone"));
+  const mainShot = flagship?.shots?.find((x) => x.frame === "browser");
+  const phoneShots = phoneApp?.shots?.filter((x) => x.frame === "phone") ?? [];
+  const sideShot = phoneShots[1] ?? phoneShots[0];
+  const cardShot = (item: (typeof PORTFOLIO)[number]) => (item === flagship ? item.shots?.[1] : item === phoneApp ? phoneShots[0] : undefined);
+  const aiCount = PORTFOLIO.filter(usesAI).length;
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
       <section class="hero">
-        <div class="wrap hero-grid">
-          <div>
-            <p class="eyebrow">
-              <span class="pulse" /> Booking new projects
-            </p>
-            <h1>
-              Software that runs your business, <em>built once, built right.</em>
-            </h1>
+        <div class="wrap">
+          <p class="hero-kicker">
+            {s.business_name} is the AI consulting and software practice of <strong>{s.owner_name}</strong>.
+          </p>
+          <h1>
+            I help small businesses <br />
+            save time and money <br />
+            with AI<span class="logo-dot">.</span>
+          </h1>
+          <div class="hero-row">
             <p class="lead">
-              I'm {s.owner_name}. I design and build websites, apps, dashboards and automations for small teams. You get a clear plan
-              and a fixed price for each phase, and the software keeps working after launch.
+              Most teams lose hours every week to work AI can now do: typing meeting notes into tasks, writing the same follow-ups, building
+              the monthly report by hand. I find those hours, put a cost and a saving on each one, and build the fix into the tools you
+              already use. AI is built into {aiCount} of the {PORTFOLIO.length} projects on this site.
             </p>
-            <div class="hero-ctas">
-              <a href="/start" class="btn">
-                Start a project
+            <div class="hero-actions">
+              <a href="/start?type=ai_audit" class="btn">
+                Get an AI audit →
               </a>
-              <a href="/work" class="btn btn-ghost">
-                See the work
-              </a>
+              <p>
+                Need something built? <a href="/start">Start a project</a>
+              </p>
+              <p>
+                or email <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
+              </p>
+              <p class="availability">Open to new projects</p>
             </div>
           </div>
-          <ExampleProposal />
+          {flagship && mainShot && (
+            <div class="spread">
+              <figure class="spread-main">
+                <a href={`/work/${flagship.slug}`} class="spread-frame">
+                  <img src={mainShot.src} alt={mainShot.alt} fetchpriority="high" decoding="async" />
+                </a>
+                <figcaption>
+                  <strong>{flagship.name}</strong>
+                  <span>
+                    {flagship.category} · {flagship.status.toLowerCase()}
+                  </span>
+                </figcaption>
+              </figure>
+              {phoneApp && sideShot && (
+                <figure class="spread-side">
+                  <a href={`/work/${phoneApp.slug}`} class="spread-frame" style={`--h:${phoneApp.hue}`}>
+                    <img src={sideShot.src} alt={sideShot.alt} loading="lazy" decoding="async" />
+                  </a>
+                  <figcaption>
+                    <strong>{phoneApp.name}</strong>
+                    <span>{phoneApp.status.toLowerCase()}</span>
+                  </figcaption>
+                </figure>
+              )}
+            </div>
+          )}
         </div>
       </section>
+
+      <AiSection tint />
 
       {work.length > 0 && (
         <section class="section">
           <div class="wrap">
-            <div class="section-row">
-              <SectionHead eyebrow="Selected work" title="Things I've built" />
-              <a href="/work" class="link-arrow">
-                All projects →
-              </a>
-            </div>
+            <SectionHead eyebrow="Selected work" title="Recent projects" intro="Real software, in use by the people it was built for. Each one started as a problem someone described in plain words." />
             <div class="work-grid">
-              {work.map((item) => (
-                <WorkCard item={item} />
+              {work.map((item, i) => (
+                <WorkCard item={item} shot={cardShot(item)} num={i + 1} />
               ))}
             </div>
           </div>
         </section>
       )}
 
+      <section class="section" style="padding-top:0">
+        <div class="wrap">
+          <SectionHead eyebrow="Index" title="Everything I've built" intro={`All ${PORTFOLIO.length} projects: client work, products of my own, and tools built in my day job. The ones marked AI have AI features I built.`} />
+          <WorkIndex items={PORTFOLIO} />
+        </div>
+      </section>
+
       <section class="section section-tint">
         <div class="wrap">
           <SectionHead
-            eyebrow="What I build"
-            title="One builder for the whole stack"
-            intro="Most small teams don't need an agency. They need one person who can understand the business, build the thing, and stick around."
+            eyebrow="Services"
+            title="What I do"
+            intro="Most small teams don't need an agency or an AI platform. They need one person who can understand the business, build the thing, and stick around."
           />
-          <div class="service-grid">
-            {SERVICES.map((svc) => (
-              <a class="service" href={`/start?type=${svc.key}`}>
-                <Icon d={svc.icon} />
-                <h3>{svc.title}</h3>
-                <p class="muted">{svc.body}</p>
-              </a>
-            ))}
-          </div>
+          <ServiceRows />
         </div>
       </section>
 
       <section class="section" id="process">
-        <div class="wrap">
-          <SectionHead eyebrow="How it works" title="From a conversation to software you can rely on" />
-          <ol class="process">
-            {PROCESS.map(([title, body], i) => (
-              <li>
-                <span class="step">{String(i + 1).padStart(2, "0")}</span>
-                <h3>{title}</h3>
-                <p class="muted">{body}</p>
-              </li>
-            ))}
-          </ol>
+        <div class="wrap plan-grid">
+          <div>
+            <SectionHead eyebrow="Process" title="How a project runs" />
+            <ol class="process">
+              {PROCESS.map(([title, body], i) => (
+                <li>
+                  <span class="step">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p class="muted">{body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div class="plan-visual">
+            <ExampleProposal />
+            <p class="plan-note">An example proposal: phases, dates, a fixed price for each, and where things stand.</p>
+          </div>
         </div>
       </section>
 
@@ -243,12 +386,17 @@ publicRoutes.get("/", (c) => {
       <section class="cta-band">
         <div class="wrap cta-inner">
           <h2>
-            Have notes, a napkin sketch or <em>just a problem?</em>
+            Tell me what's slowing your team down<span class="logo-dot">.</span>
           </h2>
-          <p>Tell me about it. You'll get a requirements brief, a timeline and a phased quote, usually within two business days.</p>
-          <a href="/start" class="btn btn-light">
-            Start a project
-          </a>
+          <p>Notes, a napkin sketch or just a problem is enough. You'll get a requirements brief, a timeline and a phased quote, usually within two business days.</p>
+          <div class="cta-actions">
+            <a href="/start" class="btn">
+              Start a project →
+            </a>
+            <a class="cta-mail" href={`mailto:${s.contact_email}`}>
+              {s.contact_email}
+            </a>
+          </div>
         </div>
       </section>
     </SiteLayout>,
@@ -266,7 +414,7 @@ publicRoutes.get("/work", (c) => {
       <section class="page-head">
         <div class="wrap">
           <p class="eyebrow">Work</p>
-          <h1>Projects</h1>
+          <h1>Work</h1>
           <p class="lead muted">
             Apps, dashboards, sites and tools, many of them in daily use. Each one started as a problem someone described in plain
             words.
@@ -291,8 +439,8 @@ publicRoutes.get("/work", (c) => {
       </section>
       <section class="section section-tight">
         <div class="wrap work-grid">
-          {items.map((item) => (
-            <WorkCard item={item} headingLevel={2} />
+          {items.map((item, i) => (
+            <WorkCard item={item} headingLevel={2} num={i + 1} />
           ))}
           {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
         </div>
@@ -331,10 +479,20 @@ publicRoutes.get("/work/:slug", (c) => {
         </section>
         {item.numbers && item.numbers.length > 0 && (
           <section class="wrap">
-            <ul class="numbers">
-              {item.numbers.map((n) => (
-                <li>{n}</li>
-              ))}
+            <ul class="stats">
+              {item.numbers.map((n) => {
+                const m = n.match(/^([~$]?[\d,.]+\+?)[\s-]+(.+)$/);
+                return m ? (
+                  <li class="stat">
+                    <strong>{m[1]}</strong>
+                    <span>{m[2]}</span>
+                  </li>
+                ) : (
+                  <li class="stat stat-text">
+                    <span>{n}</span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
@@ -399,7 +557,7 @@ publicRoutes.get("/work/:slug", (c) => {
         <section class="section section-tint">
           <div class="wrap">
             <SectionHead eyebrow="More work" title="Other projects" />
-            <div class="work-grid">
+            <div class="work-grid work-grid-3">
               {more.map((m) => (
                 <WorkCard item={m} />
               ))}
@@ -416,26 +574,25 @@ publicRoutes.get("/work/:slug", (c) => {
 publicRoutes.get("/services", (c) => {
   const s = c.get("settings");
   return c.html(
-    <SiteLayout meta={meta(c, "Services & pricing", "What Built Once builds, how projects are priced by phase, and monthly maintenance plans.")}>
+    <SiteLayout
+      meta={meta(c, "Services & pricing", "AI audits and integrations, custom software, phase-by-phase pricing and monthly maintenance plans from Built Once.")}
+    >
       <section class="page-head">
         <div class="wrap">
           <p class="eyebrow">Services</p>
-          <h1>What I can build for you</h1>
-          <p class="lead muted">If it runs on a screen and helps your business, I can probably build it. Here's what most projects look like.</p>
+          <h1>What I can do for you</h1>
+          <p class="lead muted">
+            Start with an AI audit to find where AI saves your team time, or bring a project you already have in mind. Either way you get a
+            written brief, a timeline and a fixed price per phase.
+          </p>
         </div>
       </section>
       <section class="section section-tight">
-        <div class="wrap service-grid">
-          {SERVICES.map((svc) => (
-            <a class="service" href={`/start?type=${svc.key}`}>
-              <Icon d={svc.icon} />
-              <h2 class="h3">{svc.title}</h2>
-              <p class="muted">{svc.body}</p>
-              <span class="link-arrow">Start this →</span>
-            </a>
-          ))}
+        <div class="wrap">
+          <ServiceRows headingLevel={2} />
         </div>
       </section>
+      <AiSection />
       <section class="section section-tint">
         <div class="wrap two-col">
           <div>
@@ -463,13 +620,15 @@ publicRoutes.get("/services", (c) => {
       </section>
       <section class="section">
         <div class="wrap">
-          <SectionHead eyebrow="Maintenance" title="Keep it running" intro="Optional monthly plans for anything I build (and sometimes things I didn't). Cancel anytime." />
+          <SectionHead eyebrow="Maintenance" title="Keep it running." intro="Optional monthly plans for anything I build (and sometimes things I didn't). Cancel anytime." />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
       </section>
       <section class="cta-band">
         <div class="wrap cta-inner">
-          <h2>Ready when you are.</h2>
+          <h2>
+            Ready when you are<span class="logo-dot">.</span>
+          </h2>
           <a href="/start" class="btn btn-light">
             Start a project
           </a>
@@ -516,6 +675,9 @@ function StartForm({ values, error, type }: { values: Record<string, string>; er
       <label>
         What kind of project is it?
         <select name="type">
+          <option value="" selected={!(v("type") || type)}>
+            Not sure yet
+          </option>
           {Object.entries(PROJECT_TYPES).map(([key, label]) => (
             <option value={key} selected={(v("type") || type) === key}>
               {label}
@@ -641,7 +803,8 @@ publicRoutes.post("/start", async (c) => {
   }
 
   const db = c.env.DB;
-  const type = isProjectType(values.type) ? values.type : "other";
+  // No type picked: guess one from what they wrote.
+  const type = isProjectType(values.type) ? values.type : extractRequirementsHeuristic(`${values.details}\n${values.goals ?? ""}`).suggested_type;
   const client = await findOrCreateClient(db, {
     name: values.name,
     email: values.email,

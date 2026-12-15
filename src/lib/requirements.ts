@@ -2,12 +2,13 @@ import { z } from "zod";
 import { clampText, lines } from "./util";
 
 export const PROJECT_TYPES = {
+  ai_audit: "AI audit / find where AI saves time",
+  ai_tool: "AI integration / AI tool",
   website: "Website",
   web_app: "Web app / portal",
   mobile_app: "Mobile app",
   dashboard: "Dashboard / reporting",
   automation: "Automation / integration",
-  ai_tool: "AI tool",
   other: "Something else",
 } as const;
 export type ProjectType = keyof typeof PROJECT_TYPES;
@@ -90,6 +91,7 @@ const USER_ROLES = [
 const TYPE_SIGNALS: [ProjectType, RegExp][] = [
   ["mobile_app", /\b(app store|play store|iphone|ios|android|mobile app|phone app|push notification)/i],
   ["dashboard", /\b(dashboard|kpi|metrics|report(s|ing)?|analytics|power bi|tableau|scorecard)\b/i],
+  ["ai_audit", /\b(ai (audit|strategy|roadmap|readiness|assessment|consult\w*|opportunit\w*)|(where|how) (can|could|should) (we|i)\b[^.?!]{0,40}\bai\b)/i],
   ["ai_tool", /\b(ai|chat ?bot|gpt|claude|llm|machine learning|summari[sz]e|assistant)\b/i],
   ["automation", /\b(automat\w*|zapier|workflow|sync|integrat\w*|spreadsheet|manual(ly)? (entry|process))\b/i],
   ["web_app", /\b(portal|log ?in|sign ?in|accounts?|platform|web app|database|booking|scheduling|crm)\b/i],

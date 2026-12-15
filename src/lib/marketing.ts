@@ -113,7 +113,7 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
           "",
           "Need something built? Link in bio.",
           "",
-          "#webdesign #appdevelopment #smallbusiness #freelancedeveloper #nocodelimits #builtonce",
+          "#AIforbusiness #smallbusiness #automation #appdevelopment #builtonce",
         ].join("\n"),
       };
     case "email":
@@ -155,7 +155,7 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
         body: [
           `Hi ${f.prospectName?.split(" ")[0] ?? "there"},`,
           "",
-          `I'm ${settings.owner_name}. I build websites, apps and dashboards for small teams.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
+          `I'm ${settings.owner_name}. I help small teams save time with AI, and I build the software to make it stick.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
           "",
           `One idea: I recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
           "",

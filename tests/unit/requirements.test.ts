@@ -57,6 +57,9 @@ describe("guessProjectType", () => {
     expect(guessProjectType("An iPhone app on the App Store with push notifications")).toBe("mobile_app");
     expect(guessProjectType("A KPI dashboard with reports for leadership")).toBe("dashboard");
     expect(guessProjectType("Redesign our website and landing page for SEO")).toBe("website");
+    expect(guessProjectType("Where could we use AI to save time in our office?")).toBe("ai_audit");
+    expect(guessProjectType("We need an AI strategy before we spend money on tools")).toBe("ai_audit");
+    expect(guessProjectType("An AI assistant that summarizes our meeting notes")).toBe("ai_tool");
     expect(guessProjectType("")).toBe("other");
   });
 });

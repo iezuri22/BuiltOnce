@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { raw } from "hono/html";
 import type { AppEnv } from "../env";
 import { PROJECT_STATUSES } from "../lib/types";
 import { formatMoney } from "../lib/util";
@@ -18,69 +19,74 @@ export function AdminLayout({ c, title, children, actions }: { c: Context<AppEnv
   const err = c.req.query("err");
   const s = c.get("settings");
   return (
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="robots" content="noindex" />
-        <title>{title} · {s.business_name} admin</title>
-        <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&display=swap" />
-        <link rel="stylesheet" href="/css/admin.css" />
-        <script src="/js/admin.js" defer />
-      </head>
-      <body>
-        <div class="shell">
-          <aside class="sidebar">
-            <a class="brand" href="/admin">
-              Built Once<span>.</span>
-            </a>
-            <nav>
-              {NAV.map(([href, label, icon]) => {
-                const active = href === "/admin" ? path === "/admin" || path === "/admin/" : path.startsWith(href);
-                return (
-                  <a href={href} class={active ? "active" : ""} aria-current={active ? "page" : undefined}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d={icon} />
-                    </svg>
-                    {label}
-                  </a>
-                );
-              })}
-            </nav>
-            <div class="sidebar-foot">
-              <a href="/" target="_blank" rel="noopener">
-                View site ↗
+    <>
+      {raw("<!DOCTYPE html>")}
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="robots" content="noindex" />
+          <meta name="color-scheme" content="dark" />
+          <meta name="theme-color" content="#0b0b0b" />
+          <title>{title} · {s.business_name} admin</title>
+          <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+          <link rel="stylesheet" href="/css/admin.css" />
+          <script src="/js/admin.js" defer />
+        </head>
+        <body>
+          <div class="shell">
+            <aside class="sidebar">
+              <a class="brand" href="/admin">
+                Built Once<span>.</span>
               </a>
-              <form method="post" action="/admin/logout">
-                <button type="submit" class="linklike">
-                  Sign out
-                </button>
-              </form>
-            </div>
-          </aside>
-          <main class="content">
-            <header class="page-top">
-              <h1>{title}</h1>
-              {actions && <div class="page-actions">{actions}</div>}
-            </header>
-            {msg && (
-              <p class="flash flash-ok" role="status">
-                {msg}
-              </p>
-            )}
-            {err && (
-              <p class="flash flash-err" role="alert">
-                {err}
-              </p>
-            )}
-            {children}
-          </main>
-        </div>
-      </body>
-    </html>
+              <nav>
+                {NAV.map(([href, label, icon]) => {
+                  const active = href === "/admin" ? path === "/admin" || path === "/admin/" : path.startsWith(href);
+                  return (
+                    <a href={href} class={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d={icon} />
+                      </svg>
+                      {label}
+                    </a>
+                  );
+                })}
+              </nav>
+              <div class="sidebar-foot">
+                <a href="/" target="_blank" rel="noopener">
+                  View site ↗
+                </a>
+                <form method="post" action="/admin/logout">
+                  <button type="submit" class="linklike">
+                    Sign out
+                  </button>
+                </form>
+              </div>
+            </aside>
+            <main class="content">
+              <header class="page-top">
+                <h1>{title}</h1>
+                {actions && <div class="page-actions">{actions}</div>}
+              </header>
+              {msg && (
+                <p class="flash flash-ok" role="status">
+                  {msg}
+                </p>
+              )}
+              {err && (
+                <p class="flash flash-err" role="alert">
+                  {err}
+                </p>
+              )}
+              {children}
+            </main>
+          </div>
+        </body>
+      </html>
+    </>
   );
 }
 
