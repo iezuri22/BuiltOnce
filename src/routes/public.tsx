@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
-import { PORTFOLIO, portfolioBySlug } from "../content/portfolio";
+import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
 import { PLAYS } from "../content/efficiency";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "../lib/email";
@@ -377,6 +377,97 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
 }
 
 
+/* What changed for the client, in their terms: taken from the project's own features. */
+const SPOTLIGHT = {
+  slug: "vitaltouch-ops",
+  points: [
+    "Hiring, training, care visits and billing in one system",
+    "Forms that fill the record, get signed and file themselves",
+    "Reminders and nightly checks before anything lapses",
+  ],
+  stats: ["148 screens", "16 scheduled jobs", "~866 automated tests"],
+};
+
+function ClientSpotlight() {
+  const item = portfolioBySlug(SPOTLIGHT.slug);
+  if (!item) return null;
+  const stats = SPOTLIGHT.stats.filter((n) => item.numbers?.includes(n));
+  return (
+    <section class="section spotlight" aria-labelledby="spotlight-title">
+      <div class="wrap spotlight-grid">
+        <div class="spotlight-copy">
+          <p class="eyebrow">Client spotlight</p>
+          <h2 id="spotlight-title">{item.outcome}</h2>
+          <p class="spotlight-for">
+            {item.icon && <img src={item.icon} alt="" width={28} height={28} />}
+            {item.name} · {item.status.toLowerCase()} at a licensed home care agency
+          </p>
+          <ul class="checks">
+            {SPOTLIGHT.points.map((p) => (
+              <li>{p}</li>
+            ))}
+          </ul>
+          {stats.length > 0 && (
+            <ul class="spotlight-stats">
+              {stats.map((n) => {
+                const [value, ...rest] = n.split(" ");
+                return (
+                  <li>
+                    <strong>{value}</strong>
+                    <span>{rest.join(" ")}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <a class="spotlight-link" href={`/work/${item.slug}`}>
+            Read the story →
+          </a>
+        </div>
+        <a class="spotlight-media" href={`/work/${item.slug}`} tabindex={-1} aria-hidden="true">
+          <WorkMedia item={item} />
+        </a>
+      </div>
+    </section>
+  );
+}
+
+const PILLARS = [
+  ["End to end", "One person from the first call to launch: the brief, the design, the build and everything after."],
+  ["Learns your business", "I start with how work really moves through your team, then fix the slowest parts first."],
+  ["Sticks around", "A monthly care plan keeps what I build secure, up to date and getting better."],
+];
+
+function WorkingWithMe() {
+  const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
+  return (
+    <section class="section">
+      <div class="wrap">
+        <SectionHead eyebrow="Working with me" title="One person, start to finish" />
+        <div class="pillars">
+          {PILLARS.map(([title, body], i) => (
+            <div class="pillar">
+              <span class="pillar-num">{String(i + 1).padStart(2, "0")}</span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+        {proof.length > 0 && (
+          <ul class="proof" aria-label="By the numbers">
+            {proof.map((p) => (
+              <li>
+                <strong>{p.value}</strong>
+                <span>{p.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function ServiceRows({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
@@ -448,7 +539,11 @@ publicRoutes.get("/", (c) => {
         </div>
       </section>
 
+      <ClientSpotlight />
+
       <EfficiencySection tint />
+
+      <WorkingWithMe />
 
       <section class="cta-band">
         <div class="wrap cta-inner">
@@ -534,10 +629,11 @@ publicRoutes.get("/work/:slug", (c) => {
               <span class="chip chip-quiet">{item.status}</span>
               <span class="chip chip-quiet">{item.year}</span>
             </p>
-            <div class="case-title">
+            <p class="case-name">
               {item.icon && <img class="case-icon" src={item.icon} alt="" />}
-              <h1>{item.name}</h1>
-            </div>
+              {item.name}
+            </p>
+            <h1 class="case-h1">{item.outcome}</h1>
             <p class="lead muted">{item.tagline}</p>
           </div>
         </section>

@@ -1,5 +1,6 @@
 /* Built Once: public site and client portal.
-   A quiet black-and-white page; the colour comes from the app icons and screenshots.
+   Black and white with one brand blue (buttons, the hero band, the closing band and accents);
+   the rest of the colour comes from the app icons and screenshots.
    Client documents (proposals, invoices, plans) are set as white sheets. */
 
 :root {
@@ -15,10 +16,13 @@
   --text-2: #36342f;
   --muted: #625e57;
   --faint: #6c675f;
-  --accent: #141414;
-  --accent-hover: #333333;
-  --accent-text: #141414;
-  --accent-soft: rgba(20, 20, 20, 0.05);
+  --brand: #1238c4;
+  --brand-hover: #0d2b9e;
+  --brand-tint: #eef2fd;
+  --accent: var(--brand);
+  --accent-hover: var(--brand-hover);
+  --accent-text: var(--brand);
+  --accent-soft: rgba(18, 56, 196, 0.07);
   --signal: #2563eb;
   --ok: #166534;
   --ok-soft: rgba(22, 101, 52, 0.09);
@@ -154,7 +158,7 @@ strong {
   display: block;
   margin: 0 0 14px;
   font: 600 0.9rem/1.3 var(--sans);
-  color: var(--muted);
+  color: var(--brand);
 }
 
 .wrap {
@@ -369,7 +373,7 @@ strong {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: #141414;
+  background: var(--brand);
   color: #fff;
   font-size: 1rem;
   font-weight: 800;
@@ -594,8 +598,47 @@ strong {
 
 /* ---------- Home: intro and home screen ---------- */
 
+/* The hero is the one bold band of brand blue; the home screen sits on it like a device. */
 .hero {
-  padding: 72px 0 32px;
+  padding: 72px 0 80px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.hero :focus-visible {
+  outline-color: #fff;
+}
+
+.hero h1 {
+  color: #fff;
+}
+
+.hero .lead {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.hero .btn {
+  background: #fff;
+  border-color: #fff;
+  color: var(--brand);
+}
+
+.hero .btn:hover {
+  background: var(--brand-tint);
+  border-color: var(--brand-tint);
+  color: var(--brand-hover);
+}
+
+.hero .btn-ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+.hero .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #fff;
+  color: #fff;
 }
 
 .hero-grid {
@@ -623,7 +666,7 @@ strong {
 }
 
 .hero-person p span {
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .hero-avatar {
@@ -639,9 +682,9 @@ strong {
   bottom: 1px;
   width: 13px;
   height: 13px;
-  border: 3px solid var(--bg);
+  border: 3px solid var(--brand);
   border-radius: 50%;
-  background: #22a559;
+  background: #4ade80;
 }
 
 .hero-avatar img,
@@ -655,8 +698,8 @@ strong {
 }
 
 .hero-initials {
-  background: #141414;
-  color: #fff;
+  background: #fff;
+  color: var(--brand);
   font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -668,16 +711,16 @@ strong {
   gap: 14px 40px;
   margin: 40px 0 0;
   padding: 24px 0 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgba(255, 255, 255, 0.24);
   list-style: none;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 0.92rem;
 }
 
 .hero-stats strong {
   display: block;
   margin-bottom: 4px;
-  color: var(--text);
+  color: #fff;
   font-size: 2rem;
   font-weight: 700;
   line-height: 1;
@@ -687,7 +730,7 @@ strong {
 .hero-for {
   max-width: 44ch;
   margin: 18px 0 0;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 0.92rem;
 }
 
@@ -715,7 +758,7 @@ strong {
   align-items: center;
   gap: 8px;
   margin: 0 0 0 10px;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 0.95rem;
 }
 
@@ -724,7 +767,7 @@ strong {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #22a559;
+  background: #4ade80;
 }
 
 /* A home screen of every project's app icon, with a dock for getting in touch. */
@@ -1017,7 +1060,7 @@ html:has(.app-sheet[open]) {
 }
 
 .hs-dock a:hover .hs-glyph {
-  background: #141414;
+  background: var(--brand);
   color: #fff;
 }
 
@@ -1072,18 +1115,17 @@ html:has(.app-sheet[open]) {
 
 .work-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 16px;
+  gap: 8px;
   padding-top: 18px;
 }
 
 .work-title {
-  grid-column: 1;
+  max-width: 22ch;
   margin: 0;
-  font-size: clamp(1.7rem, 2.6vw, 2.3rem);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.005em;
+  font-size: clamp(1.5rem, 2.2vw, 1.95rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   transition: color 0.15s ease;
 }
 
@@ -1095,25 +1137,16 @@ html:has(.app-sheet[open]) {
 
 .work-num {
   margin-right: 10px;
-  color: var(--faint);
-  font: 500 0.8rem/1 var(--mono);
-  vertical-align: 0.5em;
-  letter-spacing: 0;
+  color: var(--brand);
+  font-weight: 700;
 }
 
 .work-meta {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: start;
-  padding-top: 6px;
-  font: 0.8rem/1.3 var(--mono);
+  font: 500 0.88rem/1.3 var(--sans);
   color: var(--muted);
-  text-align: right;
-  white-space: nowrap;
 }
 
 .work-card p {
-  grid-column: 1 / -1;
   margin: 0;
   max-width: 52ch;
   color: var(--muted);
@@ -1304,27 +1337,30 @@ html:has(.app-sheet[open]) {
 
 /* ---------- Case study ---------- */
 
-.case-title {
+.case-name {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 14px;
+  margin: 0 0 22px;
+  color: var(--text-2);
+  font-size: 1.1rem;
+  font-weight: 600;
 }
 
-.case-title h1 {
-  margin: 0;
+.page-head .case-h1 {
+  max-width: 20ch;
+  font-size: clamp(2.5rem, 5.6vw, 4.8rem);
+  line-height: 1;
 }
 
 .case-icon {
   flex: none;
-  width: 84px;
-  height: 84px;
-  border-radius: 19px;
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
-.page-head .case-title + .lead {
-  margin-top: 1.4rem;
-}
 
 .case-art .media {
   aspect-ratio: 16 / 8;
@@ -1810,7 +1846,28 @@ html:has(.app-sheet[open]) {
 
 .cta-band {
   padding: 136px 0 120px;
-  border-top: 1px solid var(--line);
+  background: var(--brand);
+  color: #fff;
+}
+
+.cta-band :focus-visible {
+  outline-color: #fff;
+}
+
+.cta-band h2 {
+  color: #fff;
+}
+
+.cta-band .btn {
+  background: #fff;
+  border-color: #fff;
+  color: var(--brand);
+}
+
+.cta-band .btn:hover {
+  background: var(--brand-tint);
+  border-color: var(--brand-tint);
+  color: var(--brand-hover);
 }
 
 .cta-inner {
@@ -1833,7 +1890,7 @@ html:has(.app-sheet[open]) {
 .cta-band p {
   max-width: 52ch;
   margin-bottom: 36px;
-  color: var(--text-2);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 1.15rem;
 }
 
@@ -1845,7 +1902,7 @@ html:has(.app-sheet[open]) {
 }
 
 .cta-mail {
-  color: var(--text);
+  color: #fff;
   font-size: clamp(1.1rem, 2vw, 1.4rem);
   font-weight: 600;
   text-decoration: underline;
@@ -2782,16 +2839,6 @@ label.check input {
     gap: 56px;
   }
 
-  .work-body {
-    grid-template-columns: 1fr;
-  }
-
-  .work-meta {
-    grid-column: 1;
-    grid-row: auto;
-    padding-top: 0;
-    text-align: left;
-  }
 
   .service-row {
     grid-template-columns: minmax(0, 1fr) 28px;
@@ -2836,14 +2883,10 @@ label.check input {
     border-top: 1px solid var(--line);
   }
 
-  .case-title {
-    gap: 14px;
-  }
-
   .case-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 13px;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
   }
 
   .case-art .media {
@@ -2963,5 +3006,185 @@ label.check input {
     max-width: none;
     padding: 0;
     background: #fff;
+  }
+}
+
+/* ---------- Client spotlight ---------- */
+
+.spotlight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 72px;
+  align-items: center;
+}
+
+.spotlight-copy h2 {
+  max-width: 16ch;
+}
+
+.spotlight-for {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.spotlight-for img {
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.spotlight-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 26px 0 30px;
+  padding: 22px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.spotlight-stats strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.spotlight-link {
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.spotlight-link:hover {
+  text-decoration: underline;
+}
+
+.spotlight-media {
+  display: block;
+}
+
+.spotlight-media .media {
+  aspect-ratio: 4 / 3;
+}
+
+/* ---------- Working with me: pillars and proof ---------- */
+
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pillar {
+  padding: 0 32px 4px 0;
+}
+
+.pillar + .pillar {
+  padding-left: 32px;
+  border-left: 1px solid var(--line);
+}
+
+.pillar-num {
+  color: var(--brand);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.pillar h3 {
+  margin: 12px 0 8px;
+  font-size: 1.5rem;
+}
+
+.pillar p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--muted);
+}
+
+.proof {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 64px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proof li {
+  padding: 26px 24px;
+  border-radius: var(--radius);
+  background: var(--brand-tint);
+}
+
+.proof strong {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--brand);
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.proof span {
+  display: block;
+  max-width: 24ch;
+  color: var(--text-2);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 1080px) {
+  .spotlight-grid {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+
+  .spotlight-media {
+    max-width: 720px;
+  }
+
+  .proof {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    padding-bottom: 56px;
+  }
+
+  .pillars {
+    grid-template-columns: 1fr;
+  }
+
+  .pillar,
+  .pillar + .pillar {
+    padding: 24px 0;
+    border-left: 0;
+  }
+
+  .pillar:first-child {
+    padding-top: 0;
+  }
+
+  .pillar + .pillar {
+    border-top: 1px solid var(--line);
+  }
+
+  .proof {
+    gap: 10px;
+    margin-top: 40px;
+  }
+
+  .proof li {
+    padding: 20px 18px;
   }
 }

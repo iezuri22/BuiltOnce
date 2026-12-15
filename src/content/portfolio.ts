@@ -9,6 +9,8 @@ export interface PortfolioItem {
   slug: string;
   name: string;
   tagline: string;
+  /** The result, said plainly: the headline on work cards and case pages. */
+  outcome: string;
   category: "Web app" | "Mobile app" | "Dashboard" | "Website" | "Automation" | "AI tool" | "Internal tool";
   audience: string;
   problem: string;
@@ -44,6 +46,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "vitaltouch-ops",
     name: "VitalTouch Operations Platform",
     tagline: "The operations platform a licensed home care agency runs on",
+    outcome: "From scattered forms to one operations platform",
     category: "Web app",
     audience: "Office staff, caregivers, job applicants, clients and case managers at a home care agency",
     problem:
@@ -75,6 +78,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "please-follow-up",
     name: "Please Follow-Up",
     tagline: "Scan a business card, get an AI-drafted follow-up, track the reply",
+    outcome: "No more business cards going cold",
     category: "Mobile app",
     audience: "People who network at events: founders, consultants and salespeople",
     problem: "Business cards collected at events go cold. Notes get lost, follow-ups never get written, and nobody remembers who replied.",
@@ -106,6 +110,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "iby",
     name: "Iby",
     tagline: "Meals, workouts and habits in one iPhone app, with an AI coach",
+    outcome: "Meals, workouts and habits, finally in one app",
     category: "Mobile app",
     audience: "iPhone and Apple Watch users who cook and train",
     problem: "Planning meals, training and daily habits usually means juggling separate recipe, grocery, workout and habit apps that know nothing about each other.",
@@ -132,6 +137,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "war-room",
     name: "War Room",
     tagline: "A command center that turns meetings and calendars into tracked work",
+    outcome: "Every meeting decision becomes a tracked task",
     category: "Web app",
     audience: "Me, plus a small project team through a shared task view",
     problem: "Decisions made in meetings depended on someone remembering to write them down, and tasks were scattered across Smartsheet, calendars and notes.",
@@ -159,6 +165,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "ez-reader",
     name: "EZ Reader",
     tagline: "A reader and research clipper that explains, defines and quizzes you",
+    outcome: "Highlights you actually understand and remember",
     category: "Web app",
     audience: "Readers and self-learners",
     problem: "Highlights in books and articles pile up without being understood or remembered.",
@@ -186,6 +193,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "program-dashboards",
     name: "Program Status Dashboards",
     tagline: "Private, auto-refreshing status dashboards generated from one task list",
+    outcome: "From hand-built decks to status that updates itself",
     category: "Dashboard",
     audience: "Program leads at a public agency",
     problem:
@@ -216,6 +224,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "status-reporting",
     name: "Status Reporting Platform",
     tagline: "Weekly status reports, manager review and a director portfolio in one app",
+    outcome: "From spreadsheet chasing to reports that roll up",
     category: "Internal tool",
     audience: "Consultants, managers and directors at a consulting firm",
     problem: "Weekly project status lived in a spreadsheet with manual chasing, and directors had no portfolio-level view.",
@@ -241,6 +250,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "apply-yourself",
     name: "Apply Yourself",
     tagline: "A job-search board for a small team, with AI tailoring and a mock interviewer",
+    outcome: "A high-volume job search, without the duplicates",
     category: "AI tool",
     audience: "A small team running a high-volume job search",
     problem:
@@ -266,6 +276,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "vitaltouch-field",
     name: "VitalTouch Field",
     tagline: "Field outreach CRM that tracks referral sources from visit to billed hours",
+    outcome: "Every referral visit traced to the care it brings in",
     category: "Web app",
     audience: "Outreach reps, intake staff and managers at a home care agency",
     problem:
@@ -290,6 +301,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "vitaltouch-website",
     name: "VitalTouch Health Network",
     tagline: "Public site for a Chicagoland home care agency, built to be found locally",
+    outcome: "Plain-language care info, built for local search",
     category: "Website",
     audience: "Families looking for in-home care in Chicago and Cook County",
     problem: "A new home care agency needed to show up in local search and explain care options and payment to families in plain language.",
@@ -314,6 +326,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "burnout",
     name: "Burnout",
     tagline: "An iPhone app that locks distracting apps until you learn something",
+    outcome: "Screen limits you can't dismiss with one tap",
     category: "Mobile app",
     audience: "iPhone users who want to cut down on scrolling",
     problem: "Screen Time limits are easy to dismiss with one tap.",
@@ -336,6 +349,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "ringleader",
     name: "Ringleader",
     tagline: "Turns calendar meetings into real iPhone alarms",
+    outcome: "Meetings that ring like alarms",
     category: "Mobile app",
     audience: "People with meeting-heavy calendars",
     problem: "Calendar notifications are easy to miss. Meetings don't ring the way alarms do.",
@@ -357,6 +371,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "ez-voter",
     name: "EZ Voter",
     tagline: "A nonpartisan ballot guide with picks you can save to Apple Wallet",
+    outcome: "Your whole ballot, explained in one place",
     category: "Web app",
     audience: "Voters, especially first-time and young voters",
     problem: "Working out what's on your ballot, who is running and where to vote means digging across many sites.",
@@ -382,6 +397,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "ledger",
     name: "Ledger",
     tagline: "A personal finance system with forecasts, rules and an AI analyst",
+    outcome: "Runway and what-ifs the budgeting app couldn't do",
     category: "Automation",
     audience: "Personal use",
     problem:
@@ -406,6 +422,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     slug: "training-library",
     name: "Software Training Library",
     tagline: "Step-by-step software trainings with drawn screen mockups and role paths",
+    outcome: "New-system training without exposing client data",
     category: "Website",
     audience: "Staff at a public agency moving to a new case management system",
     problem: "Staff moving to a new case management system needed task-by-task guidance, and real screenshots would have exposed client data.",
@@ -425,6 +442,17 @@ export const PORTFOLIO: PortfolioItem[] = [
     icon: "/img/work/training-library-icon.svg",
     hue: 198,
   },
+];
+
+/**
+ * Proof for the home page. Every entry quotes a project's own `numbers` (checked in a unit test),
+ * so nothing here is rounded up or invented.
+ */
+export const PROOF: { slug: string; source: string; value: string; label: string }[] = [
+  { slug: "program-dashboards", source: "11 program dashboards", value: "11", label: "live program dashboards for a public agency" },
+  { slug: "program-dashboards", source: "4,200+ automatic refreshes", value: "4,200+", label: "automatic status refreshes, no decks built by hand" },
+  { slug: "vitaltouch-website", source: "102 local landing pages", value: "102", label: "local landing pages so families find a care agency" },
+  { slug: "vitaltouch-field", source: "43 screens", value: "43", label: "screens tracing referral visits to the care they bring in" },
 ];
 
 export function portfolioBySlug(slug: string): PortfolioItem | undefined {
