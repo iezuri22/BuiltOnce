@@ -38,10 +38,10 @@ export const DEFAULT_TIERS: MaintenanceTier[] = [
     monthly_cents: 14900,
     hours_included: 1,
     scope: [
-      "Hosting, uptime and error monitoring",
-      "Security and dependency updates",
+      "Hosting and uptime looked after",
+      "Software updates applied as they come out",
       "Backups checked monthly",
-      "1 hour of small fixes or edits",
+      "1 hour of small changes or edits",
     ],
   },
   {

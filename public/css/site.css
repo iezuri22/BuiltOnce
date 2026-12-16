@@ -1415,9 +1415,68 @@ html:has(.app-sheet[open]) {
   box-shadow: 0 0 0 4px var(--brand-tint);
 }
 
-.problem h3 {
+.problem-title {
   margin: 0 0 6px;
   font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.problem-group {
+  margin: 0 0 6px;
+  color: var(--brand);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Services: the full list, a row of cards per part of the business. */
+.group-jump {
+  margin: -12px 0 40px;
+}
+
+.problem-set + .problem-set {
+  margin-top: 48px;
+}
+
+.problem-set-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 16px;
+}
+
+.problem-set-head h3 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.problem-set-head p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.problems-compact .problem {
+  padding: 18px 18px 16px;
+}
+
+.problems-compact .problem-title {
+  font-size: 1.05rem;
+}
+
+.problems-compact .problem-pain {
+  font-size: 0.94rem;
+}
+
+.problems-compact .problem-fix {
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 0.94rem;
+}
+
+.problems-compact .problem-foot {
+  padding-top: 16px;
 }
 
 .problem-pain {

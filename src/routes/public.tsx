@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
-import { PLAYS, type Play } from "../content/efficiency";
+import { PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
@@ -42,9 +42,9 @@ const SERVICES = [
   },
   {
     key: "web_app",
-    title: "Web apps & portals",
-    when: "The work lives in spreadsheets, inboxes and paper",
-    body: "Client portals, intake and scheduling, internal tools: logins, roles, payments and the workflows behind them.",
+    title: "Business platforms & portals",
+    when: "The business runs on spreadsheets, inboxes and workarounds",
+    body: "One system for the way you work: customers, staff, scheduling, projects and money, with logins and roles for everyone who needs them.",
   },
   {
     key: "mobile_app",
@@ -79,11 +79,13 @@ const SERVICES = [
 ];
 
 /** One problem we solve: how it feels now, what replaces it, and where that fix is already running. */
-function ProblemCard({ play: p, start = false }: { play: Play; start?: boolean }) {
+function ProblemCard({ play: p, start = false, label = false }: { play: Play; start?: boolean; label?: boolean }) {
   const item = portfolioBySlug(p.proof);
+  const H = label ? "h3" : "h4";
   return (
     <li class="problem" id={`problem-${p.key}`}>
-      <h3>{p.problem}</h3>
+      {label && <p class="problem-group">{PLAY_GROUPS.find((g) => g.key === p.group)?.name}</p>}
+      <H class="problem-title">{p.problem}</H>
       <p class="problem-pain">{p.before}</p>
       <p class="problem-fix">
         <span>The fix</span>
@@ -130,17 +132,17 @@ function ProblemsSection() {
       <div class="wrap">
         <SectionHead
           eyebrow="Problems we solve"
-          title="Where the hours go"
-          intro="The slow, manual work that eats a small team's week, and what we replace it with. Every fix here is already running for a client."
+          title="Every part of the business"
+          intro="Sales, customers, operations, people, money and growth: one common problem from each, and what we build instead."
         />
         <ul class="problems problems-swipe">
           {PLAYS.filter((p) => p.featured).map((p) => (
-            <ProblemCard play={p} />
+            <ProblemCard play={p} label />
           ))}
         </ul>
         <ReviewOffer />
         <a class="link-arrow more-problems" href="/services#problems">
-          More problems we solve <span aria-hidden="true">→</span>
+          All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
         </a>
       </div>
     </section>
@@ -186,7 +188,7 @@ const PROCESS = [
   ["Plan & timeline", "You get phases, deliverables and dates on a timeline, so you know what happens when."],
   ["Phased quote", "Every phase has a fixed price. You pay as each phase starts, never for work that hasn't begun."],
   ["Build & launch", "Your project team works in weekly cycles: progress updates, preview links you can click, and a launch you don't have to babysit."],
-  ["Keep it running", "An optional monthly plan keeps it secure, updated and getting better."],
+  ["Yours to keep", "You get a finished, tested product, with the code and every login handed over. Want us on call for changes and new features? Add an optional monthly plan."],
 ];
 
 function ExampleProposal() {
@@ -221,9 +223,9 @@ function ExampleProposal() {
       </ul>
       <div class="hero-card-foot">
         <span>
-          Then <strong>Care plan</strong> · monthly
+          Optional <strong>Care plan</strong> · monthly
         </span>
-        <span class="muted">updates · monitoring · fixes</span>
+        <span class="muted">changes · new features · support</span>
       </div>
     </div>
   );
@@ -456,8 +458,8 @@ function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string
           <p class="eyebrow">Proof</p>
           <h2>Already running</h2>
           <p class="lead">
-            Every fix on this page is in use today, at a home care agency, a public agency and a consulting firm, and on the App Store. Tap an app to see the
-            problem it solved.
+            Many of these fixes are already in use, at a home care agency, a public agency and a consulting firm, and on the App Store. Tap an app to see
+            the problem it solved.
           </p>
           {proof.length > 0 && (
             <ul class="proof" aria-label="By the numbers">
@@ -482,7 +484,7 @@ function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string
 const PILLARS = [
   ["A dedicated team", "Every project gets its own team, from the first call to launch: strategy, design, build and testing."],
   ["Learns your business", "We start with how work really moves through your team, then fix the slowest parts first."],
-  ["Sticks around", "A monthly care plan keeps what we build secure, up to date and getting better."],
+  ["Here after launch", "You own everything we build. When you want a change or a new feature, the team that built it is a message away."],
 ];
 
 function WorkingWithUs() {
@@ -531,7 +533,7 @@ const STEP_GLYPHS = [
   "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
   "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14",
-  "M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6zM9 12l2 2 4-4",
+  "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10.9 12.1L20 3M16.5 6.5l2.5 2.5M13.8 9.2l2 2",
 ];
 
 /** Inner pages open on a shorter band of the same blue as the home hero. */
@@ -656,8 +658,8 @@ publicRoutes.get("/", (c) => {
             </div>
             <h1>Tech, handled.</h1>
             <p class="lead">
-              Forms typed in twice. Leads gone cold. The Monday report rebuilt by hand. We find the busywork slowing your team down and build the tools
-              that take it off your plate.
+              From chasing leads to covering shifts to closing the books, we build the platforms, apps and automations that take the slow parts of running
+              a business off your plate, and open up new ways to grow.
             </p>
             <div class="hero-actions">
               <a href="/start" class="btn">
@@ -955,14 +957,29 @@ publicRoutes.get("/services", (c) => {
         <div class="wrap">
           <SectionHead
             eyebrow="Problems we solve"
-            title="Common fixes"
-            intro="Each of these is already running for a client. Pick the one that sounds like your week and we'll take it from there."
+            title="Every part of the business"
+            intro="Pick the one that sounds like your week. Where a fix is already running for a client, it says where."
           />
-          <ul class="problems">
-            {PLAYS.map((p) => (
-              <ProblemCard play={p} start />
+          <nav class="chips group-jump" aria-label="Jump to a part of the business">
+            {PLAY_GROUPS.map((g) => (
+              <a class="chip chip-quiet" href={`#group-${g.key}`}>
+                {g.name}
+              </a>
             ))}
-          </ul>
+          </nav>
+          {PLAY_GROUPS.map((g) => (
+            <div class="problem-set" id={`group-${g.key}`}>
+              <div class="problem-set-head">
+                <h3>{g.name}</h3>
+                <p>{g.intro}</p>
+              </div>
+              <ul class="problems problems-compact">
+                {PLAYS.filter((p) => p.group === g.key).map((p) => (
+                  <ProblemCard play={p} start />
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
       <section class="section section-tint">
@@ -998,7 +1015,11 @@ publicRoutes.get("/services", (c) => {
       </section>
       <section class="section section-tint">
         <div class="wrap">
-          <SectionHead eyebrow="After launch" title="Maintenance plans" intro="Optional monthly plans for anything we build (and sometimes things we didn't). Cancel anytime." />
+          <SectionHead
+            eyebrow="After launch"
+            title="Care plans"
+            intro="Everything we build is tested, documented and yours. If you'd like us on call for changes and new features, pick a monthly plan. Cancel anytime."
+          />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
       </section>

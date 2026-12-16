@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
+import { PLAY_GROUPS, PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
 import { PORTFOLIO } from "../../src/content/portfolio";
 import { templateDraft } from "../../src/lib/marketing";
 import { isProjectType } from "../../src/lib/requirements";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings";
 
 describe("efficiency plays", () => {
-  it("each play points at a real portfolio project", () => {
+  it("a play that names a proof project points at a real one", () => {
     const slugs = new Set(PORTFOLIO.map((p) => p.slug));
-    for (const play of PLAYS) expect(slugs.has(play.proof), play.key).toBe(true);
+    for (const play of PLAYS) if (play.proof) expect(slugs.has(play.proof), play.key).toBe(true);
+    expect(PLAYS.filter((p) => p.proof).length).toBeGreaterThan(PLAYS.length / 2);
+  });
+
+  it("covers every part of the business, and the home page shows one problem from six of them", () => {
+    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
+    const featured = PLAYS.filter((p) => p.featured);
+    expect(new Set(featured.map((p) => p.group)).size).toBe(featured.length);
   });
 
   it("each play names the problem and a project type that fixes it", () => {
@@ -34,6 +41,8 @@ describe("efficiency plays", () => {
     expect(suggestPlay("Their reps visit hospitals to build referrals").key).toBe("referrals");
     expect(suggestPlay("Builds weekly reports for funders in Excel").key).toBe("reporting");
     expect(suggestPlay("Bills every visit and re-types invoices into QuickBooks").key).toBe("billing");
+    expect(suggestPlay("Shifts are covered by group text and call-outs leave gaps").key).toBe("shifts");
+    expect(suggestPlay("Timesheets are on paper and payroll takes a whole day").key).toBe("timesheets");
   });
 
   it("matches whole words only", () => {

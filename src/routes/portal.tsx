@@ -430,7 +430,7 @@ export async function proposalPage(c: Context<AppEnv>, quote: Quote, preview: bo
 
         <div class="doc-section">
           <h2>After launch (optional)</h2>
-          <p class="muted">Keep things secure, updated and improving with a monthly plan. You can decide later.</p>
+          <p class="muted">Want us on call for changes and new features after launch? Add a monthly plan now or decide later.</p>
           <div class="tier-mini">
             {s.maintenance_tiers.map((t) => (
               <div>
@@ -685,13 +685,13 @@ portalRoutes.get("/m/:token", async (c) => {
   const usedThisMonth = (logs ?? []).filter((l) => l.work_date.startsWith(month)).reduce((sum, l) => sum + l.hours, 0);
   const err = c.req.query("err");
   return c.html(
-    <PortalLayout c={c} title={`${plan.name} maintenance plan`}>
+    <PortalLayout c={c} title={`${plan.name} care plan`}>
       <section class="doc doc-narrow">
         {c.req.query("welcome") && plan.status === "active" && <Alert kind="ok">You're all set. Your plan is active. Thank you!</Alert>}
         {err && <Alert kind="error">{err}</Alert>}
         <div class="doc-head">
           <div>
-            <p class="eyebrow">Maintenance plan · {project?.name}</p>
+            <p class="eyebrow">Care plan · {project?.name}</p>
             <h1>
               {plan.name} · {formatMoney(plan.monthly_cents)}
               <span class="muted">/mo</span>
@@ -783,7 +783,7 @@ portalRoutes.post("/m/:token/subscribe", async (c) => {
   try {
     const session = await createMaintenanceCheckout(c.env, {
       planId: plan.id,
-      planName: `${plan.name} maintenance — ${project?.name ?? "project"}`,
+      planName: `${plan.name} care plan — ${project?.name ?? "project"}`,
       monthlyCents: plan.monthly_cents,
       customerEmail: project?.client_email,
       successUrl: `${base}/m/${plan.token}/active?session_id={CHECKOUT_SESSION_ID}`,

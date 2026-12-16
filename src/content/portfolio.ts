@@ -481,6 +481,6 @@ export const PROOF: { slug: string; source: string; value: string; label: string
   { slug: "vitaltouch-field", source: "43 screens", value: "43", label: "screens tracing referral visits to the care they bring in" },
 ];
 
-export function portfolioBySlug(slug: string): PortfolioItem | undefined {
-  return PORTFOLIO.find((p) => p.slug === slug);
+export function portfolioBySlug(slug: string | undefined): PortfolioItem | undefined {
+  return slug ? PORTFOLIO.find((p) => p.slug === slug) : undefined;
 }

@@ -327,8 +327,9 @@ try {
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
   check((await pub.locator(".week-list a").count()) === 6, "the hero lists a week of busywork");
-  await pub.click(".week-list a[href='#problem-billing']");
-  check(pub.url().endsWith("#problem-billing") && (await pub.locator("#problem-billing").isVisible()), "a to-do jumps to its problem");
+  await pub.click(".week-list a[href='#problem-spending']");
+  check(pub.url().endsWith("#problem-spending") && (await pub.locator("#problem-spending").isVisible()), "a to-do jumps to its problem");
+  check(new Set(await pub.locator("#problems .problem-group").allInnerTexts()).size === 6, "home problems come from six parts of the business");
   check((await pub.locator("#proof .hs-app").count()) > 0, "the apps sit under the problems as proof");
   check((await pub.locator("#process, .service-rows, .tiers").count()) === 0, "home leaves process, services and plans to their own pages");
   await pub.goto(BASE + "/process");
@@ -339,7 +340,7 @@ try {
   await pub.click("#problems .review-offer a");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
-  check((await pub.locator("#problems .problem").count()) === 9, "services lists every problem we solve");
+  check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
   await pub.click("#problem-reporting .problem-start");
   check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
   await pub.goto(BASE + "/work");

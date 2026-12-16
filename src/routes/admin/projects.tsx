@@ -309,7 +309,7 @@ function NextStep({ p, req, phases, quotes, invoices, plans }: { p: ProjectWithC
   } else if (openInv.length) {
     [text, href, cta] = [`${openInv.length} invoice${openInv.length > 1 ? "s" : ""} waiting for payment.`, `${base}?tab=billing`, "See billing"];
   } else if (p.status === "complete" && !plans.some((m) => ["pending", "active", "past_due"].includes(m.status))) {
-    [text, href, cta] = ["Project complete. Offer a maintenance plan to keep it running.", `${base}?tab=maintenance`, "Offer maintenance"];
+    [text, href, cta] = ["Project complete. Offer a care plan for changes and new features.", `${base}?tab=maintenance`, "Offer maintenance"];
   } else if (p.status === "active") {
     [text, href, cta] = ["In progress. Start each phase from the plan to bill it.", `${base}?tab=plan`, "Open plan"];
   } else {
@@ -1340,8 +1340,8 @@ function MaintenancePlanCard({ p, m, site, stripe, ownerName }: { p: ProjectWith
   const link = `${site}/m/${m.token}`;
   const mail = mailtoLink(
     p.client_email,
-    `Keeping ${p.name} healthy`,
-    `Hi ${firstName(p.client_name)},\n\nNow that ${p.name} is live, we'd like to keep it secure, updated and improving. The ${m.name} plan is ${formatMoney(m.monthly_cents)}/month and includes ${m.hours_included} hour(s) of work each month:\n\n${lines(m.scope).map((x) => `- ${x}`).join("\n")}\n\nYou can start it here: ${link}\n\nCancel anytime.\n${ownerName.split(" ")[0]}`,
+    `${p.name}: after launch`,
+    `Hi ${firstName(p.client_name)},\n\n${p.name} is live and it's yours. If you'd like us on call for changes and new features from here, the ${m.name} plan is ${formatMoney(m.monthly_cents)}/month and includes ${m.hours_included} hour(s) of work each month:\n\n${lines(m.scope).map((x) => `- ${x}`).join("\n")}\n\nYou can start it here: ${link}\n\nCancel anytime.\n${ownerName.split(" ")[0]}`,
   );
   const base = `/admin/projects/${p.id}/maintenance/${m.id}`;
   return (
