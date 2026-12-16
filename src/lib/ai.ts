@@ -125,7 +125,7 @@ const KIND_GUIDANCE: Record<ContentKind, string> = {
   referral:
     "A short, personal email (80-150 words) to a happy client asking for a testimonial or a referral, making it easy to say yes. Title is the subject line.",
   outreach:
-    "A short cold email (90-150 words) to a specific prospect. Reference something specific about them, offer one concrete idea that would save their team time (use the Angle in the facts if one is given, and mention the project where it's already built), and ask for a 15-minute call. No flattery, no hype, no invented numbers. Title is the subject line.",
+    "A short cold email (90-150 words) to a specific prospect. Reference something specific about them, offer one concrete idea that would save their team time (use the Angle in the facts if one is given; you can mention the similar past project as experience, but make clear theirs would be designed around how their team works, not copied), and ask for a 15-minute call. No flattery, no hype, no invented numbers. Title is the subject line.",
 };
 
 export async function draftMarketingAI(

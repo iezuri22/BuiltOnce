@@ -169,7 +169,7 @@ Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/
 
 ## Problems we solve
 
-The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`, grouped by part of the business (sales, customers, operations, people, money, oversight, growth). Each one has the problem as a client would name it, how it feels now, the fix, a to-do line for the home page's "This week" list, the kind of project that fixes it (preselected by its "Fix this" link) and, when there is one, the portfolio project where that fix already runs. `featured: true` puts it on the home page: six of them, each from a different group. Services lists them all by group. The same list is the Plays tab in Admin → Marketing.
+The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`, grouped by part of the business (sales, customers, operations, people, money, oversight, growth). Each one has the problem as a client would name it, how it feels now, the fix, a to-do line for the home page's "This week" list, the kind of project that fixes it (preselected by its "Fix this" link) and, when there is one, a similar past project. The public site never names that project next to a problem, so each fix reads as built for the client; outreach drafts and the Plays tab use it as experience to point to. `featured: true` puts it on the home page: six of them, each from a different group. Services lists them all by group. The same list is the Plays tab in Admin → Marketing.
 
 ## Claude
 

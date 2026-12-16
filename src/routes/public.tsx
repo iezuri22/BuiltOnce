@@ -78,9 +78,8 @@ const SERVICES = [
   },
 ];
 
-/** One problem we solve: how it feels now, what replaces it, and where that fix is already running. */
-function ProblemCard({ play: p, start = false, label = false }: { play: Play; start?: boolean; label?: boolean }) {
-  const item = portfolioBySlug(p.proof);
+/** One problem we solve: how it feels now, and the kind of thing we'd build for it. */
+function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }) {
   const H = label ? "h3" : "h4";
   return (
     <li class="problem" id={`problem-${p.key}`}>
@@ -88,21 +87,13 @@ function ProblemCard({ play: p, start = false, label = false }: { play: Play; st
       <H class="problem-title">{p.problem}</H>
       <p class="problem-pain">{p.before}</p>
       <p class="problem-fix">
-        <span>The fix</span>
+        <span>What we'd build</span>
         {p.after}
       </p>
       <div class="problem-foot">
-        {item && (
-          <a class="problem-proof" href={`/work/${item.slug}`}>
-            {item.icon && <img src={item.icon} alt="" width="22" height="22" loading="lazy" decoding="async" />}
-            Running in {SHORT_NAMES[item.slug] ?? item.name}
-          </a>
-        )}
-        {start && (
-          <a class="problem-start" href={`/start?type=${p.service}`}>
-            Fix this<span class="sr-only">: {p.problem}</span> <span aria-hidden="true">→</span>
-          </a>
-        )}
+        <a class="problem-start" href={`/start?type=${p.service}`}>
+          Fix this<span class="sr-only">: {p.problem}</span> <span aria-hidden="true">→</span>
+        </a>
       </div>
     </li>
   );
@@ -133,7 +124,7 @@ function ProblemsSection() {
         <SectionHead
           eyebrow="Problems we solve"
           title="Every part of the business"
-          intro="Sales, customers, operations, people, money and growth: one common problem from each, and what we build instead."
+          intro="One common problem from each part of the business, and the kind of thing we'd build. The details are always designed around how your team works."
         />
         <ul class="problems problems-swipe">
           {PLAYS.filter((p) => p.featured).map((p) => (
@@ -448,18 +439,18 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
 }
 
 
-/** Proof under the problems: the apps where the fixes run, and what they've done. */
+/** Past work under the problems: each one built around one team's way of working. */
 function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string }) {
   const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
     <section class="section section-tint" id="proof">
       <div class="wrap proof-grid">
         <div class="proof-copy">
-          <p class="eyebrow">Proof</p>
-          <h2>Already running</h2>
+          <p class="eyebrow">Our work</p>
+          <h2>Built to fit</h2>
           <p class="lead">
-            Many of these fixes are already in use, at a home care agency, a public agency and a consulting firm, and on the App Store. Tap an app to see
-            the problem it solved.
+            Each of these was designed around the people who use it, from a home care agency and a public agency to apps on the App Store. Tap an app to
+            see the problem it solved.
           </p>
           {proof.length > 0 && (
             <ul class="proof" aria-label="By the numbers">
@@ -517,7 +508,7 @@ const SERVICE_GLYPHS: Record<string, string> = {
   elearning: "M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6",
 };
 
-/** Projects that show each service already built. */
+/** Past projects of each kind. */
 const SERVICE_PROOF: Record<string, string[]> = {
   website: ["vitaltouch-website", "training-library"],
   web_app: ["vitaltouch-ops", "vitaltouch-field"],
@@ -592,7 +583,7 @@ function ServiceCards() {
             <div class="svc-side">
             {proof.length > 0 && (
               <div class="svc-proof">
-                <span>Built</span>
+                <span>Recent work</span>
                 {proof.map((item) => (
                   <a href={`/work/${item.slug}`}>
                     {item.icon && <img src={item.icon} alt="" width="22" height="22" loading="lazy" decoding="async" />}
@@ -671,7 +662,7 @@ publicRoutes.get("/", (c) => {
             </div>
             <p class="hero-for">
               <span class="availability">Open to new projects</span>
-              Already running at a home care agency, a public agency and a consulting firm.
+              Built for a home care agency, a public agency, a consulting firm and more.
             </p>
           </div>
           <WeekCard />
@@ -958,7 +949,7 @@ publicRoutes.get("/services", (c) => {
           <SectionHead
             eyebrow="Problems we solve"
             title="Every part of the business"
-            intro="Pick the one that sounds like your week. Where a fix is already running for a client, it says where."
+            intro="Pick the one that sounds like your week. Each is a starting point: we design the build itself around how your team works."
           />
           <nav class="chips group-jump" aria-label="Jump to a part of the business">
             {PLAY_GROUPS.map((g) => (
@@ -975,7 +966,7 @@ publicRoutes.get("/services", (c) => {
               </div>
               <ul class="problems problems-compact">
                 {PLAYS.filter((p) => p.group === g.key).map((p) => (
-                  <ProblemCard play={p} start />
+                  <ProblemCard play={p} />
                 ))}
               </ul>
             </div>

@@ -158,11 +158,11 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
         body: [
           `Hi ${f.prospectName?.split(" ")[0] ?? "there"},`,
           "",
-          `I'm ${settings.owner_name}. My team and I help small teams cut the busywork out of how they run: forms that file themselves, follow-ups that get written, reports that update on their own.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
+          `I'm ${settings.owner_name}. My team and I build the platforms, apps and automations that take the slow parts of running a business off a team's plate, each one designed around how that team works.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
           "",
           f.angle
-            ? `One idea: ${lowerFirst(f.angle)} We've already built this in ${f.name}${f.tagline ? ` (${lowerFirst(f.tagline)})` : ""}.`
-            : `One idea: we recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something similar could save your team hours each week.`,
+            ? `One idea: ${lowerFirst(f.angle)} We've done similar work before, like ${f.name}${f.tagline ? ` (${lowerFirst(f.tagline)})` : ""}, and we'd shape yours around how your team works.`
+            : `One idea: we recently built ${f.name}${f.tagline ? `, ${lowerFirst(f.tagline)}` : ""}. Something built around your own way of working could save your team hours each week.`,
           "",
           "Open to a 15-minute call next week to see if it's a fit?",
           "",

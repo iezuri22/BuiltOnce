@@ -330,6 +330,10 @@ try {
   await pub.click(".week-list a[href='#problem-spending']");
   check(pub.url().endsWith("#problem-spending") && (await pub.locator("#problem-spending").isVisible()), "a to-do jumps to its problem");
   check(new Set(await pub.locator("#problems .problem-group").allInnerTexts()).size === 6, "home problems come from six parts of the business");
+  check(
+    (await pub.locator("#problems .problem-start").count()) === 6 && !/Running in/.test(await pub.locator("#problems").innerText()),
+    "home problems each offer a start link and name no past client",
+  );
   check((await pub.locator("#proof .hs-app").count()) > 0, "the apps sit under the problems as proof");
   check((await pub.locator("#process, .service-rows, .tiers").count()) === 0, "home leaves process, services and plans to their own pages");
   await pub.goto(BASE + "/process");

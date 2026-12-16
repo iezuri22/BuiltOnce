@@ -39,7 +39,7 @@ async function factsFor(
           tagline: play.after,
           audience: play.fits,
           problem: `Before: ${play.before}. Signs a business has this problem: ${play.signs.join("; ")}.`,
-          solution: proof ? `${play.after}. Already built in ${proof.name}: ${proof.solution}` : play.after,
+          solution: proof ? `${play.after}. A similar past project, ${proof.name}: ${proof.solution}` : play.after,
           link: proof ? `${site}/work/${proof.slug}` : site,
           angle: play.pitch,
         },

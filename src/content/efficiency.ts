@@ -3,8 +3,9 @@ import type { ProjectType } from "../lib/requirements";
 /*
  * Problems we solve ("plays"), across every part of a business: winning work,
  * serving customers, day-to-day operations, people, money, oversight and growth.
- * When a fix is already running in a portfolio project, `proof` names it so the
- * claim can be checked on its case page; the rest are built the same way.
+ * `proof` names a similar past project, when there is one. It's for outreach and
+ * the admin Plays tab only: the public site doesn't show it, because every build
+ * is designed around the client and shouldn't read as a copy of another.
  *
  * The home page leads with the featured problems; Services lists them all by group.
  * Admin → Marketing → Plays shows all of them, with the signs that a prospect
@@ -41,7 +42,7 @@ export interface Play {
   before: string;
   /** How it works after. */
   after: string;
-  /** Portfolio slug where this fix is already running, when there is one. */
+  /** A similar past project (portfolio slug), for outreach; not shown on the public site. */
   proof?: string;
   /** True when AI does part of the work. */
   ai: boolean;
