@@ -256,7 +256,7 @@ marketingRoutes.get("/", async (c) => {
     body = (
       <div class="plays-admin">
         <p class="plays-intro">
-          Fixes you've already built, ready to pitch. <span class="muted">{PLAYS.length} plays · {onSite} on the home page · {usesAi} use AI</span>
+          Problems you've already solved, ready to pitch. <span class="muted">{PLAYS.length} plays · {onSite} on the home page · {usesAi} use AI</span>
         </p>
         <ul class="play-list">
           {PLAYS.map((p) => {
@@ -271,8 +271,8 @@ marketingRoutes.get("/", async (c) => {
                   )}
                   <div class="play-main">
                     <h2>
-                      {p.area}
-                      {p.featured && <span class="tag">On site</span>}
+                      {p.problem}
+                      {p.featured && <span class="tag">On home page</span>}
                       {p.ai && <span class="tag tag-ai">Uses AI</span>}
                     </h2>
                     <p class="play-fix">{p.after}</p>

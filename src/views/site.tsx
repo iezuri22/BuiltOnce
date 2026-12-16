@@ -210,12 +210,14 @@ export function WorkCard({
     <a class="work-card" href={`/work/${item.slug}`}>
       <WorkMedia item={item} shot={shot} />
       <div class="work-body">
+        <p class="work-pain">
+          <span>Problem</span> {item.pain}
+        </p>
+        <H class="work-title">{item.outcome}</H>
         <span class="work-meta">
           {num !== undefined && <span class="work-num">{String(num).padStart(2, "0")}</span>}
           {item.name} · {item.category}
         </span>
-        <H class="work-title">{item.outcome}</H>
-        <p>{item.tagline}</p>
       </div>
     </a>
   );

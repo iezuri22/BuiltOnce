@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
-import { PLAYS } from "../content/efficiency";
+import { PLAYS, type Play } from "../content/efficiency";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
@@ -31,98 +31,153 @@ const SERVICES = [
   {
     key: "process_audit",
     title: "Process reviews",
+    when: "You know something's slow but not what to fix first",
     body: "We map how work actually moves through your business, find where the hours go and hand you a ranked list of fixes, each with the time it should save.",
   },
   {
     key: "website",
     title: "Websites",
+    when: "Customers can't find you, or don't call when they do",
     body: "Fast, accessible sites that explain what you do and turn visitors into calls, bookings and donations.",
   },
   {
     key: "web_app",
     title: "Web apps & portals",
+    when: "The work lives in spreadsheets, inboxes and paper",
     body: "Client portals, intake and scheduling, internal tools: logins, roles, payments and the workflows behind them.",
   },
   {
     key: "mobile_app",
     title: "Mobile apps",
+    when: "Your customers or crew live on their phones",
     body: "iPhone and Android apps your customers or staff open every day, from first sketch to App Store.",
   },
   {
     key: "dashboard",
     title: "Dashboards & reporting",
+    when: "Leaders keep asking where things stand",
     body: "Your numbers in one place, refreshed on their own, with the right view for leadership, staff and funders.",
   },
   {
     key: "automation",
     title: "Automations",
-    body: "Stop copy-pasting between systems. Connect the tools you already pay for so work moves on its own.",
+    when: "People copy and paste between systems all day",
+    body: "We connect the tools you already pay for so work moves on its own: forms into records, records into invoices, reminders out on time.",
   },
   {
     key: "ai_tool",
     title: "AI integrations",
-    body: "AI inside the tools you already use, for the repetitive work: drafts, summaries, sorting. Not sure where it fits? Start with a process review.",
+    when: "The same drafts, summaries and sorting eat the day",
+    body: "AI inside the tools you already use, with a person approving what goes out. Not sure where it fits? Start with a process review.",
   },
   {
     key: "elearning",
     title: "Training & e-learning",
+    when: "New staff shadow for weeks to learn the job",
     body: "Training platforms people actually finish: courses, step-by-step lessons, quizzes, progress tracking and certificates, for staff, customers or members.",
   },
 ];
 
-/** The efficiency plays on the home page: before, after, and the project where it's already built. */
-function EfficiencySection({ tint = false }: { tint?: boolean }) {
-  const plays = PLAYS.filter((p) => p.featured);
+/** One problem we solve: how it feels now, what replaces it, and where that fix is already running. */
+function ProblemCard({ play: p, start = false }: { play: Play; start?: boolean }) {
+  const item = portfolioBySlug(p.proof);
   return (
-    <section class={tint ? "section section-tint" : "section"} id="efficiency">
+    <li class="problem" id={`problem-${p.key}`}>
+      <h3>{p.problem}</h3>
+      <p class="problem-pain">{p.before}</p>
+      <p class="problem-fix">
+        <span>The fix</span>
+        {p.after}
+      </p>
+      <div class="problem-foot">
+        {item && (
+          <a class="problem-proof" href={`/work/${item.slug}`}>
+            {item.icon && <img src={item.icon} alt="" width="22" height="22" loading="lazy" decoding="async" />}
+            Running in {SHORT_NAMES[item.slug] ?? item.name}
+          </a>
+        )}
+        {start && (
+          <a class="problem-start" href={`/start?type=${p.service}`}>
+            Fix this<span class="sr-only">: {p.problem}</span> <span aria-hidden="true">→</span>
+          </a>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function ReviewOffer() {
+  return (
+    <div class="review-offer">
+      <div>
+        <h3>Process review</h3>
+        <p>
+          Not sure where the hours go? We map how work moves through your business and hand you a ranked list of fixes, each with the time it should
+          save. The report is yours to keep, whoever builds the fixes.
+        </p>
+      </div>
+      <a class="btn" href="/start?type=process_audit">
+        Book a process review
+      </a>
+    </div>
+  );
+}
+
+/** The home page's problems: the common ones, and what we replace them with. */
+function ProblemsSection() {
+  return (
+    <section class="section" id="problems">
       <div class="wrap">
         <SectionHead
-          eyebrow="Efficiency"
-          title="Less busywork"
-          intro="The slow, manual parts of running a business, and what we replace them with. Every fix here is one we've already built."
+          eyebrow="Problems we solve"
+          title="Where the hours go"
+          intro="The slow, manual work that eats a small team's week, and what we replace it with. Every fix here is already running for a client."
         />
-        <ul class="plays">
-          {plays.map((p) => {
-            const item = portfolioBySlug(p.proof);
-            return (
-              <li class="play">
-                <div class="play-top">
-                  <h3>{p.area}</h3>
-                  {p.ai && <span class="play-ai">Uses AI</span>}
-                </div>
-                <p class="play-before">
-                  <span class="sr-only">Before: </span>
-                  {p.before}
-                </p>
-                <p class="play-after">
-                  <span class="sr-only">After: </span>
-                  {p.after}
-                </p>
-                {item && (
-                  <a class="play-proof" href={`/work/${item.slug}`}>
-                    {item.icon && <img src={item.icon} alt="" width="24" height="24" loading="lazy" decoding="async" />}
-                    Built in {SHORT_NAMES[item.slug] ?? item.name}
-                    <span aria-hidden="true"> →</span>
-                  </a>
-                )}
-              </li>
-            );
-          })}
+        <ul class="problems problems-swipe">
+          {PLAYS.filter((p) => p.featured).map((p) => (
+            <ProblemCard play={p} />
+          ))}
         </ul>
-        <div class="review-offer">
-          <div>
-            <h3>Process review</h3>
-            <p>
-              Not sure where the hours go? We map how work moves through your business and hand you a ranked list of fixes, each with the time it should
-              save. The report is yours to keep, whoever builds the fixes.
-            </p>
-          </div>
-          <a class="btn" href="/start?type=process_audit">
-            Book a process review
-          </a>
-        </div>
+        <ReviewOffer />
+        <a class="link-arrow more-problems" href="/services#problems">
+          More problems we solve <span aria-hidden="true">→</span>
+        </a>
       </div>
     </section>
+  );
+}
+
+/** The hero's to-do list: a week of busywork, ticked off one by one. */
+function WeekCard() {
+  const plays = PLAYS.filter((p) => p.featured);
+  return (
+    <div class="week" role="group" aria-labelledby="week-title">
+      <div class="week-head">
+        <p class="week-title" id="week-title">
+          This week
+        </p>
+        <span class="week-count" aria-hidden="true">
+          <span class="week-left">{plays.length} to do</span>
+          <span class="week-done">All handled</span>
+        </span>
+      </div>
+      <ul class="week-list">
+        {plays.map((p, i) => (
+          <li style={`--i:${i}`}>
+            <a href={`#problem-${p.key}`}>
+              <span class="week-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              <span class="week-task">{p.chore}</span>
+              <span class="week-handled">{p.handled}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="week-foot">Off your plate for good, with tools built around how your team already works.</p>
+    </div>
   );
 }
 
@@ -262,6 +317,9 @@ function AppPreview({ item: p }: { item: (typeof PORTFOLIO)[number] }) {
         </div>
       </div>
       {p.shots?.length ? <WorkMedia item={p} eager /> : null}
+      <p class="sheet-pain">
+        <span>Problem</span> {p.pain}
+      </p>
       <p class="sheet-tagline">{p.tagline}</p>
       <ul class="sheet-points">
         {p.features.slice(0, 3).map((f) => (
@@ -388,56 +446,34 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
 }
 
 
-/* What changed for the client, in their terms: taken from the project's own features. */
-const SPOTLIGHT = {
-  slug: "vitaltouch-ops",
-  points: [
-    "Hiring, training, care visits and billing in one system",
-    "Forms that fill the record, get signed and file themselves",
-    "Reminders and nightly checks before anything lapses",
-  ],
-  stats: ["148 screens", "16 scheduled jobs", "~866 automated tests"],
-};
-
-function ClientSpotlight() {
-  const item = portfolioBySlug(SPOTLIGHT.slug);
-  if (!item) return null;
-  const stats = SPOTLIGHT.stats.filter((n) => item.numbers?.includes(n));
+/** Proof under the problems: the apps where the fixes run, and what they've done. */
+function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string }) {
+  const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
-    <section class="section spotlight" aria-labelledby="spotlight-title">
-      <div class="wrap spotlight-grid">
-        <div class="spotlight-copy">
-          <p class="eyebrow">Client spotlight</p>
-          <h2 id="spotlight-title">{item.outcome}</h2>
-          <p class="spotlight-for">
-            {item.icon && <img src={item.icon} alt="" width={28} height={28} />}
-            {item.name} · {item.status.toLowerCase()} at a licensed home care agency
+    <section class="section section-tint" id="proof">
+      <div class="wrap proof-grid">
+        <div class="proof-copy">
+          <p class="eyebrow">Proof</p>
+          <h2>Already running</h2>
+          <p class="lead">
+            Every fix on this page is in use today, at a home care agency, a public agency and a consulting firm, and on the App Store. Tap an app to see the
+            problem it solved.
           </p>
-          <ul class="checks">
-            {SPOTLIGHT.points.map((p) => (
-              <li>{p}</li>
-            ))}
-          </ul>
-          {stats.length > 0 && (
-            <ul class="spotlight-stats">
-              {stats.map((n) => {
-                const [value, ...rest] = n.split(" ");
-                return (
-                  <li>
-                    <strong>{value}</strong>
-                    <span>{rest.join(" ")}</span>
-                  </li>
-                );
-              })}
+          {proof.length > 0 && (
+            <ul class="proof" aria-label="By the numbers">
+              {proof.map((p) => (
+                <li>
+                  <strong>{p.value}</strong>
+                  <span>{p.label}</span>
+                </li>
+              ))}
             </ul>
           )}
-          <a class="spotlight-link" href={`/work/${item.slug}`}>
-            Read the story →
+          <a class="link-arrow" href="/work">
+            See all work <span aria-hidden="true">→</span>
           </a>
         </div>
-        <a class="spotlight-media" href={`/work/${item.slug}`} tabindex={-1} aria-hidden="true">
-          <WorkMedia item={item} />
-        </a>
+        <HomeScreen items={PORTFOLIO} email={email} bookingUrl={bookingUrl} />
       </div>
     </section>
   );
@@ -450,7 +486,6 @@ const PILLARS = [
 ];
 
 function WorkingWithUs() {
-  const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
     <section class="section">
       <div class="wrap">
@@ -464,16 +499,6 @@ function WorkingWithUs() {
             </div>
           ))}
         </div>
-        {proof.length > 0 && (
-          <ul class="proof" aria-label="By the numbers">
-            {proof.map((p) => (
-              <li>
-                <strong>{p.value}</strong>
-                <span>{p.label}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );
@@ -558,7 +583,8 @@ function ServiceCards() {
               <span class={`svc-icon svc-${svc.key}`}>
                 <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
               </span>
-              <h2 class="h3">{svc.title}</h2>
+              <h3>{svc.title}</h3>
+              <p class="svc-when">{svc.when}</p>
               <p>{svc.body}</p>
             </div>
             <div class="svc-side">
@@ -588,8 +614,8 @@ function CtaBand({ email }: { email: string }) {
   return (
     <section class="cta-band">
       <div class="wrap cta-inner">
-        <h2>Got a project?</h2>
-        <p>Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
+        <h2>What's slowing you down?</h2>
+        <p>Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
         <div class="cta-actions">
           <a href="/start" class="btn">
             Start a project →
@@ -629,26 +655,30 @@ publicRoutes.get("/", (c) => {
               </p>
             </div>
             <h1>Tech, handled.</h1>
-            <p class="lead">We find the busywork slowing your business down and build the websites, apps and automations that take it off your plate.</p>
+            <p class="lead">
+              Forms typed in twice. Leads gone cold. The Monday report rebuilt by hand. We find the busywork slowing your team down and build the tools
+              that take it off your plate.
+            </p>
             <div class="hero-actions">
               <a href="/start" class="btn">
                 Start a project
               </a>
-              <a href="/work" class="btn btn-ghost">
-                See the work
+              <a href="/start?type=process_audit" class="btn btn-ghost">
+                Book a process review
               </a>
-              <span class="availability">Open to new projects</span>
             </div>
-            <AppStats class="hero-stats" />
-            <p class="hero-for">Built for a home care agency, a public agency, a consulting firm and people on the App Store.</p>
+            <p class="hero-for">
+              <span class="availability">Open to new projects</span>
+              Already running at a home care agency, a public agency and a consulting firm.
+            </p>
           </div>
-          <HomeScreen items={PORTFOLIO} email={s.contact_email} bookingUrl={s.booking_url} />
+          <WeekCard />
         </div>
       </section>
 
-      <ClientSpotlight />
+      <ProblemsSection />
 
-      <EfficiencySection tint />
+      <ProofSection email={s.contact_email} bookingUrl={s.booking_url} />
 
       <WorkingWithUs />
 
@@ -663,12 +693,18 @@ publicRoutes.get("/work", (c) => {
   const categories = [...new Set(PORTFOLIO.map((p) => p.category))];
   const picked = categories.find((cat) => cat === c.req.query("type"));
   const items = picked ? PORTFOLIO.filter((p) => p.category === picked) : PORTFOLIO;
+  const groups = picked
+    ? [{ title: "", items }]
+    : [
+        { title: "For teams and businesses", items: items.filter((p) => !p.everyday) },
+        { title: "For everyday life", items: items.filter((p) => p.everyday) },
+      ].filter((g) => g.items.length > 0);
   return c.html(
-    <SiteLayout meta={meta(c, "Work", "Websites, apps, dashboards and tools built by Built Once.")}>
+    <SiteLayout meta={meta(c, "Work", "Problems we've solved for businesses and teams: the problem, what we built, and the results.")}>
       <PageBand
         eyebrow="Work"
-        title="Things we've built"
-        lead="Apps, dashboards, sites and tools, many of them in daily use. Each one started as a problem someone described in plain words."
+        title="Problems, solved"
+        lead="Every project started as something slowing a team, or a person, down. Here's the problem and what we built for it."
         aside={
           <div class="band-apps">
             <div class="band-icons" aria-hidden="true">
@@ -700,14 +736,20 @@ publicRoutes.get("/work", (c) => {
               ))}
             </nav>
           )}
-          <div class="work-grid">
-            {items.map((item, i) => (
-              <WorkCard item={item} headingLevel={2} num={i + 1} />
-            ))}
-            {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
-          </div>
+          {groups.map((g) => (
+            <div class="work-group">
+              {g.title && <h2 class="work-group-title">{g.title}</h2>}
+              <div class="work-grid">
+                {g.items.map((item) => (
+                  <WorkCard item={item} headingLevel={g.title ? 3 : 2} />
+                ))}
+              </div>
+            </div>
+          ))}
+          {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
         </div>
       </section>
+      <CtaBand email={c.get("settings").contact_email} />
     </SiteLayout>,
   );
 });
@@ -715,7 +757,7 @@ publicRoutes.get("/work", (c) => {
 publicRoutes.get("/work/:slug", (c) => {
   const item = portfolioBySlug(c.req.param("slug"));
   if (!item) return c.notFound();
-  const more = PORTFOLIO.filter((p) => p.slug !== item.slug).slice(0, 3);
+  const more = PORTFOLIO.filter((p) => p.slug !== item.slug && Boolean(p.everyday) === Boolean(item.everyday)).slice(0, 3);
   const typeGuess = item.category === "Mobile app" ? "mobile_app" : item.category === "Dashboard" ? "dashboard" : item.category === "Website" ? "website" : item.category === "Automation" ? "automation" : item.category === "AI tool" ? "ai_tool" : "web_app";
   return c.html(
     <SiteLayout meta={meta(c, item.name, clampText(`${item.tagline}. ${item.solution}`, 160), { type: "article" })}>
@@ -811,7 +853,7 @@ publicRoutes.get("/work/:slug", (c) => {
                 )}
               </dl>
               <a href={`/start?type=${typeGuess}`} class="btn btn-block">
-                Want something like this?
+                Have a problem like this?
               </a>
             </aside>
           </div>
@@ -890,18 +932,18 @@ publicRoutes.get("/services", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout
-      meta={meta(c, "Services & pricing", "Websites, apps, dashboards, automations and AI integrations, priced by phase, with monthly maintenance plans.")}
+      meta={meta(c, "Services", "The problems we solve for small teams, and the websites, apps, dashboards, automations and training platforms we build to fix them.")}
     >
       <PageBand
         eyebrow="Services"
-        title="What we build"
-        lead="Websites, apps, dashboards, training platforms and automations. Every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
+        title="What we fix"
+        lead="Start with the problem. We'll pick the right build for it, and every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
         aside={
           <div class="band-card">
             <span class="svc-icon svc-process_audit">
               <Glyph d={SERVICE_GLYPHS.process_audit ?? GLYPHS.services} />
             </span>
-            <h2 class="h3">Not sure what you need?</h2>
+            <h2 class="h3">Not sure what to fix first?</h2>
             <p>Start with a process review. We map how work moves through your business and hand you a ranked list of fixes, each with the time it should save.</p>
             <a class="btn" href="/start?type=process_audit">
               Book a process review
@@ -909,12 +951,27 @@ publicRoutes.get("/services", (c) => {
           </div>
         }
       />
-      <section class="section section-first">
+      <section class="section section-first" id="problems">
         <div class="wrap">
-          <ServiceCards />
+          <SectionHead
+            eyebrow="Problems we solve"
+            title="Common fixes"
+            intro="Each of these is already running for a client. Pick the one that sounds like your week and we'll take it from there."
+          />
+          <ul class="problems">
+            {PLAYS.map((p) => (
+              <ProblemCard play={p} start />
+            ))}
+          </ul>
         </div>
       </section>
       <section class="section section-tint">
+        <div class="wrap">
+          <SectionHead eyebrow="What we build" title="The right tool for the job" intro="Most fixes are one of these, or a few working together." />
+          <ServiceCards />
+        </div>
+      </section>
+      <section class="section">
         <div class="wrap two-col">
           <div>
             <p class="eyebrow">Pricing</p>
@@ -939,7 +996,7 @@ publicRoutes.get("/services", (c) => {
           </ul>
         </div>
       </section>
-      <section class="section">
+      <section class="section section-tint">
         <div class="wrap">
           <SectionHead eyebrow="After launch" title="Maintenance plans" intro="Optional monthly plans for anything we build (and sometimes things we didn't). Cancel anytime." />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />

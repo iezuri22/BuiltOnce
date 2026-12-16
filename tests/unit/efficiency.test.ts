@@ -2,12 +2,26 @@ import { describe, expect, it } from "vitest";
 import { PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
 import { PORTFOLIO } from "../../src/content/portfolio";
 import { templateDraft } from "../../src/lib/marketing";
+import { isProjectType } from "../../src/lib/requirements";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings";
 
 describe("efficiency plays", () => {
   it("each play points at a real portfolio project", () => {
     const slugs = new Set(PORTFOLIO.map((p) => p.slug));
     for (const play of PLAYS) expect(slugs.has(play.proof), play.key).toBe(true);
+  });
+
+  it("each play names the problem and a project type that fixes it", () => {
+    for (const play of PLAYS) {
+      expect(play.problem.split(" ").length, play.key).toBeLessThanOrEqual(4);
+      expect(play.chore.length, play.key).toBeGreaterThan(0);
+      expect(isProjectType(play.service), play.key).toBe(true);
+    }
+  });
+
+  it("every project says what problem it solved", () => {
+    for (const item of PORTFOLIO) expect(item.pain.length, item.slug).toBeGreaterThan(0);
+    expect(PORTFOLIO.some((p) => !p.everyday)).toBe(true);
   });
 
   it("keys are unique and the home page shows six", () => {

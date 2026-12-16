@@ -165,7 +165,11 @@ Create a Resend account, verify `builtonce.org` as a sending domain (it gives yo
 
 ## Portfolio
 
-Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/img/work/`. Numbers on the case pages were counted from each project's repository. Projects built at a day job say so without naming the employer or client. To add a project, add an entry to that file. `featured: true` puts it on the home page.
+Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/img/work/`. Numbers on the case pages were counted from each project's repository. Projects built at a day job say so without naming the employer or client. To add a project, add an entry to that file: `pain` is the problem it solved, in a few words, shown first on its work card; `everyday: true` lists it under "For everyday life" instead of with the business work.
+
+## Problems we solve
+
+The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`: each one has the problem as a client would name it, how it feels now, the fix, a to-do line for the home page's "This week" list, the kind of project that fixes it (preselected by its "Fix this" link) and the project where that fix already runs. `featured: true` puts it on the home page (six of them); Services lists them all. The same list is the Plays tab in Admin → Marketing.
 
 ## Claude
 

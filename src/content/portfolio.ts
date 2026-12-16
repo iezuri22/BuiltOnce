@@ -11,6 +11,10 @@ export interface PortfolioItem {
   tagline: string;
   /** The result, said plainly: the headline on work cards and case pages. */
   outcome: string;
+  /** The problem it solved, in a few words: shown on work cards. */
+  pain: string;
+  /** An app for people in their own lives rather than for a business or team. */
+  everyday?: boolean;
   category: "Web app" | "Mobile app" | "Dashboard" | "Website" | "Automation" | "AI tool" | "Internal tool";
   audience: string;
   problem: string;
@@ -47,6 +51,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "VitalTouch Operations Platform",
     tagline: "The operations platform a licensed home care agency runs on",
     outcome: "From scattered forms to one operations platform",
+    pain: "Hiring, visits and billing spread across forms, Notion and follow-up",
     category: "Web app",
     audience: "Office staff, caregivers, job applicants, clients and case managers at a home care agency",
     problem:
@@ -79,6 +84,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Please Follow-Up",
     tagline: "Scan a business card, get an AI-drafted follow-up, track the reply",
     outcome: "No more business cards going cold",
+    pain: "Leads from events that never get a follow-up",
     category: "Mobile app",
     audience: "People who network at events: founders, consultants and salespeople",
     problem: "Business cards collected at events go cold. Notes get lost, follow-ups never get written, and nobody remembers who replied.",
@@ -111,6 +117,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Iby",
     tagline: "Meals, workouts and habits in one iPhone app, with an AI coach",
     outcome: "Meals, workouts and habits, finally in one app",
+    pain: "Meals, workouts and habits split across separate apps",
+    everyday: true,
     category: "Mobile app",
     audience: "iPhone and Apple Watch users who cook and train",
     problem: "Planning meals, training and daily habits usually means juggling separate recipe, grocery, workout and habit apps that know nothing about each other.",
@@ -138,6 +146,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "War Room",
     tagline: "A command center that turns meetings and calendars into tracked work",
     outcome: "Every meeting decision becomes a tracked task",
+    pain: "Meeting decisions that depend on someone's notes",
     category: "Web app",
     audience: "Me, plus a small project team through a shared task view",
     problem: "Decisions made in meetings depended on someone remembering to write them down, and tasks were scattered across Smartsheet, calendars and notes.",
@@ -166,6 +175,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "EZ Reader",
     tagline: "A reader and research clipper that explains, defines and quizzes you",
     outcome: "Highlights you actually understand and remember",
+    pain: "Highlights that pile up and never stick",
+    everyday: true,
     category: "Web app",
     audience: "Readers and self-learners",
     problem: "Highlights in books and articles pile up without being understood or remembered.",
@@ -194,6 +205,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Program Status Dashboards",
     tagline: "Private, auto-refreshing status dashboards generated from one task list",
     outcome: "From hand-built decks to status that updates itself",
+    pain: "Status decks rebuilt by hand for every update",
     category: "Dashboard",
     audience: "Program leads at a public agency",
     problem:
@@ -225,6 +237,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Status Reporting Platform",
     tagline: "Weekly status reports, manager review and a director portfolio in one app",
     outcome: "From spreadsheet chasing to reports that roll up",
+    pain: "Weekly status chased through a spreadsheet",
     category: "Internal tool",
     audience: "Consultants, managers and directors at a consulting firm",
     problem: "Weekly project status lived in a spreadsheet with manual chasing, and directors had no portfolio-level view.",
@@ -251,6 +264,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Apply Yourself",
     tagline: "A job-search board for a small team, with AI tailoring and a mock interviewer",
     outcome: "A high-volume job search, without the duplicates",
+    pain: "A job search spread across spreadsheets and inboxes",
+    everyday: true,
     category: "AI tool",
     audience: "A small team running a high-volume job search",
     problem:
@@ -277,6 +292,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "VitalTouch Field",
     tagline: "Field outreach CRM that tracks referral sources from visit to billed hours",
     outcome: "Every referral visit traced to the care it brings in",
+    pain: "Referral visits never tied to the business they bring in",
     category: "Web app",
     audience: "Outreach reps, intake staff and managers at a home care agency",
     problem:
@@ -302,6 +318,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "VitalTouch Health Network",
     tagline: "Public site for a Chicagoland home care agency, built to be found locally",
     outcome: "Plain-language care info, built for local search",
+    pain: "A new agency families couldn't find in local search",
     category: "Website",
     audience: "Families looking for in-home care in Chicago and Cook County",
     problem: "A new home care agency needed to show up in local search and explain care options and payment to families in plain language.",
@@ -327,6 +344,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Burnout",
     tagline: "An iPhone app that locks distracting apps until you learn something",
     outcome: "Screen limits you can't dismiss with one tap",
+    pain: "Screen limits that go away with one tap",
+    everyday: true,
     category: "Mobile app",
     audience: "iPhone users who want to cut down on scrolling",
     problem: "Screen Time limits are easy to dismiss with one tap.",
@@ -350,6 +369,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Ringleader",
     tagline: "Turns calendar meetings into real iPhone alarms",
     outcome: "Meetings that ring like alarms",
+    pain: "Meeting alerts that are easy to miss",
+    everyday: true,
     category: "Mobile app",
     audience: "People with meeting-heavy calendars",
     problem: "Calendar notifications are easy to miss. Meetings don't ring the way alarms do.",
@@ -372,6 +393,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "EZ Voter",
     tagline: "A nonpartisan ballot guide with picks you can save to Apple Wallet",
     outcome: "Your whole ballot, explained in one place",
+    pain: "Ballot research spread across a dozen sites",
+    everyday: true,
     category: "Web app",
     audience: "Voters, especially first-time and young voters",
     problem: "Working out what's on your ballot, who is running and where to vote means digging across many sites.",
@@ -398,6 +421,8 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Ledger",
     tagline: "A personal finance system with forecasts, rules and an AI analyst",
     outcome: "Runway and what-ifs the budgeting app couldn't do",
+    pain: "A budgeting app that couldn't plan ahead",
+    everyday: true,
     category: "Automation",
     audience: "Personal use",
     problem:
@@ -423,6 +448,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     name: "Software Training Library",
     tagline: "Step-by-step software trainings with drawn screen mockups and role paths",
     outcome: "New-system training without exposing client data",
+    pain: "Training for a new system without exposing client data",
     category: "Website",
     audience: "Staff at a public agency moving to a new case management system",
     problem: "Staff moving to a new case management system needed task-by-task guidance, and real screenshots would have exposed client data.",

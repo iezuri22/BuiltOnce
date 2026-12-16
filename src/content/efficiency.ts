@@ -1,15 +1,26 @@
+import type { ProjectType } from "../lib/requirements";
+
 /*
- * Ways we make a business run faster ("plays"). Each one is something already
- * built in a portfolio project, so the claim can be checked on its case page.
+ * Problems we solve ("plays"). Each one is something already built in a
+ * portfolio project, so the claim can be checked on its case page.
  *
- * The home page shows the featured plays. Admin → Marketing → Plays shows all
- * of them, with the signs that a prospect needs one and a pitch line for outreach.
+ * The home page leads with the featured problems; Services lists them all.
+ * Admin → Marketing → Plays shows all of them, with the signs that a prospect
+ * needs one and a pitch line for outreach.
  */
 
 export interface Play {
   key: string;
   /** Short name of the area of work, 1-3 words. */
   area: string;
+  /** The problem as a client would name it, 2-4 words. */
+  problem: string;
+  /** The same problem as an item on someone's to-do list. */
+  chore: string;
+  /** Two or three words for how it's handled once the fix is in. */
+  handled: string;
+  /** The kind of project that usually fixes it (preselected on Start a project). */
+  service: ProjectType;
   /** How it works before: the slow, manual version. */
   before: string;
   /** How it works after. */
@@ -34,6 +45,10 @@ export const PLAYS: Play[] = [
   {
     key: "intake",
     area: "Paperwork & intake",
+    problem: "Paperwork typed twice",
+    chore: "Re-type this week's intake forms",
+    handled: "Files itself",
+    service: "web_app",
     before: "PDF forms, re-typing and chasing signatures",
     after: "Online forms that fill the record, get signed and file themselves",
     proof: "vitaltouch-ops",
@@ -51,7 +66,11 @@ export const PLAYS: Play[] = [
   {
     key: "followups",
     area: "Follow-ups",
-    before: "Leads go cold after the first conversation",
+    problem: "Leads going cold",
+    chore: "Follow up with last week's leads",
+    handled: "Drafted for you",
+    service: "automation",
+    before: "Business cards and inquiries wait days for a reply, then go quiet",
     after: "A follow-up drafted from your notes for every lead, sent once you approve it, with replies tracked",
     proof: "please-follow-up",
     ai: true,
@@ -68,6 +87,10 @@ export const PLAYS: Play[] = [
   {
     key: "meetings",
     area: "Meetings to tasks",
+    problem: "Meetings without follow-through",
+    chore: "Turn meeting notes into tasks",
+    handled: "Tasks made for you",
+    service: "automation",
     before: "Decisions live in someone's notes",
     after: "Notes and transcripts become tasks with owners and due dates, plus a daily deadline digest",
     proof: "war-room",
@@ -85,7 +108,11 @@ export const PLAYS: Play[] = [
   {
     key: "reporting",
     area: "Reporting",
-    before: "Decks and status spreadsheets rebuilt by hand",
+    problem: "Reports rebuilt by hand",
+    chore: "Rebuild the Monday report",
+    handled: "Updates itself",
+    service: "dashboard",
+    before: "Hours every week copying numbers into decks and spreadsheets",
     after: "Dashboards that update themselves from the data you already keep",
     proof: "program-dashboards",
     ai: false,
@@ -102,6 +129,10 @@ export const PLAYS: Play[] = [
   {
     key: "referrals",
     area: "Referral tracking",
+    problem: "Outreach you can't measure",
+    chore: "Log the reps' referral visits",
+    handled: "Traced for you",
+    service: "web_app",
     before: "Visits and calls never tied to the business they bring in",
     after: "Every relationship traced from first visit to referrals and revenue",
     proof: "vitaltouch-field",
@@ -114,11 +145,14 @@ export const PLAYS: Play[] = [
     fits: "Home care and healthcare, staffing, B2B services",
     pitch: "You could see which visits and relationships actually turn into referrals and revenue.",
     keywords: ["referral", "referrals", "outreach", "reps", "marketers", "business development", "crm", "relationships"],
-    featured: true,
   },
   {
     key: "training",
     area: "Training",
+    problem: "Slow onboarding",
+    chore: "Show the new hire how everything works",
+    handled: "Self-serve training",
+    service: "elearning",
     before: "New staff shadow for weeks and ask the same questions",
     after: "Step-by-step trainings by role that people follow on their own",
     proof: "training-library",
@@ -136,6 +170,10 @@ export const PLAYS: Play[] = [
   {
     key: "reminders",
     area: "Reminders & compliance",
+    problem: "Missed renewals",
+    chore: "Check whose license expires this month",
+    handled: "Flags itself",
+    service: "automation",
     before: "Renewals and expiring documents tracked from memory",
     after: "Nightly checks and automatic reminders before anything lapses",
     proof: "vitaltouch-ops",
@@ -152,6 +190,10 @@ export const PLAYS: Play[] = [
   {
     key: "billing",
     area: "Billing",
+    problem: "Manual billing",
+    chore: "Enter invoices into QuickBooks",
+    handled: "Syncs itself",
+    service: "automation",
     before: "Invoices typed into QuickBooks by hand",
     after: "Invoices that sync to QuickBooks on their own",
     proof: "vitaltouch-ops",
@@ -160,11 +202,16 @@ export const PLAYS: Play[] = [
     fits: "Service businesses that bill by visit, hour or project",
     pitch: "Your invoices could go straight from your records into QuickBooks without anyone re-typing them.",
     keywords: ["billing", "invoice", "invoices", "quickbooks", "accounting", "payments", "bookkeeping"],
+    featured: true,
   },
   {
     key: "status",
     area: "Weekly updates",
-    before: "Chasing everyone for their weekly status",
+    problem: "Status chasing",
+    chore: "Chase everyone for their weekly update",
+    handled: "Collects itself",
+    service: "web_app",
+    before: "Managers spend Fridays collecting updates by email",
     after: "Reminders go out, updates roll up for managers and the monthly summary drafts itself",
     proof: "status-reporting",
     ai: true,
