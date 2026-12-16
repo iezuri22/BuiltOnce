@@ -1535,6 +1535,138 @@ html:has(.app-sheet[open]) {
   background: #e6e5e1;
 }
 
+/* ---------- Own your software ---------- */
+
+.own {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.own-rent,
+.own-built {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 28px;
+  border-radius: 18px;
+}
+
+.own-rent {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.own-built {
+  background: var(--brand);
+  color: #fff;
+}
+
+.own-label {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.own-built .own-label {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.own-stack {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.own-stack li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.own-fee {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.own-foot {
+  margin: auto 0 0;
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.own-built h3 {
+  margin: 0 0 22px;
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.own-points {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.own-points li {
+  position: relative;
+  padding-left: 30px;
+  font-size: 1.05rem;
+  font-weight: 550;
+}
+
+.own-points li::before {
+  content: "";
+  position: absolute;
+  top: 0.2em;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.4l2.6 2.6L13 6.6' fill='none' stroke='%231238c4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
+}
+
+.own-link {
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 22px;
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.own-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .own {
+    grid-template-columns: 1fr;
+  }
+
+  .own-rent,
+  .own-built {
+    padding: 22px;
+  }
+}
+
 /* ---------- Case study ---------- */
 
 .case-name {

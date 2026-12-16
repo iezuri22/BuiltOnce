@@ -43,8 +43,8 @@ const SERVICES = [
   {
     key: "web_app",
     title: "Business platforms & portals",
-    when: "The business runs on spreadsheets, inboxes and workarounds",
-    body: "One system for the way you work: customers, staff, scheduling, projects and money, with logins and roles for everyone who needs them.",
+    when: "You pay monthly for apps that each do part of the job",
+    body: "One system for the way you work: customers, staff, scheduling, projects and money. You own it, so there are no per-seat fees as you grow.",
   },
   {
     key: "mobile_app",
@@ -465,6 +465,53 @@ function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string
   );
 }
 
+/** The kinds of app a team rents today, each billed per person, every month. */
+const RENTED = ["CRM", "Scheduling", "Forms & e-signatures", "Project tracker", "Reporting"];
+
+/** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. */
+function OwnItSection() {
+  return (
+    <section class="section" id="own">
+      <div class="wrap">
+        <SectionHead
+          eyebrow="Own your software"
+          title="Stop renting your tools"
+          intro="Most teams pay every month, per person, for apps that each do part of the job. We build one platform around how you work, and it's yours."
+        />
+        <div class="own">
+          <div class="own-rent">
+            <p class="own-label">Renting</p>
+            <ul class="own-stack">
+              {RENTED.map((name) => (
+                <li>
+                  <span>{name}</span>
+                  <span class="own-fee">per seat, monthly</span>
+                </li>
+              ))}
+            </ul>
+            <p class="own-foot">
+              <span aria-hidden="true">↑</span> Goes up with every hire and every renewal
+            </p>
+          </div>
+          <div class="own-built">
+            <p class="own-label">Built once</p>
+            <h3>One platform, built for your team</h3>
+            <ul class="own-points">
+              <li>Pay to build it, not to rent it</li>
+              <li>Add staff without adding fees</li>
+              <li>Change it whenever you need to</li>
+              <li>Your code, your data</li>
+            </ul>
+            <a class="own-link" href="/start?type=web_app">
+              Plan yours <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const PILLARS = [
   ["A dedicated team", "Every project gets its own team, from the first call to launch: strategy, design, build and testing."],
   ["Learns your business", "We start with how work really moves through your team, then fix the slowest parts first."],
@@ -642,8 +689,8 @@ publicRoutes.get("/", (c) => {
             </div>
             <h1>Tech, handled.</h1>
             <p class="lead">
-              From chasing leads to covering shifts to closing the books, we build the platforms, apps and automations that take the slow parts of running
-              a business off your plate, and open up new ways to grow.
+              From chasing leads to closing the books, we build the platforms, apps and automations that take the slow parts of running a business off
+              your plate. You own them outright, with no per-seat subscriptions.
             </p>
             <div class="hero-actions">
               <a href="/start" class="btn">
@@ -663,6 +710,8 @@ publicRoutes.get("/", (c) => {
       </section>
 
       <ProblemsSection />
+
+      <OwnItSection />
 
       <ProofSection email={s.contact_email} bookingUrl={s.booking_url} />
 
@@ -992,7 +1041,7 @@ publicRoutes.get("/services", (c) => {
             <li>A written requirements brief before any quote</li>
             <li>A timeline with real dates</li>
             <li>One round of revisions in every phase</li>
-            <li>You own the code and content</li>
+            <li>You own it outright, with no per-seat fees</li>
             <li>Card or bank payment, online</li>
           </ul>
         </div>
