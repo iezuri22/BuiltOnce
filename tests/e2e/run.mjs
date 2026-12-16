@@ -331,8 +331,8 @@ try {
   check(pub.url().endsWith("#problem-spending") && (await pub.locator("#problem-spending").isVisible()), "a to-do jumps to its problem");
   check(new Set(await pub.locator("#problems .problem-group").allInnerTexts()).size === 6, "home problems come from six parts of the business");
   check(
-    (await pub.locator("#problems .problem-start").count()) === 6 && !/Running in/.test(await pub.locator("#problems").innerText()),
-    "home problems each offer a start link and name no past client",
+    (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").innerText()),
+    "home problems each link to a start and name no past client",
   );
   check((await pub.locator("#proof .hs-app").count()) > 0, "the apps sit under the problems as proof");
   check((await pub.locator("#process, .service-rows, .tiers").count()) === 0, "home leaves process, services and plans to their own pages");
@@ -345,7 +345,7 @@ try {
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
   check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
-  await pub.click("#problem-reporting .problem-start");
+  await pub.click("#problem-reporting .problem-link");
   check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
   await pub.goto(BASE + "/work");
   check((await pub.locator(".work-group-title").allInnerTexts()).join("|") === "For teams and businesses|For everyday life", "work puts business problems first");

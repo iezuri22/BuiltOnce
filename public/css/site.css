@@ -1398,36 +1398,66 @@ html:has(.app-sheet[open]) {
 }
 
 .problem {
+  scroll-margin-top: 96px;
+}
+
+.problem-link {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 22px 22px 18px;
+  height: 100%;
+  padding: 20px 44px 20px 22px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
-  scroll-margin-top: 96px;
+  color: var(--text);
+  text-decoration: none;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.problem:target {
+.problem-link:hover {
+  border-color: var(--brand);
+}
+
+.problem:target .problem-link {
   border-color: var(--brand);
   box-shadow: 0 0 0 4px var(--brand-tint);
 }
 
+.problem-group {
+  margin-bottom: 6px;
+  color: var(--brand);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
 .problem-title {
-  margin: 0 0 6px;
-  font-size: 1.15rem;
+  margin: 0 0 4px;
+  font-size: 1.1rem;
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
-.problem-group {
-  margin: 0 0 6px;
+.problem-fix {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.problem-go {
+  position: absolute;
+  top: 18px;
+  right: 20px;
   color: var(--brand);
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 650;
+  transition: transform 0.2s ease;
+}
+
+.problem-link:hover .problem-go {
+  transform: translateX(3px);
 }
 
 /* Services: the full list, a row of cards per part of the business. */
@@ -1457,68 +1487,12 @@ html:has(.app-sheet[open]) {
   color: var(--muted);
 }
 
-.problems-compact .problem {
-  padding: 18px 18px 16px;
+.problems-compact .problem-link {
+  padding: 18px 48px 18px 20px;
 }
 
 .problems-compact .problem-title {
   font-size: 1.05rem;
-}
-
-.problems-compact .problem-pain {
-  font-size: 0.94rem;
-}
-
-.problems-compact .problem-fix {
-  margin-top: 12px;
-  padding-top: 12px;
-  font-size: 0.94rem;
-}
-
-.problems-compact .problem-foot {
-  padding-top: 16px;
-}
-
-.problem-pain {
-  margin: 0;
-  color: var(--muted);
-}
-
-.problem-fix {
-  margin: 16px 0 0;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line-2);
-  color: var(--text);
-  font-weight: 550;
-  line-height: 1.45;
-}
-
-.problem-fix span {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--brand);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.problem-foot {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 20px;
-  font-size: 0.88rem;
-}
-
-.problem-start {
-  color: var(--brand);
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.problem-start:hover {
-  color: var(--brand-hover);
-  text-decoration: underline;
 }
 
 .more-problems {

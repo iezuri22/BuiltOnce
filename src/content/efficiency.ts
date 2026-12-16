@@ -40,7 +40,7 @@ export interface Play {
   service: ProjectType;
   /** How it works before: the slow, manual version. */
   before: string;
-  /** How it works after. */
+  /** What we'd build, in eight words or fewer: the whole line on a problem card. */
   after: string;
   /** A similar past project (portfolio slug), for outreach; not shown on the public site. */
   proof?: string;
@@ -69,7 +69,7 @@ export const PLAYS: Play[] = [
     handled: "Drafted for you",
     service: "automation",
     before: "Business cards and inquiries wait days for a reply, then go quiet",
-    after: "A follow-up drafted from your notes for every lead, sent once you approve it, with replies tracked",
+    after: "Follow-ups drafted for you, sent when you approve",
     proof: "please-follow-up",
     ai: true,
     signs: [
@@ -91,7 +91,7 @@ export const PLAYS: Play[] = [
     handled: "Sent same day",
     service: "web_app",
     before: "Estimates rebuilt in Word from scratch and sent days after the visit",
-    after: "Quotes built from your own price list in minutes, then accepted, signed and paid online",
+    after: "Quotes from your price list, signed online",
     ai: false,
     signs: [
       "Quotes or estimates built in Word or Excel",
@@ -111,7 +111,7 @@ export const PLAYS: Play[] = [
     handled: "Traced for you",
     service: "web_app",
     before: "Visits and calls never tied to the business they bring in",
-    after: "Every relationship traced from first visit to referrals and revenue",
+    after: "Every visit traced to the business it brings",
     proof: "vitaltouch-field",
     ai: true,
     signs: [
@@ -134,7 +134,7 @@ export const PLAYS: Play[] = [
     handled: "The portal answers",
     service: "web_app",
     before: "The same “where are we on this?” calls and emails every week",
-    after: "A client portal or private status page that answers before they ask",
+    after: "A portal that answers before they ask",
     proof: "program-dashboards",
     ai: false,
     signs: [
@@ -156,7 +156,7 @@ export const PLAYS: Play[] = [
     handled: "Reminders sent",
     service: "web_app",
     before: "Appointments set over calls and texts, and no-shows nobody saw coming",
-    after: "Online booking with text reminders, and one calendar the whole team can see",
+    after: "Online booking with automatic text reminders",
     ai: false,
     signs: ["Bookings only by phone or email", "Frequent no-shows or double bookings", "Staff calendars kept separately"],
     fits: "Clinics, salons and studios, home services, tutors, consultants",
@@ -172,7 +172,7 @@ export const PLAYS: Play[] = [
     handled: "Files itself",
     service: "web_app",
     before: "PDF forms, re-typing and chasing signatures",
-    after: "Online forms that fill the record, get signed and file themselves",
+    after: "Online forms that fill in the record",
     proof: "vitaltouch-ops",
     ai: false,
     signs: [
@@ -195,7 +195,7 @@ export const PLAYS: Play[] = [
     handled: "Synced everywhere",
     service: "automation",
     before: "The same customer or order typed into the CRM, the spreadsheet and the invoice",
-    after: "Your tools connected, so one entry updates everywhere it's needed",
+    after: "Enter it once, updated everywhere",
     proof: "war-room",
     ai: false,
     signs: ["Data copied between apps by hand", "Spreadsheets used as glue between systems", "Records that don't match from one tool to the next"],
@@ -213,7 +213,7 @@ export const PLAYS: Play[] = [
     handled: "One platform",
     service: "web_app",
     before: "Five subscriptions that each do part of the job, held together with workarounds",
-    after: "One platform built around how your team actually works, and you own it",
+    after: "One platform built around how you work",
     proof: "vitaltouch-ops",
     ai: false,
     signs: ["Several subscriptions that overlap", "Spreadsheets filling the gaps between tools", "Paying per seat for features nobody uses"],
@@ -230,7 +230,7 @@ export const PLAYS: Play[] = [
     handled: "Tasks made for you",
     service: "automation",
     before: "Decisions live in someone's notes",
-    after: "Notes and transcripts become tasks with owners and due dates, plus a daily deadline digest",
+    after: "Notes turned into tasks with owners and dates",
     proof: "war-room",
     ai: true,
     signs: [
@@ -253,7 +253,7 @@ export const PLAYS: Play[] = [
     handled: "Gaps flagged early",
     service: "web_app",
     before: "Shifts and coverage worked out in group texts and spreadsheets",
-    after: "One schedule with availability and swaps, and coverage gaps flagged before they happen",
+    after: "One shared schedule that flags gaps early",
     ai: false,
     signs: ["Shifts planned in spreadsheets or group chats", "Last-minute call-outs leave gaps", "Managers don't know who's available"],
     fits: "Home care and healthcare, restaurants, retail, cleaning and field crews",
@@ -270,7 +270,7 @@ export const PLAYS: Play[] = [
     handled: "One pipeline",
     service: "web_app",
     before: "Applications, interviews and offer letters scattered across email",
-    after: "An online hiring pipeline from application to interview to signed offer",
+    after: "One pipeline from application to signed offer",
     proof: "vitaltouch-ops",
     ai: false,
     signs: ["Applications arrive by email or on paper", "No record of where each candidate stands", "Offer letters signed on paper"],
@@ -287,7 +287,7 @@ export const PLAYS: Play[] = [
     handled: "Self-serve training",
     service: "elearning",
     before: "New staff shadow for weeks and ask the same questions",
-    after: "Step-by-step trainings by role that people follow on their own",
+    after: "Role-based training people finish on their own",
     proof: "training-library",
     ai: false,
     signs: [
@@ -310,7 +310,7 @@ export const PLAYS: Play[] = [
     handled: "Tracked live",
     service: "dashboard",
     before: "You find out you're over budget after the month closes",
-    after: "Budget against actual as it happens, with cash runway and what-if plans",
+    after: "Budget against actual, updated as you spend",
     proof: "ledger",
     ai: false,
     signs: ["A budget spreadsheet updated once a month", "Surprises at month or quarter end", "No forecast beyond the next payroll"],
@@ -345,7 +345,7 @@ export const PLAYS: Play[] = [
     handled: "Ready for payroll",
     service: "automation",
     before: "Hours collected from paper and texts, then re-typed into payroll",
-    after: "Hours logged once, checked against the schedule and sent on to payroll and billing",
+    after: "Hours logged once, ready for payroll",
     ai: false,
     signs: ["Paper or spreadsheet timesheets", "Someone re-enters hours into payroll", "Pay errors and disputes about hours"],
     fits: "Hourly teams: care agencies, field crews, restaurants, staffing",
@@ -363,7 +363,7 @@ export const PLAYS: Play[] = [
     handled: "Updates itself",
     service: "dashboard",
     before: "Hours every week copying numbers into decks and spreadsheets",
-    after: "Dashboards that update themselves from the data you already keep",
+    after: "Dashboards that update themselves",
     proof: "program-dashboards",
     ai: false,
     signs: [
@@ -384,7 +384,7 @@ export const PLAYS: Play[] = [
     handled: "Collects itself",
     service: "web_app",
     before: "Managers spend Fridays collecting updates by email",
-    after: "Reminders go out, updates roll up for managers and the monthly summary drafts itself",
+    after: "Updates collected and rolled up for you",
     proof: "status-reporting",
     ai: true,
     signs: ["Managers collect status by email", "Directors have no view across projects", "Monthly summaries written from scratch"],
@@ -401,7 +401,7 @@ export const PLAYS: Play[] = [
     handled: "Flags itself",
     service: "automation",
     before: "Renewals and expiring documents tracked from memory",
-    after: "Nightly checks and automatic reminders before anything lapses",
+    after: "Automatic reminders before anything lapses",
     proof: "vitaltouch-ops",
     ai: false,
     signs: [
@@ -424,7 +424,7 @@ export const PLAYS: Play[] = [
     handled: "Now a paid course",
     service: "elearning",
     before: "Your expertise lives in your head and your calendar, one session at a time",
-    after: "A course or membership people pay to join, with lessons, quizzes and certificates",
+    after: "A paid course built from what you know",
     proof: "vitaltouch-ops",
     ai: false,
     signs: ["They teach the same thing over and over", "Workshops or coaching sold one to one", "An audience that keeps asking for more"],
@@ -442,7 +442,7 @@ export const PLAYS: Play[] = [
     handled: "The app does it",
     service: "mobile_app",
     before: "Customers find you once, then forget you",
-    after: "Your own app on their phone for booking, ordering, rewards and news",
+    after: "Your own app for booking, rewards and news",
     ai: false,
     signs: ["Lots of one-time customers", "Loyalty kept on punch cards", "Updates sent by mass email"],
     fits: "Gyms and studios, restaurants and cafes, shops, clubs and memberships",
@@ -458,7 +458,7 @@ export const PLAYS: Play[] = [
     handled: "Orders come in online",
     service: "website",
     before: "Sales only happen in person or over the phone",
-    after: "An online store, booking page or subscription that takes orders and payments around the clock",
+    after: "An online store that sells around the clock",
     ai: false,
     signs: ["No way to buy or pay online", "Orders taken by phone or email", "Products or services that could be sold as packages or subscriptions"],
     fits: "Shops, makers, food businesses, service providers with packages",

@@ -78,23 +78,19 @@ const SERVICES = [
   },
 ];
 
-/** One problem we solve: how it feels now, and the kind of thing we'd build for it. */
+/** One problem we solve, in a glance: the problem, the kind of thing we'd build, and a way to start. */
 function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }) {
   const H = label ? "h3" : "h4";
   return (
     <li class="problem" id={`problem-${p.key}`}>
-      {label && <p class="problem-group">{PLAY_GROUPS.find((g) => g.key === p.group)?.name}</p>}
-      <H class="problem-title">{p.problem}</H>
-      <p class="problem-pain">{p.before}</p>
-      <p class="problem-fix">
-        <span>What we'd build</span>
-        {p.after}
-      </p>
-      <div class="problem-foot">
-        <a class="problem-start" href={`/start?type=${p.service}`}>
-          Fix this<span class="sr-only">: {p.problem}</span> <span aria-hidden="true">→</span>
-        </a>
-      </div>
+      <a class="problem-link" href={`/start?type=${p.service}`}>
+        {label && <span class="problem-group">{PLAY_GROUPS.find((g) => g.key === p.group)?.name}</span>}
+        <H class="problem-title">{p.problem}</H>
+        <span class="problem-fix">{p.after}</span>
+        <span class="problem-go" aria-hidden="true">
+          →
+        </span>
+      </a>
     </li>
   );
 }
@@ -103,11 +99,8 @@ function ReviewOffer() {
   return (
     <div class="review-offer">
       <div>
-        <h3>Process review</h3>
-        <p>
-          Not sure where the hours go? We map how work moves through your business and hand you a ranked list of fixes, each with the time it should
-          save. The report is yours to keep, whoever builds the fixes.
-        </p>
+        <h3>Not sure what to fix first?</h3>
+        <p>We map how work moves through your business and rank the fixes by time saved.</p>
       </div>
       <a class="btn" href="/start?type=process_audit">
         Book a process review
@@ -124,7 +117,7 @@ function ProblemsSection() {
         <SectionHead
           eyebrow="Problems we solve"
           title="Every part of the business"
-          intro="One common problem from each part of the business, and the kind of thing we'd build. The details are always designed around how your team works."
+          intro="Each one built around how your team works."
         />
         <ul class="problems problems-swipe">
           {PLAYS.filter((p) => p.featured).map((p) => (
@@ -949,7 +942,7 @@ publicRoutes.get("/services", (c) => {
           <SectionHead
             eyebrow="Problems we solve"
             title="Every part of the business"
-            intro="Pick the one that sounds like your week. Each is a starting point: we design the build itself around how your team works."
+            intro="Pick the one that sounds like your week. We build each around how your team works."
           />
           <nav class="chips group-jump" aria-label="Jump to a part of the business">
             {PLAY_GROUPS.map((g) => (
