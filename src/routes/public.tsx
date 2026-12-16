@@ -497,10 +497,9 @@ function OwnItSection() {
             <p class="own-label">Built once</p>
             <h3>One platform, built for your team</h3>
             <ul class="own-points">
-              <li>Pay to build it, not to rent it</li>
-              <li>Add staff without adding fees</li>
-              <li>Change it whenever you need to</li>
-              <li>Your code, your data</li>
+              <li>No per-seat fees as your team grows</li>
+              <li>Changes whenever you need them</li>
+              <li>You keep the code and the data</li>
             </ul>
             <a class="own-link" href="/start?type=web_app">
               Plan yours <span aria-hidden="true">→</span>
