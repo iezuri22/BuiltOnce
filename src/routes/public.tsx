@@ -496,6 +496,17 @@ function OwnItSection() {
           <div class="own-built">
             <p class="own-label">Built once</p>
             <h3>One platform, built for your team</h3>
+            <div class="own-one">
+              <p class="own-one-head">
+                <span>Your platform</span>
+                <span class="own-fee">yours to keep</span>
+              </p>
+              <ul class="own-parts">
+                {RENTED.map((name) => (
+                  <li>{name}</li>
+                ))}
+              </ul>
+            </div>
             <ul class="own-points">
               <li>No per-seat fees as your team grows</li>
               <li>Changes whenever you need them</li>
