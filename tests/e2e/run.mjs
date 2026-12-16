@@ -335,7 +335,7 @@ try {
     "home problems each link to a start and name no past client",
   );
   check(
-    (await pub.locator("#own .own-stack li").count()) > 0 && (await pub.locator("#own .own-link").getAttribute("href")) === "/start?type=web_app",
+    (await pub.locator("#own .own-bill-lines li").count()) > 0 && (await pub.locator("#own .own-link").getAttribute("href")) === "/start?type=web_app",
     "home shows owning a platform against renting per-seat apps",
   );
   check((await pub.locator("#proof .hs-app").count()) > 0, "the apps sit under the problems as proof");

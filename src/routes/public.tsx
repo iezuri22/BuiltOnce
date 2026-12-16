@@ -465,8 +465,22 @@ function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string
   );
 }
 
-/** The kinds of app a team rents today, each billed per person, every month. */
-const RENTED = ["CRM", "Scheduling", "Forms & e-signatures", "Project tracker", "Reporting"];
+/** The kinds of app a team rents today, each from a different vendor (hence the mismatched colours), billed per person every month. */
+const RENTED = [
+  { name: "CRM", color: "#0f766e", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
+  { name: "Scheduling", color: "#6d28d9", glyph: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4" },
+  { name: "Forms & e-signatures", color: "#be185d", glyph: "M6 3.5h8.5l3.5 3.5v13.5H6zM9 12h6M9 16h3.5" },
+  { name: "Project tracker", color: "#15803d", glyph: "M4 4.5h6.5v15H4zM13.5 4.5H20v9h-6.5z" },
+  { name: "Reporting", color: "#1d4ed8", glyph: "M5 20v-6M10.5 20V5M16 20v-9M3 20h18" },
+];
+
+function AppGlyph({ glyph }: { glyph: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={glyph} />
+    </svg>
+  );
+}
 
 /** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. */
 function OwnItSection() {
@@ -481,16 +495,28 @@ function OwnItSection() {
         <div class="own">
           <div class="own-rent">
             <p class="own-label">Renting</p>
-            <ul class="own-stack">
-              {RENTED.map((name) => (
-                <li>
-                  <span>{name}</span>
-                  <span class="own-fee">per seat, monthly</span>
-                </li>
-              ))}
-            </ul>
+            <div class="own-bill-wrap">
+              <div class="own-bill">
+                <p class="own-bill-head">Monthly software bill</p>
+                <ul class="own-bill-lines">
+                  {RENTED.map((app) => (
+                    <li>
+                      <span class="own-icon" style={`--c:${app.color}`}>
+                        <AppGlyph glyph={app.glyph} />
+                      </span>
+                      <span class="own-name">{app.name}</span>
+                      <span class="own-qty">12 seats</span>
+                    </li>
+                  ))}
+                </ul>
+                <p class="own-bill-total">
+                  <span>Renews</span>
+                  <strong>every month</strong>
+                </p>
+              </div>
+            </div>
             <p class="own-foot">
-              <span aria-hidden="true">↑</span> Goes up with every hire and every renewal
+              <span aria-hidden="true">↑</span> Every hire adds a seat to each one
             </p>
           </div>
           <div class="own-built">
@@ -502,8 +528,11 @@ function OwnItSection() {
                 <span class="own-fee">yours to keep</span>
               </p>
               <ul class="own-parts">
-                {RENTED.map((name) => (
-                  <li>{name}</li>
+                {RENTED.map((app) => (
+                  <li>
+                    <AppGlyph glyph={app.glyph} />
+                    {app.name}
+                  </li>
                 ))}
               </ul>
             </div>
