@@ -732,6 +732,7 @@ strong {
 .hero-copy .lead {
   max-width: 40ch;
   margin: 0 0 32px;
+  text-wrap: balance;
 }
 
 .hero-actions {

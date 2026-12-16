@@ -689,8 +689,7 @@ publicRoutes.get("/", (c) => {
             </div>
             <h1>Tech, handled.</h1>
             <p class="lead">
-              From chasing leads to closing the books, we build the platforms, apps and automations that take the slow parts of running a business off
-              your plate. You own them outright, with no per-seat subscriptions.
+              We build the software your business runs on, and you own it.
             </p>
             <div class="hero-actions">
               <a href="/start" class="btn">

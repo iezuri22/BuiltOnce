@@ -158,7 +158,7 @@ export function templateDraft(kind: ContentKind, f: MarketingFacts, settings: Se
         body: [
           `Hi ${f.prospectName?.split(" ")[0] ?? "there"},`,
           "",
-          `I'm ${settings.owner_name}. My team and I build the platforms, apps and automations that take the slow parts of running a business off a team's plate, each one designed around how that team works and owned outright, so there are no per-seat subscriptions to keep paying.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
+          `I'm ${settings.owner_name}. My team and I build custom software for small teams. They own it outright, with no per-seat subscriptions.${f.prospectNotes ? ` I noticed ${lowerFirst(f.prospectNotes.replace(/\.$/, ""))}.` : ""}`,
           "",
           f.angle
             ? `One idea: ${lowerFirst(f.angle)} We've done similar work before, like ${f.name}${f.tagline ? ` (${lowerFirst(f.tagline)})` : ""}, and we'd shape yours around how your team works.`
