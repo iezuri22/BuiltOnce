@@ -482,7 +482,7 @@ function AppGlyph({ glyph }: { glyph: string }) {
   );
 }
 
-/** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. */
+/** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. On the home page and Services. */
 function OwnItSection() {
   return (
     <section class="section" id="own">
@@ -1059,7 +1059,8 @@ publicRoutes.get("/services", (c) => {
           <ServiceCards />
         </div>
       </section>
-      <section class="section">
+      <OwnItSection />
+      <section class="section section-tint">
         <div class="wrap two-col">
           <div>
             <p class="eyebrow">Pricing</p>
@@ -1084,7 +1085,7 @@ publicRoutes.get("/services", (c) => {
           </ul>
         </div>
       </section>
-      <section class="section section-tint">
+      <section class="section">
         <div class="wrap">
           <SectionHead
             eyebrow="After launch"

@@ -349,6 +349,7 @@ try {
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
   check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
+  check((await pub.locator("#own .own-bill-lines li").count()) === 5, "services also shows owning a platform against renting per-seat apps");
   await pub.click("#problem-reporting .problem-link");
   check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
   await pub.goto(BASE + "/work");
