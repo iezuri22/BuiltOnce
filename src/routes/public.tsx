@@ -95,20 +95,6 @@ function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }
   );
 }
 
-function ReviewOffer() {
-  return (
-    <div class="review-offer">
-      <div>
-        <h3>Not sure what to fix first?</h3>
-        <p>We map how work moves through your business and rank the fixes by time saved.</p>
-      </div>
-      <a class="btn" href="/start?type=process_audit">
-        Book a process review
-      </a>
-    </div>
-  );
-}
-
 /** The home page's problems: the common ones, and what we replace them with. */
 function ProblemsSection() {
   return (
@@ -124,7 +110,6 @@ function ProblemsSection() {
             <ProblemCard play={p} label />
           ))}
         </ul>
-        <ReviewOffer />
         <a class="link-arrow more-problems" href="/services#problems">
           All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
         </a>
@@ -523,7 +508,7 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
 function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string }) {
   const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
-    <section class="section section-tint" id="proof">
+    <section class="section section-blue" id="proof">
       <div class="wrap proof-grid">
         <div class="proof-copy">
           <p class="eyebrow">Our work</p>
@@ -646,7 +631,7 @@ const PILLARS = [
 
 function WorkingWithUs() {
   return (
-    <section class="section">
+    <section class="section" id="team">
       <div class="wrap">
         <SectionHead eyebrow="Working with us" title="A team on every project" />
         <div class="pillars">
@@ -771,13 +756,16 @@ function ServiceCards() {
 
 function CtaBand({ email }: { email: string }) {
   return (
-    <section class="cta-band">
+    <section class="cta-band" id="talk">
       <div class="wrap cta-inner">
         <h2>What's slowing you down?</h2>
         <p>Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
         <div class="cta-actions">
           <a href="/start" class="btn">
             Start a project →
+          </a>
+          <a href="/start?type=process_audit" class="btn btn-ghost">
+            Book a process review
           </a>
           <a class="cta-mail" href={`mailto:${email}`}>
             {email}
@@ -788,11 +776,50 @@ function CtaBand({ email }: { email: string }) {
   );
 }
 
+/** The home page is a deck: each section fills the screen and snaps into place. [id, label, tone of its background] */
+const SLIDES = [
+  ["intro", "Intro", "dark"],
+  ["problems", "Problems we solve", "light"],
+  ["own", "Own your software", "light"],
+  ["proof", "Our work", "dark"],
+  ["team", "Working with us", "light"],
+  ["talk", "Start a project", "dark"],
+] as const;
+
+/** Reveals each slide as it arrives, tracks the current one for the side nav and progress bar, and moves a whole
+ *  slide at a time with the arrow keys, Page Up/Down and space (unless the slide is taller than the screen). */
+const DECK_JS = `(function(){
+var slides=[].slice.call(document.querySelectorAll(".deck > section"));if(!slides.length)return;
+var root=document.documentElement;if(!("IntersectionObserver" in window)){slides.forEach(function(s){s.classList.add("is-in");});return;}
+var header=document.querySelector(".site-header"),head=function(){return header?header.offsetHeight:0;};
+function fit(){root.style.setProperty("--header-h",head()+"px");var room=window.innerHeight-head()+1;
+root.classList.toggle("deck-fit",window.innerWidth>=1024&&slides.every(function(s){return s.offsetHeight<=room;}));}
+fit();window.addEventListener("resize",fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+var nav=document.querySelector(".deck-nav"),links=nav?[].slice.call(nav.querySelectorAll("a")):[],count=nav&&nav.querySelector(".deck-count b"),bar=document.querySelector(".deck-progress"),fill=bar&&bar.firstElementChild;
+var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,current=0;
+var seen=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-in");seen.unobserve(e.target);}});},{threshold:0.18});
+slides.forEach(function(s){seen.observe(s);});
+function setActive(i){current=i;var dark=links[i]&&links[i].getAttribute("data-tone")==="dark";
+links.forEach(function(a,j){if(j===i)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");});
+if(nav)nav.classList.toggle("on-dark",dark);if(bar)bar.classList.toggle("on-dark",dark);if(count)count.textContent=(i<9?"0":"")+(i+1);}
+var mid=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)setActive(slides.indexOf(e.target));});},{rootMargin:"-50% 0px -50% 0px"});
+slides.forEach(function(s){mid.observe(s);});
+var ticking=false;function progress(){ticking=false;if(!fill)return;var h=document.documentElement.scrollHeight-window.innerHeight;fill.style.transform="scaleX("+(h>0?Math.min(1,window.scrollY/h):0)+")";}
+window.addEventListener("scroll",function(){if(!ticking){ticking=true;requestAnimationFrame(progress);}},{passive:true});progress();
+document.addEventListener("keydown",function(e){if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
+var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY)$/.test(t.tagName)))return;if(document.querySelector("dialog[open]"))return;
+var k=e.key,dir=0;if(k==="ArrowDown"||k==="PageDown"||(k===" "&&!e.shiftKey))dir=1;else if(k==="ArrowUp"||k==="PageUp"||(k===" "&&e.shiftKey))dir=-1;if(!dir)return;
+var r=slides[current].getBoundingClientRect();if(dir>0&&r.bottom>window.innerHeight+4)return;if(dir<0&&r.top<head()-4)return;
+var next=slides[current+dir];if(!next)return;e.preventDefault();next.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});});
+})();`;
+
 publicRoutes.get("/", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
-      <section class="hero">
+      <script>{raw(`document.documentElement.classList.add("js","deck-on")`)}</script>
+      <div class="deck">
+      <section class="hero" id="intro">
         <div class="wrap hero-grid">
           <div class="hero-copy">
             <div class="hero-person">
@@ -842,6 +869,9 @@ publicRoutes.get("/", (c) => {
           </div>
           <SystemMap />
         </div>
+        <a class="deck-cue" href="#problems">
+          Scroll
+        </a>
         <div class="wrap hero-titleblock" aria-hidden="true">
           <span>
             <small>Project</small>Your business
@@ -868,6 +898,21 @@ publicRoutes.get("/", (c) => {
       <WorkingWithUs />
 
       <CtaBand email={s.contact_email} />
+      </div>
+      <nav class="deck-nav on-dark" aria-label="Sections">
+        <p class="deck-count" aria-hidden="true">
+          <b>01</b> / {String(SLIDES.length).padStart(2, "0")}
+        </p>
+        {SLIDES.map(([id, label, tone], i) => (
+          <a href={`#${id}`} data-tone={tone} aria-current={i === 0 ? "true" : undefined}>
+            <span>{label}</span>
+          </a>
+        ))}
+      </nav>
+      <div class="deck-progress on-dark" aria-hidden="true">
+        <span />
+      </div>
+      <script>{raw(DECK_JS)}</script>
     </SiteLayout>,
   );
 });

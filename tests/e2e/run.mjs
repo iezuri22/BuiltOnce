@@ -346,7 +346,18 @@ try {
   check((await pub.locator(".hp-price").count()) === 0 && !/\$\d/.test(await pub.locator(".hero-card").innerText()), "example proposal shows no prices");
   check((await pub.locator(".site-nav a[aria-current=page]").innerText()) === "Process", "nav marks Process as the current page");
   await pub.goto(BASE + "/");
-  await pub.click("#problems .review-offer a");
+  check(
+    (await pub.locator(".deck > section").count()) === 6 && (await pub.locator(".deck-nav a").count()) === 6,
+    "home plays as a deck of six full-screen slides with a side rail",
+  );
+  const slideHeights = await pub.locator(".deck > section").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  const room = await pub.evaluate(() => window.innerHeight - document.querySelector(".site-header").offsetHeight);
+  check(slideHeights.every((h) => h >= room - 1), "every slide fills the screen below the header");
+  await pub.keyboard.press("ArrowDown");
+  await pub.waitForFunction(() => document.querySelector(".deck-nav a[aria-current]")?.getAttribute("href") === "#problems", null, { timeout: 4000 }).catch(() => {});
+  check((await pub.locator(".deck-nav a[aria-current]").getAttribute("href")) === "#problems", "the down arrow moves to the next slide and the rail follows");
+  check(await pub.locator("#problems").evaluate((el) => el.classList.contains("is-in")), "a slide reveals its content when it arrives");
+  await pub.click("#talk a[href='/start?type=process_audit']");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
   check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");

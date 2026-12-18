@@ -598,10 +598,12 @@ strong {
 
 /* ---------- Home: intro and home screen ---------- */
 
-/* The hero (and the inner-page bands) are a blueprint: brand blue with a drafting grid,
+/* The hero, the inner-page bands and the blue slides are a blueprint: brand blue with a drafting grid,
    since everything here is drawn up first, then built. */
 .hero,
-.page-band {
+.page-band,
+.section-blue,
+.cta-band {
   --grid: rgba(255, 255, 255, 0.07);
   --grid-major: rgba(255, 255, 255, 0.13);
   background-color: var(--brand);
@@ -1809,42 +1811,6 @@ html:has(.app-sheet[open]) {
   margin-top: 28px;
 }
 
-.review-offer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  margin-top: 24px;
-  padding: 28px 32px;
-  border-radius: 18px;
-  background: #141414;
-  color: #fff;
-}
-
-.review-offer h3 {
-  margin: 0 0 6px;
-  color: #fff;
-  font-size: 1.3rem;
-}
-
-.review-offer p {
-  max-width: 62ch;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.review-offer .btn {
-  flex: none;
-  border-color: #fff;
-  background: #fff;
-  color: #141414;
-}
-
-.review-offer .btn:hover {
-  border-color: #e6e5e1;
-  background: #e6e5e1;
-}
-
 /* ---------- Own your software ---------- */
 
 .own {
@@ -2566,7 +2532,18 @@ html:has(.app-sheet[open]) {
 
 .cta-band {
   padding: 88px 0;
-  background: var(--brand);
+  color: #fff;
+}
+
+.cta-band .btn.btn-ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+.cta-band .btn.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #fff;
   color: #fff;
 }
 
@@ -3500,13 +3477,6 @@ label.check input {
 
   .problems-swipe .problem {
     scroll-snap-align: start;
-  }
-
-  .review-offer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
-    padding: 24px;
   }
 
 
@@ -5480,5 +5450,409 @@ input:disabled {
 
   .intake-legend {
     font-size: 1.05rem;
+  }
+}
+
+/* ---------- Blue slides: the blueprint behind light text ---------- */
+
+.section-blue {
+  color: #fff;
+}
+
+.section-blue :focus-visible {
+  outline-color: #fff;
+}
+
+.section-blue h2,
+.section-blue .eyebrow,
+.section-blue .link-arrow,
+.section-blue .link-arrow:hover {
+  color: #fff;
+}
+
+.section-blue .lead {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.section-blue .proof li {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(2px);
+}
+
+.section-blue .proof strong {
+  color: #fff;
+}
+
+.section-blue .proof span {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ---------- Home deck: every section fills the screen and snaps into place like a slide ---------- */
+
+html.deck-on {
+  scroll-snap-type: y proximity;
+  scroll-padding-top: var(--header-h, 73px);
+}
+
+/* Set by the deck script when every slide fits the screen, so a flick always lands on a whole slide. */
+html.deck-on.deck-fit {
+  scroll-snap-type: y mandatory;
+}
+
+.deck {
+  counter-reset: slide;
+}
+
+.deck > section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - var(--header-h, 73px));
+  min-height: calc(100svh - var(--header-h, 73px));
+  padding-block: clamp(48px, 7vh, 96px);
+  counter-increment: slide;
+  scroll-snap-align: start;
+  overflow: clip;
+}
+
+.deck > section > .wrap {
+  width: 100%;
+}
+
+.deck-on .site-footer {
+  scroll-snap-align: end;
+}
+
+.deck > #problems {
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.deck > #team {
+  border-top: 1px solid var(--line);
+}
+
+/* The hero keeps its sheet: the drawing centred, the title block along the bottom edge. */
+.deck > .hero {
+  padding-block: clamp(32px, 5vh, 64px) 24px;
+}
+
+.deck > .hero > .hero-grid {
+  margin-block: auto;
+}
+
+.deck > .hero .hero-titleblock {
+  margin-top: 28px;
+}
+
+.deck > .hero h1 {
+  font-size: clamp(2.8rem, 5.6vw, 5.2rem);
+}
+
+/* Slide numbers on each opener, like the corner of a deck. */
+.deck .section-head > .eyebrow::before,
+.deck .proof-copy > .eyebrow::before,
+.deck .cta-inner::before {
+  content: counter(slide, decimal-leading-zero) "\2009\2009/\2009\2009";
+  font: 500 0.82em/1 var(--mono);
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+.deck .cta-inner::before {
+  content: counter(slide, decimal-leading-zero) "\2009\2009/\2009\2009Start a project";
+  display: block;
+  margin-bottom: 18px;
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.deck .section-head h2,
+.deck .proof-copy h2 {
+  font-size: clamp(2.2rem, 4.2vw, 3.6rem);
+}
+
+.deck .cta-band h2 {
+  max-width: 14ch;
+  font-size: clamp(2.8rem, 6.4vw, 5.6rem);
+}
+
+.deck > .cta-band .cta-inner {
+  margin-block: auto;
+}
+
+/* The closing slide sits centred, like the last slide of a talk. */
+.deck > .cta-band .cta-inner {
+  justify-items: center;
+  text-align: center;
+}
+
+.deck > .cta-band p {
+  margin-inline: auto;
+}
+
+.deck > .cta-band .cta-actions {
+  justify-content: center;
+}
+
+/* Working with us: the step numbers drawn large, in outline. */
+.deck .pillar-num {
+  display: block;
+  color: transparent;
+  font-size: clamp(3.4rem, 6.4vw, 6rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  -webkit-text-stroke: 1.5px var(--brand);
+}
+
+.deck .pillar h3 {
+  margin-top: 22px;
+  font-size: clamp(1.3rem, 1.8vw, 1.6rem);
+}
+
+.deck .pillar p {
+  max-width: 36ch;
+  font-size: 1.05rem;
+}
+
+/* A scroll cue at the foot of the first slide. */
+.deck-cue {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .deck > .hero .deck-cue {
+    position: absolute;
+    left: 50%;
+    bottom: 26px;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    translate: -50% 0;
+    color: rgba(255, 255, 255, 0.78);
+    font: 500 0.66rem/1 var(--mono);
+    letter-spacing: 0.16em;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .deck > .hero .deck-cue:hover {
+    color: #fff;
+  }
+
+  .deck > .hero .deck-cue::after {
+    content: "";
+    width: 1px;
+    height: 34px;
+    background:
+      linear-gradient(#fff, #fff) no-repeat 0 -12px / 1px 12px,
+      rgba(255, 255, 255, 0.28);
+    animation: deck-cue 1.9s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  }
+}
+
+@keyframes deck-cue {
+  to {
+    background-position:
+      0 34px,
+      0 0;
+  }
+}
+
+/* Each slide's content rises into place as it arrives. */
+.js .deck > section:not(.hero) > .wrap > *,
+.js .deck .problems > li,
+.js .deck .own > *,
+.js .deck .pillars > *,
+.js .deck .proof > li {
+  opacity: 0;
+  translate: 0 28px;
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    translate 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--d, 0) * 80ms + 60ms);
+}
+
+.js .deck > .is-in:not(.hero) > .wrap > *,
+.js .deck .is-in .problems > li,
+.js .deck .is-in .own > *,
+.js .deck .is-in .pillars > *,
+.js .deck .is-in .proof > li {
+  opacity: 1;
+  translate: none;
+}
+
+.deck > section > .wrap > :nth-child(2),
+.deck :is(.problems, .own, .pillars, .proof) > :nth-child(1) {
+  --d: 2;
+}
+
+.deck > section > .wrap > :nth-child(3),
+.deck :is(.problems, .own, .pillars, .proof) > :nth-child(2) {
+  --d: 3;
+}
+
+.deck > section > .wrap > :nth-child(n + 4),
+.deck :is(.problems, .own, .pillars, .proof) > :nth-child(3) {
+  --d: 4;
+}
+
+.deck :is(.problems, .own, .pillars, .proof) > :nth-child(4) {
+  --d: 5;
+}
+
+.deck :is(.problems, .own, .pillars, .proof) > :nth-child(5) {
+  --d: 6;
+}
+
+.deck :is(.problems, .own, .pillars, .proof) > :nth-child(n + 6) {
+  --d: 7;
+}
+
+/* Side rail: one mark per slide, the current one drawn long, its name on hover. */
+.deck-nav {
+  display: none;
+}
+
+.deck-progress {
+  position: fixed;
+  top: calc(var(--header-h, 73px) - 2px);
+  left: 0;
+  right: 0;
+  z-index: 51;
+  height: 2px;
+  pointer-events: none;
+}
+
+.deck-progress span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+@media (min-width: 1024px) {
+  .deck-nav {
+    position: fixed;
+    top: 50%;
+    right: 18px;
+    z-index: 40;
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    translate: 0 -50%;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+
+  .deck-nav.on-dark {
+    color: #fff;
+  }
+
+  .deck-count {
+    margin: 0 0 10px;
+    font: 500 0.7rem/1 var(--mono);
+    letter-spacing: 0.06em;
+    opacity: 0.7;
+  }
+
+  .deck-count b {
+    font-weight: 700;
+  }
+
+  .deck-nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 0 5px 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .deck-nav a::after {
+    content: "";
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.35;
+    transition:
+      height 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 0.2s;
+  }
+
+  .deck-nav a:hover::after {
+    opacity: 0.8;
+  }
+
+  .deck-nav a[aria-current]::after {
+    height: 30px;
+    opacity: 1;
+  }
+
+  .deck-nav a span {
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--bg);
+    font: 600 0.72rem/1 var(--mono);
+    white-space: nowrap;
+    opacity: 0;
+    translate: 6px 0;
+    pointer-events: none;
+    transition:
+      opacity 0.2s,
+      translate 0.2s;
+  }
+
+  .deck-nav.on-dark a span {
+    background: #fff;
+    color: var(--brand);
+  }
+
+  .deck-nav a:hover span,
+  .deck-nav a:focus-visible span {
+    opacity: 1;
+    translate: none;
+  }
+
+  .deck-nav a:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 760px) {
+  .deck > section {
+    padding-block: 64px;
+  }
+
+  .deck > .hero {
+    padding-block: 32px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .deck > section:not(.hero) > .wrap > *,
+  .js .deck .problems > li,
+  .js .deck .own > *,
+  .js .deck .pillars > *,
+  .js .deck .proof > li {
+    opacity: 1;
+    translate: none;
+    transition: none;
+  }
+
+  .deck-nav,
+  .deck-nav a::after,
+  .deck-nav a span {
+    transition: none;
+  }
+
+  .deck > .hero .deck-cue::after {
+    animation: none;
   }
 }
