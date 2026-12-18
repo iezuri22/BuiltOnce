@@ -22,7 +22,6 @@ describe("efficiency plays", () => {
     for (const play of PLAYS) {
       expect(play.problem.split(" ").length, play.key).toBeLessThanOrEqual(4);
       expect(play.after.split(" ").length, play.key).toBeLessThanOrEqual(8);
-      expect(play.chore.length, play.key).toBeGreaterThan(0);
       expect(isProjectType(play.service), play.key).toBe(true);
     }
   });

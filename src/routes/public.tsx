@@ -133,36 +133,123 @@ function ProblemsSection() {
   );
 }
 
-/** The hero's to-do list: a week of busywork, ticked off one by one. */
-function WeekCard() {
-  const plays = PLAYS.filter((p) => p.featured);
+/** The hero's system map: one platform in the middle with the parts of a business wired into it, then tested and
+ *  shipped. Positions are in the map's own units: 560×440 on wide screens (`d`), 340×480 stacked on narrow ones (`m`). */
+const SYS_NODES = [
+  { name: "CRM", metric: "248 contacts", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0", d: [80, 50], m: [85, 160] },
+  { name: "Client portal", metric: "4 signed in", glyph: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3", d: [80, 160], m: [255, 160] },
+  { name: "Invoicing", metric: "QuickBooks ✓", glyph: "M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", d: [80, 270], m: [85, 232] },
+  { name: "Scheduling", metric: "0 open shifts", glyph: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4", d: [480, 50], m: [255, 232] },
+  { name: "Payroll", metric: "Runs Friday", glyph: "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 12h.01M17.5 12h.01", d: [480, 160], m: [85, 304] },
+  { name: "Reports", metric: "Live", glyph: "M5 20v-6M10.5 20V5M16 20v-9M3 20h18", d: [480, 270], m: [255, 304], spark: true },
+];
+
+/** Wires into the hub on wide screens: three from each side, then down to the deploy log. */
+const SYS_WIRES_WIDE = [
+  "M155 50H168Q174 50 174 56V126Q174 132 180 132H190",
+  "M155 160H190",
+  "M155 270H168Q174 270 174 264V194Q174 188 180 188H190",
+  "M405 50H392Q386 50 386 56V126Q386 132 380 132H370",
+  "M405 160H370",
+  "M405 270H392Q386 270 386 264V194Q386 188 380 188H370",
+  "M280 216V328",
+];
+const SYS_PORTS_WIDE = [[190, 132], [190, 160], [190, 188], [370, 132], [370, 160], [370, 188], [280, 216], [280, 328]];
+
+/** Narrow screens: one spine from the hub to the deploy log, with each module tapped onto it. */
+const SYS_WIRES_NARROW = ["M170 110V372", "M160 160H170", "M180 160H170", "M160 232H170", "M180 232H170", "M160 304H170", "M180 304H170"];
+const SYS_PORTS_NARROW = [[170, 110], [170, 160], [170, 232], [170, 304], [170, 372]];
+
+function SysWires({ id, view, wires, ports, packets }: { id: string; view: string; wires: string[]; ports: number[][]; packets: number[] }) {
   return (
-    <div class="week" role="group" aria-labelledby="week-title">
-      <div class="week-head">
-        <p class="week-title" id="week-title">
-          This week
-        </p>
-        <span class="week-count" aria-hidden="true">
-          <span class="week-left">{plays.length} to do</span>
-          <span class="week-done">All handled</span>
-        </span>
-      </div>
-      <ul class="week-list">
-        {plays.map((p, i) => (
-          <li style={`--i:${i}`}>
-            <a href={`#problem-${p.key}`}>
-              <span class="week-box" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-              </span>
-              <span class="week-task">{p.chore}</span>
-              <span class="week-handled">{p.handled}</span>
-            </a>
-          </li>
+    <svg class={`sys-wires sys-wires-${id}`} viewBox={view} aria-hidden="true">
+      {wires.map((d, i) => (
+        <path id={`sys-${id}-${i}`} class="sys-line" pathLength="1" d={d} style={`--i:${i}`} />
+      ))}
+      {ports.map(([x, y]) => (
+        <circle class="sys-port" cx={x} cy={y} r="3.5" />
+      ))}
+      {packets.map((wire, i) => {
+        const begin = 1.5 + i * 0.4;
+        return (
+          <circle class="sys-packet" r="3.2" style={`--d:${begin}s`}>
+            <animateMotion
+              dur="2.6s"
+              begin={`${begin}s`}
+              repeatCount="indefinite"
+              calcMode="linear"
+              keyTimes="0;1"
+              keyPoints={i % 2 ? "1;0" : "0;1"}
+            >
+              <mpath href={`#sys-${id}-${wire}`} />
+            </animateMotion>
+          </circle>
+        );
+      })}
+    </svg>
+  );
+}
+
+function SystemMap() {
+  return (
+    <div
+      class="sys-wrap"
+      role="img"
+      aria-label="A custom platform at the centre, wired to CRM, a client portal, invoicing, scheduling, payroll and reports, then tested and deployed."
+    >
+      <div class="sys">
+        <SysWires id="wide" view="0 0 560 440" wires={SYS_WIRES_WIDE} ports={SYS_PORTS_WIDE} packets={[0, 3, 1, 4, 2, 5, 6]} />
+        <SysWires id="narrow" view="0 0 340 480" wires={SYS_WIRES_NARROW} ports={SYS_PORTS_NARROW} packets={[0, 0]} />
+        {SYS_NODES.map((n, i) => (
+          <div class="sys-box sys-node" style={`--dx:${n.d[0]};--dy:${n.d[1]};--mx:${n.m[0]};--my:${n.m[1]};--i:${i}`}>
+            <span class="sys-icon">
+              <AppGlyph glyph={n.glyph} />
+            </span>
+            <span class="sys-text">
+              <b>{n.name}</b>
+              <small>{n.metric}</small>
+            </span>
+            {n.spark && (
+              <svg class="sys-spark" viewBox="0 0 40 16" aria-hidden="true">
+                <polyline points="1,13 8,10 14,11 21,7 28,8 34,4 39,3" />
+              </svg>
+            )}
+          </div>
         ))}
-      </ul>
-      <p class="week-foot">Off your plate for good, with tools built around how your team already works.</p>
+        <div class="sys-box sys-hub" style="--dx:280;--dy:160;--mx:170;--my:58;--i:6">
+          <p class="sys-hub-top">
+            <span class="sys-live">Live</span>
+            <span>v2.4</span>
+          </p>
+          <p class="sys-hub-name">Your platform</p>
+          <p class="sys-hub-sub">One login · one database</p>
+          <span class="sys-uptime">
+            {Array.from({ length: 28 }, () => (
+              <i />
+            ))}
+          </span>
+        </div>
+        <div class="sys-box sys-term" style="--dx:280;--dy:384;--mx:170;--my:424;--i:7">
+          <p class="sys-term-head">
+            <span>deploy.log</span>
+            <span>main</span>
+          </p>
+          <code>
+            <span style="--t:1.6s">
+              <b>$</b> deploy --production
+            </span>
+            <span style="--t:2.2s">
+              <i>✓</i> 182 tests passed
+            </span>
+            <span style="--t:2.8s">
+              <i>✓</i> data migrated
+            </span>
+            <span style="--t:3.4s">
+              <i>✓</i> live at yourbusiness.com<u class="sys-cursor" />
+            </span>
+          </code>
+        </div>
+      </div>
     </div>
   );
 }
@@ -726,7 +813,17 @@ publicRoutes.get("/", (c) => {
                 </span>
               </p>
             </div>
-            <h1>Tech, handled.</h1>
+            <h1>
+              Tech,{" "}
+              <span class="scribble">
+                handled
+                <svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+                  <path pathLength="1" d="M5 15C70 6 168 3 295 9" />
+                  <path pathLength="1" d="M34 20C112 14 204 13 268 17" />
+                </svg>
+              </span>
+              .
+            </h1>
             <p class="lead">
               We build the software your business runs on, and you own it.
             </p>
@@ -743,7 +840,22 @@ publicRoutes.get("/", (c) => {
               Built for a home care agency, a public agency, a consulting firm and more.
             </p>
           </div>
-          <WeekCard />
+          <SystemMap />
+        </div>
+        <div class="wrap hero-titleblock" aria-hidden="true">
+          <span>
+            <small>Project</small>Your business
+          </span>
+          <span>
+            <small>Built by</small>
+            {s.business_name}
+          </span>
+          <span>
+            <small>Owner</small>You
+          </span>
+          <span>
+            <small>Sheet</small>01 / 01
+          </span>
         </div>
       </section>
 

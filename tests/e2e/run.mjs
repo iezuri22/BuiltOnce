@@ -326,9 +326,10 @@ try {
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
-  check((await pub.locator(".week-list a").count()) === 6, "the hero lists a week of busywork");
-  await pub.click(".week-list a[href='#problem-spending']");
-  check(pub.url().endsWith("#problem-spending") && (await pub.locator("#problem-spending").isVisible()), "a to-do jumps to its problem");
+  check(
+    (await pub.locator(".sys-node").count()) === 6 && (await pub.locator(".sys-hub").isVisible()) && /tests passed/.test(await pub.locator(".sys-term").innerText()),
+    "the hero maps one platform wired to six parts of the business, tested and deployed",
+  );
   check(new Set(await pub.locator("#problems .problem-group").allInnerTexts()).size === 6, "home problems come from six parts of the business");
   check(
     (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").innerText()),
