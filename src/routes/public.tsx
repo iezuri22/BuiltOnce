@@ -355,11 +355,18 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
         <AppPreview item={p} />
       ))}
       <dialog class="app-sheet" id="app-sheet" aria-labelledby="sheet-name">
-        <button type="button" class="sheet-close" data-close aria-label="Close">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+        <div class="sheet-bar">
+          <span class="window-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <button type="button" class="sheet-close" data-close aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         <div class="sheet-body" data-sheet-body></div>
       </dialog>
       <script>{raw(HOME_SCREEN_JS)}</script>
