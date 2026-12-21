@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
-import { PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
+import { HELPS, PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
@@ -79,13 +79,11 @@ const SERVICES = [
 ];
 
 /** One problem we solve, in a glance: the problem, the kind of thing we'd build, and a way to start. */
-function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }) {
-  const H = label ? "h3" : "h4";
+function ProblemCard({ play: p }: { play: Play }) {
   return (
     <li class="problem" id={`problem-${p.key}`}>
       <a class="problem-link" href={`/start?type=${p.service}`}>
-        {label && <span class="problem-group">{p.area}</span>}
-        <H class="problem-title">{p.problem}</H>
+        <h4 class="problem-title">{p.problem}</h4>
         <span class="problem-fix">{p.after}</span>
         <span class="problem-go" aria-hidden="true">
           →
@@ -599,7 +597,7 @@ function CtaBand({ email }: { email: string }) {
 /** The home page: six full-screen sections, scrolled in the ordinary way over one live scene. [id, label] */
 const SLIDES = [
   ["intro", "Overview"],
-  ["problems", "Problems we solve"],
+  ["problems", "How we help"],
   ["own", "Own your software"],
   ["proof", "Our work"],
   ["team", "Working with us"],
@@ -686,7 +684,7 @@ frame();
 
 /** The live scene behind the page: a few thousand coloured points on a canvas fixed behind the sections, which move
  *  from one shape to the next as the page scrolls. A turning globe of twelve named parts of a business, each with a
- *  coloured hub and data travelling between them; a soft cloud behind the real screens beside the problems; five
+ *  coloured hub and data travelling between them; a soft cloud behind how we help; five
  *  rented apps that merge into one platform; a wave under the work; three orbits round one team; and a spiral for
  *  the close. It tilts with the mouse and the points move out of the pointer's way. The names it shows come from
  *  the canvas's data-field. Reduced motion draws each shape still; a hidden tab stops drawing. */
@@ -905,9 +903,9 @@ function paint(){now=performance.now();draw(0);}
 function loop(ts){raf=0;if(!running)return;var dt=last?Math.min(64,ts-last):16;last=ts;now=ts;draw(dt);raf=requestAnimationFrame(loop);}
 function start(){if(running||reduce||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(loop);}
 function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
-/* The problems: each line lights up with the real screen beside it, in turn, until the visitor points at one.
-   A screen always shows: the first one while no line is lit. */
-var rows=[].slice.call(document.querySelectorAll("#problems .problem")),screens=[].slice.call(document.querySelectorAll("#problems .problem-shot"));
+/* How we help: each line lights up with its before and after beside it, in turn, until the visitor points at one.
+   One always shows: the first while no line is lit. */
+var rows=[].slice.call(document.querySelectorAll("#problems .problem")),screens=[].slice.call(document.querySelectorAll("#problems .problem-brief"));
 rows.forEach(function(r,j){r.style.setProperty("--c","rgb("+RGB[HUES[j%HUES.length]].join(",")+")");});
 function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});screens.forEach(function(f,j){f.classList.toggle("is-on",j===Math.max(k,0));});}
 rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+4200;}
@@ -985,14 +983,7 @@ function CoverSlide() {
   );
 }
 
-/** The featured problems, each with a real screen from a past build that fixed it. */
-const FEATURED = PLAYS.filter((p) => p.featured).map((play) => ({
-  play,
-  shot: play.screen ? portfolioBySlug(play.proof)?.shots?.[play.screen.shot] : undefined,
-  caption: play.screen?.caption ?? "",
-}));
-
-/** Slide 2: six of the problems we solve. */
+/** Slide 2: how we help, as the client would put it, with where they are now and what we do about it beside it. */
 function ProblemsSlide() {
   return (
     <Slide id="problems" class="slide-problems">
@@ -1003,28 +994,32 @@ function ProblemsSlide() {
             <Words text="Where we save your team time" />
           </h2>
           <ul class="problems problems-lines">
-            {FEATURED.map(({ play }) => (
-              <ProblemCard play={play} label />
+            {HELPS.map((h, j) => (
+              <li class="problem" id={`help-${h.key}`}>
+                <a class="problem-link" href={`/start?type=${h.service}`}>
+                  <span class="problem-group">{String(j + 1).padStart(2, "0")}</span>
+                  <h3 class="problem-title">{h.title}</h3>
+                  <span class="problem-fix">{h.line}</span>
+                  <span class="problem-go" aria-hidden="true">
+                    →
+                  </span>
+                </a>
+              </li>
             ))}
           </ul>
           <a class="link-arrow" href="/services#problems">
             All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
           </a>
         </div>
-        <div class="problem-shots">
-          {FEATURED.map(({ play, shot, caption }, j) =>
-            shot ? (
-              <figure class={`problem-shot${j === 0 ? " is-on" : ""}`} data-for={play.key}>
-                <div class={`problem-shot-frame is-${shot.frame}`}>
-                  <img src={shot.src} alt={caption} loading="lazy" decoding="async" />
-                </div>
-                <figcaption>
-                  <span>Real screen</span>
-                  {caption}
-                </figcaption>
-              </figure>
-            ) : null,
-          )}
+        <div class="problem-briefs">
+          {HELPS.map((h, j) => (
+            <div class={`problem-brief${j === 0 ? " is-on" : ""}`} data-for={h.key}>
+              <p class="problem-brief-label">Today</p>
+              <p class="problem-brief-today">{h.today}</p>
+              <p class="problem-brief-label">How we help</p>
+              <p class="problem-brief-help">{h.help}</p>
+            </div>
+          ))}
         </div>
       </div>
     </Slide>

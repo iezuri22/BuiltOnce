@@ -7,9 +7,8 @@ import type { ProjectType } from "../lib/requirements";
  * names it, because every build is designed around the client and shouldn't read
  * as a copy of another.
  *
- * The home page leads with the featured problems, each beside a real screen from
- * its proof project (`screen`), captioned with what the screen is and the kind of
- * team it was made for. Services lists every problem by group.
+ * The home page leads with HELPS: six broad ways we help, from the client's side,
+ * each drawing on a few of these plays. Services lists every play by group.
  * Admin → Marketing → Plays shows all of them, with the signs that a prospect
  * needs one and a pitch line for outreach.
  */
@@ -52,10 +51,7 @@ export interface Play {
   pitch: string;
   /** Words in prospect notes that suggest this play. */
   keywords: string[];
-  /** Shown on the home page, beside `screen`. */
-  featured?: boolean;
-  /** For a featured play: which of the proof project's screenshots to show, and a caption saying what it is. */
-  screen?: { shot: number; caption: string };
+
 }
 
 export const PLAYS: Play[] = [
@@ -78,8 +74,6 @@ export const PLAYS: Play[] = [
     fits: "Consultants, agencies, B2B services, real estate, anyone who networks",
     pitch: "Every lead could get a follow-up drafted from your notes the same day, with a nudge when someone goes quiet.",
     keywords: ["leads", "sales", "events", "networking", "conference", "follow up", "follow-up", "inquiries", "pipeline"],
-    featured: true,
-    screen: { shot: 1, caption: "The follow-up queue in an app for people who network at events" },
   },
   {
     key: "quotes",
@@ -138,8 +132,6 @@ export const PLAYS: Play[] = [
     fits: "Agencies, consultants, contractors, law and accounting firms",
     pitch: "Your clients could see where their work stands any time, without calling or emailing to ask.",
     keywords: ["portal", "client portal", "client updates", "customer updates", "status page", "check-ins", "check-in calls"],
-    featured: true,
-    screen: { shot: 1, caption: "Recent changes, on a public agency's status dashboards" },
   },
   {
     key: "booking",
@@ -173,8 +165,25 @@ export const PLAYS: Play[] = [
     fits: "Home care and clinics, nonprofits, property managers, schools, contractors",
     pitch: "Your intake forms could fill in your records, collect signatures and file themselves, so nobody types anything twice.",
     keywords: ["form", "forms", "pdf", "paperwork", "intake", "signature", "onboarding", "application"],
-    featured: true,
-    screen: { shot: 1, caption: "The forms library on a home care agency's platform" },
+  },
+
+  {
+    key: "presence",
+    group: "customers",
+    area: "Domains & search",
+    problem: "Different details everywhere",
+    service: "website",
+    before: "Old web addresses, mixed email domains and listings that disagree about hours and services",
+    after: "Site, listings and AI answers kept in step",
+    ai: false,
+    signs: [
+      "More than one website, or old domains still live",
+      "Staff email on personal or mixed domains",
+      "The website, Google and directories show different hours or services",
+    ],
+    fits: "Any local business, clinic, nonprofit or firm that people search for",
+    pitch: "Your site, email and listings could all sit on one domain and say the same thing, so search engines and AI assistants describe you correctly.",
+    keywords: ["seo", "aeo", "domain", "domains", "listings", "google business", "directories", "ai search", "search engines"],
   },
 
   /* ---------- Operations ---------- */
@@ -192,8 +201,6 @@ export const PLAYS: Play[] = [
     fits: "Any business running on several off-the-shelf tools",
     pitch: "The tools you already pay for could share their data, so nothing gets typed in twice.",
     keywords: ["integration", "integrations", "sync", "api", "double entry", "copy and paste", "copy paste", "zapier", "disconnected"],
-    featured: true,
-    screen: { shot: 0, caption: "A team's task board, kept in step with their project tracker" },
   },
   {
     key: "outgrown",
@@ -230,6 +237,25 @@ export const PLAYS: Play[] = [
     keywords: ["meetings", "tasks", "project", "smartsheet", "action items", "deadlines", "team"],
   },
 
+  {
+    key: "cleanup",
+    group: "operations",
+    area: "Clean data",
+    problem: "Duplicates in every list",
+    service: "automation",
+    before: "The same customer entered three times, half-filled fields and nobody sure which copy is right",
+    after: "One clean list that stays that way",
+    ai: false,
+    signs: [
+      "Several spreadsheets of the same customers or clients",
+      "Mailings that reach one person twice",
+      "Reports nobody trusts because the data is messy",
+    ],
+    fits: "Teams that grew on spreadsheets: nonprofits, agencies, clinics, sales teams",
+    pitch: "Your lists could become one clean record per customer, with checks that keep new mistakes out.",
+    keywords: ["duplicates", "duplicate", "clean up", "cleanup", "messy data", "data quality", "merge"],
+  },
+
   /* ---------- People ---------- */
   {
     key: "shifts",
@@ -264,10 +290,10 @@ export const PLAYS: Play[] = [
     key: "training",
     group: "people",
     area: "Training",
-    problem: "Slow onboarding",
+    problem: "Out-of-date training",
     service: "elearning",
-    before: "New staff shadow for weeks and ask the same questions",
-    after: "Role-based training people finish on their own",
+    before: "Slide decks and binders that lag behind how the work is done now, and weeks of shadowing",
+    after: "Role-based courses that stay current, with tracking",
     proof: "training-library",
     ai: false,
     signs: [
@@ -345,8 +371,6 @@ export const PLAYS: Play[] = [
     fits: "Program teams, grant-funded nonprofits, multi-location businesses",
     pitch: "The report you rebuild every week could update itself, with a private link for each person who needs it.",
     keywords: ["report", "reports", "reporting", "dashboard", "metrics", "kpi", "spreadsheet", "excel", "funders", "grant"],
-    featured: true,
-    screen: { shot: 0, caption: "A status dashboard that refreshes itself, for a public agency" },
   },
   {
     key: "status",
@@ -381,8 +405,25 @@ export const PLAYS: Play[] = [
     fits: "Healthcare and home care, childcare, contractors, transportation",
     pitch: "Expiring licenses and documents could flag themselves weeks ahead, instead of turning up at audit.",
     keywords: ["compliance", "audit", "license", "licenses", "certification", "expire", "renewal", "inspection", "state"],
-    featured: true,
-    screen: { shot: 0, caption: "Filing deadlines tracked on a home care agency's platform" },
+  },
+
+  {
+    key: "policies",
+    group: "oversight",
+    area: "Policies",
+    problem: "Policy changes nobody sees",
+    service: "web_app",
+    before: "A handbook sent once a year, with no record of who has read it",
+    after: "Sent once, signed by everyone, tracked by name",
+    ai: false,
+    signs: [
+      "Policies live in a shared drive or a binder",
+      "Acknowledgments signed on paper, if at all",
+      "Audits mean digging for proof of training",
+    ],
+    fits: "Care agencies, clinics, schools, nonprofits and other regulated teams",
+    pitch: "Every policy change could reach each person, get signed and show you who still hasn't.",
+    keywords: ["policy", "policies", "handbook", "acknowledgment", "acknowledgement", "sign-off", "audit"],
   },
 
   /* ---------- Growth ---------- */
@@ -428,6 +469,80 @@ export const PLAYS: Play[] = [
     fits: "Shops, makers, food businesses, service providers with packages",
     pitch: "Customers could order and pay online any time, not only when someone picks up the phone.",
     keywords: ["online store", "ecommerce", "e-commerce", "shop", "orders", "sell online", "online orders"],
+  },
+];
+
+/** One way we help, as the client would put it: shown on the home page beside a short before and after. */
+export interface Help {
+  key: string;
+  /** What the client gets, as a short phrase. */
+  title: string;
+  /** How, in a few words. */
+  line: string;
+  /** Where they are now. */
+  today: string;
+  /** What we do about it. */
+  help: string;
+  /** The project type Start a project opens with. */
+  service: ProjectType;
+  /** The plays it draws on. */
+  plays: string[];
+}
+
+export const HELPS: Help[] = [
+  {
+    key: "audit",
+    title: "Stay ready for an audit",
+    line: "Policies, training and renewals kept current and on record",
+    today: "Policies, certifications and training records are spread across folders, inboxes and binders.",
+    help: "We bring them into one place that sends updates, collects sign-offs and reminds people before anything expires.",
+    service: "web_app",
+    plays: ["policies", "reminders", "training"],
+  },
+  {
+    key: "onboard",
+    title: "Bring new people up to speed",
+    line: "Onboarding and training that run without you",
+    today: "Every new hire means the same forms, the same questions and weeks of shadowing.",
+    help: "We set up onboarding and training for each role, so new people learn how you work without pulling others off theirs.",
+    service: "elearning",
+    plays: ["training", "hiring"],
+  },
+  {
+    key: "hours",
+    title: "Get hours back every week",
+    line: "Less re-typing, chasing and paper",
+    today: "Details get typed into several tools, and paperwork gets chased by email.",
+    help: "We move your forms online and connect your tools, so information is entered once and goes where it's needed.",
+    service: "automation",
+    plays: ["intake", "connected", "timesheets"],
+  },
+  {
+    key: "numbers",
+    title: "Trust your numbers",
+    line: "Clean records and reports that stay current",
+    today: "Reports are rebuilt by hand from lists that don't agree.",
+    help: "We clean up your records and build dashboards that keep themselves up to date.",
+    service: "dashboard",
+    plays: ["cleanup", "reporting", "spending"],
+  },
+  {
+    key: "found",
+    title: "Be found and described correctly",
+    line: "Your site, listings and AI answers in step",
+    today: "Your website, email, listings and AI answers each say something a little different about you.",
+    help: "We bring everything onto one domain and keep the details consistent, so search engines and AI assistants get you right.",
+    service: "website",
+    plays: ["presence"],
+  },
+  {
+    key: "grow",
+    title: "Grow without adding admin",
+    line: "Software that takes on the extra work",
+    today: "More customers usually means more admin, more subscriptions and more people to manage it all.",
+    help: "We build software around how you already work, so you can take on more without the overhead growing with it.",
+    service: "web_app",
+    plays: ["outgrown", "updates", "booking"],
   },
 ];
 

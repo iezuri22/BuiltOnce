@@ -171,7 +171,7 @@ Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/
 
 The home page scrolls like any page, but each of its six sections fills the screen:
 - an overview
-- problems we solve
+- how we help
 - own your software
 - our work
 - working with us
@@ -181,7 +181,7 @@ The overview says plainly who we work with (small businesses, agencies and nonpr
 
 Behind the page is a live scene: a few thousand coloured points on a canvas fixed behind the sections. They move from one shape to the next as the page scrolls, tied to the scroll position.
 - Overview: a turning globe of the apps we've built, each shown by its icon on a coloured hub. Arcs join the hubs, and data travels along them and lights up each hub as it arrives. On wider screens one app with a screenshot at a time is spotlit with a card beside it, showing the screenshot and saying what the app does without naming it. Pointing at any app shows its card (without a picture if it has no screenshot we can publish) and holds the globe still, and clicking it opens the same preview as the home screen below. Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it.
-- Problems: a soft cloud of points behind a real screen from a past build. The problems light up in turn, each with the screen that fixed it (a screenshot from its proof project, captioned with what it is and the kind of team it was for, never the app's name), and pointing at one shows its screen. The featured problems and their screens are set in `src/content/efficiency.ts` (`featured` and `screen`).
+- How we help: a soft cloud of points behind six ways we help, put the way a client would ask for them. Each lights up in turn with a short before and after beside it ("Today" and "How we help"), and pointing at one shows its own. They are `HELPS` in `src/content/efficiency.ts`; each draws on a few of the problems below and links to a start for the right kind of project.
 - Own your software: five rented apps in their own colours, which merge into one platform after a few seconds on the section
 - Our work: a wave of points under the home screen of apps
 - Working with us: three orbits round one centre, named for the roles on a team
@@ -195,7 +195,7 @@ The public site and client portal are set in Hanken Grotesk. The home page is de
 
 ## Problems we solve
 
-The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`, grouped by part of the business (sales, customers, operations, people, money, oversight, growth). Each one has the problem as a client would name it, how it feels now, the fix, the kind of project that fixes it (preselected when someone clicks the card) and, when there is one, a similar past project. The public site never names that project next to a problem, so each fix reads as built for the client; outreach drafts and the Plays tab use it as experience to point to. `featured: true` puts it on the home page: six of them, each from a different group. Services lists them all by group. The same list is the Plays tab in Admin → Marketing. On the slide after the problems on the home page (and after "What we build" on Services), **Own your software** sets one platform the client owns against a stack of apps billed per seat each month (`RENTED` in `src/routes/public.tsx`; `OwnCompare` draws the bill on Services); the opening slide, the platforms service card, the Services pricing list and Claude's business context all carry the same point. It never shows prices.
+The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`, grouped by part of the business (sales, customers, operations, people, money, oversight, growth). Each one has the problem as a client would name it, how it feels now, the fix, the kind of project that fixes it (preselected when someone clicks the card) and, when there is one, a similar past project. The public site never names that project next to a problem, so each fix reads as built for the client; outreach drafts and the Plays tab use it as experience to point to. The home page leads with `HELPS` instead: six broad ways we help, each drawing on a few of these. Services lists them all by group. The same list is the Plays tab in Admin → Marketing. On the slide after the problems on the home page (and after "What we build" on Services), **Own your software** sets one platform the client owns against a stack of apps billed per seat each month (`RENTED` in `src/routes/public.tsx`; `OwnCompare` draws the bill on Services); the opening slide, the platforms service card, the Services pricing list and Claude's business context all carry the same point. It never shows prices.
 
 ## Claude
 

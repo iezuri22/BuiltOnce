@@ -336,7 +336,7 @@ try {
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   await pub.goto(BASE + "/");
-  check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
+  check((await pub.locator("#problems .problem").count()) === 6, "home leads with six ways we help");
   const field = JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field"));
   check(
     (await pub.locator(".show-canvas").isVisible()) &&
@@ -371,13 +371,13 @@ try {
   check(await pub.locator("#app-sheet").evaluate((d) => d.open), "clicking an app on the globe opens its preview");
   await pub.keyboard.press("Escape");
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
-  check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems each name a different area of work");
+  check(new Set(await pub.locator("#problems .problem-title").allTextContents()).size === 6, "each way we help is different");
   check(
-    (await pub.locator("#problems .problem-shot").count()) === 6 &&
-      (await pub.locator("#problems .problem-shot img").evaluateAll((imgs) => imgs.every((i) => /^\/img\/work\//.test(i.getAttribute("src")) && i.alt.length > 0))) &&
-      (await pub.locator("#problems .problem-shot.is-on").count()) === 1 &&
-      !/VitalTouch|Follow-Up|War Room/.test(await pub.locator("#problems .problem-shots").textContent()),
-    "each home problem has a real screen from a past build, without naming the app",
+    (await pub.locator("#problems .problem-brief").count()) === 6 &&
+      (await pub.locator("#problems .problem-brief.is-on").count()) === 1 &&
+      (await pub.locator("#problems .problem-brief").evaluateAll((els) => els.every((el) => el.querySelectorAll("p").length === 4))) &&
+      !/VitalTouch|Follow-Up|War Room/.test(await pub.locator("#problems .problem-briefs").textContent()),
+    "each way we help has a before and after, one shown at a time, naming no app",
   );
   check(
     (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").textContent()),
@@ -409,8 +409,8 @@ try {
   await pub.hover("#problems .problem:nth-child(3) .problem-link");
   check(
     (await pub.locator("#problems .problem:nth-child(3)").evaluate((el) => el.classList.contains("is-lit"))) &&
-      (await pub.locator("#problems .problem-shot:nth-child(3)").evaluate((el) => el.classList.contains("is-on"))),
-    "pointing at a problem lights it up and shows its screen",
+      (await pub.locator("#problems .problem-brief:nth-child(3)").evaluate((el) => el.classList.contains("is-on"))),
+    "pointing at a way we help lights it up and shows its before and after",
   );
   await pub.evaluate(() => document.getElementById("proof").scrollIntoView({ behavior: "instant" }));
   check(await reach("proof"), "the scene follows the page to the work");
@@ -430,7 +430,7 @@ try {
   await pub.click("#talk a[href='/start?type=process_audit']");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
-  check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
+  check((await pub.locator("#problems .problem").count()) === 24 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
   check((await pub.locator("#own .own-bill-lines li").count()) === 5, "services also shows owning a platform against renting per-seat apps");
   await pub.click("#problem-reporting .problem-link");
   check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
