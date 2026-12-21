@@ -738,23 +738,23 @@ strong {
   }
 }
 
-/* An app's preview, opened from its icon: a short brief on a plain charcoal surface; blue is kept for the main button. */
+/* An app's preview, opened from its icon: a short brief on the site's light surface, so it stands apart from the navy page. */
 .app-sheet {
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 0;
   border-radius: 12px;
-  background: #141518;
-  color: #ececee;
-  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 40px 100px rgba(2, 6, 20, 0.45);
 }
 
 .app-sheet::backdrop {
-  background: rgba(0, 0, 0, 0.66);
-  backdrop-filter: blur(8px) saturate(0.4);
+  background: rgba(4, 9, 26, 0.55);
+  backdrop-filter: blur(8px);
 }
 
 .app-sheet[open]::backdrop {
@@ -781,16 +781,16 @@ html:has(.app-sheet[open]) {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: transparent;
-  color: #ececee;
+  color: var(--text);
   cursor: pointer;
 }
 
 .sheet-close:hover {
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line-2);
+  background: var(--surface-2);
 }
 
 .sheet-body {
@@ -817,7 +817,7 @@ html:has(.app-sheet[open]) {
   align-items: center;
   gap: 4px 14px;
   margin: 0;
-  color: #8d9098;
+  color: var(--muted);
   font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -828,7 +828,7 @@ html:has(.app-sheet[open]) {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #c3c5cb;
+  color: var(--text);
 }
 
 .sheet-status::before {
@@ -836,18 +836,18 @@ html:has(.app-sheet[open]) {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #34c37a;
+  background: #22a559;
 }
 
 .sheet-status.is-building::before {
-  background: #8d9098;
+  background: var(--line-2);
 }
 
 /* Scoped to the sheet so the home page's section headings never reach it. */
 .app-sheet .sheet-title {
   max-width: 30ch;
   margin: 18px 0 0;
-  color: #fff;
+  color: var(--text);
   font-size: clamp(1.35rem, 2.2vw, 1.6rem);
   font-weight: 500;
   line-height: 1.25;
@@ -858,9 +858,9 @@ html:has(.app-sheet[open]) {
 .app-sheet .media {
   aspect-ratio: 16 / 9;
   margin-top: 24px;
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--line);
   border-radius: 8px;
-  background: #1e1f23;
+  background: var(--surface-2);
 }
 
 .sheet-facts {
@@ -872,12 +872,12 @@ html:has(.app-sheet[open]) {
   grid-template-columns: 128px minmax(0, 1fr);
   gap: 16px;
   padding: 16px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--line);
 }
 
 .sheet-facts dt {
   padding-top: 3px;
-  color: #8d9098;
+  color: var(--muted);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -886,7 +886,7 @@ html:has(.app-sheet[open]) {
 
 .sheet-facts dd {
   margin: 0;
-  color: #ececee;
+  color: var(--text);
   font-size: 0.95rem;
   line-height: 1.55;
 }
@@ -897,7 +897,7 @@ html:has(.app-sheet[open]) {
   margin: 0;
   padding: 0;
   list-style: none;
-  color: #c3c5cb;
+  color: var(--muted);
 }
 
 .sheet-actions {
@@ -905,23 +905,11 @@ html:has(.app-sheet[open]) {
   flex-wrap: wrap;
   gap: 12px;
   padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--line);
 }
 
 .app-sheet .btn {
   min-height: 46px;
-}
-
-.app-sheet .btn.btn-ghost {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: transparent;
-  color: #fff;
-}
-
-.app-sheet .btn.btn-ghost:hover {
-  border-color: #fff;
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
 }
 
 .hs-dock {
