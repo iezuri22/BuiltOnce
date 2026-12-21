@@ -10,7 +10,6 @@ import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../l
 import { isProjectType } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
-import { CONCEPTS, MockTemplates, hasMock } from "../views/mockups";
 import { ProjectFields, formValues } from "../views/project-form";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 
@@ -174,15 +173,23 @@ function TierCards({ showPrices, tiers }: { showPrices: boolean; tiers: AppEnv["
 
 /* ---------------- Home ---------------- */
 
-/** Home-screen labels are short, like real app names under their icons. */
-const SHORT_NAMES: Record<string, string> = {
-  "vitaltouch-ops": "VitalTouch Ops",
-  "please-follow-up": "Follow-Up",
-  "program-dashboards": "Dashboards",
-  "status-reporting": "Status Reports",
-  "vitaltouch-field": "VT Field",
-  "vitaltouch-website": "VitalTouch Web",
-  "training-library": "Trainings",
+/** Home-screen labels: what each app does in a few words, in place of its name. */
+const DOES: Record<string, string> = {
+  "vitaltouch-ops": "Care agency ops",
+  "please-follow-up": "Lead follow-ups",
+  iby: "Meals & workouts",
+  "war-room": "Meetings to tasks",
+  "ez-reader": "Study reader",
+  "program-dashboards": "Status dashboards",
+  "status-reporting": "Weekly reports",
+  "apply-yourself": "Job search",
+  "vitaltouch-field": "Referral CRM",
+  "vitaltouch-website": "Care agency site",
+  burnout: "Screen-time lock",
+  ringleader: "Meeting alarms",
+  "ez-voter": "Ballot guide",
+  ledger: "Personal finance",
+  "training-library": "Staff training",
 };
 
 const GLYPHS = {
@@ -300,7 +307,7 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
           <li>
             <a class="hs-app" href={`/work/${p.slug}`} data-tip={p.tagline} data-app={p.slug}>
               <img src={p.icon ?? ""} alt="" width="64" height="64" loading="lazy" decoding="async" />
-              <span class="hs-name">{SHORT_NAMES[p.slug] ?? p.name}</span>
+              <span class="hs-name">{DOES[p.slug] ?? p.category}</span>
               <span class="sr-only">: {p.tagline}</span>
             </a>
           </li>
@@ -547,7 +554,7 @@ function ServiceCards() {
                 {proof.map((item) => (
                   <a href={`/work/${item.slug}`}>
                     {item.icon && <img src={item.icon} alt="" width="22" height="22" loading="lazy" decoding="async" />}
-                    {SHORT_NAMES[item.slug] ?? item.name}
+                    {DOES[item.slug] ?? item.category}
                   </a>
                 ))}
               </div>
@@ -788,21 +795,20 @@ function proj(x,y,z,o){var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx
 var sprites=RGB.map(function(c){var s=document.createElement("canvas");s.width=s.height=32;var g=s.getContext("2d"),gr=g.createRadialGradient(16,16,0,16,16,16),m=c.join(",");
 gr.addColorStop(0,"rgba(255,255,255,0.9)");gr.addColorStop(0.22,"rgba("+m+",0.55)");gr.addColorStop(1,"rgba("+m+",0)");g.fillStyle=gr;g.fillRect(0,0,32,32);return s;});
 var bins=[];for(var b0=0;b0<NP*BINS;b0++)bins.push([]);
-/* The apps on the globe. Each icon sits on its hub, turning with the globe and fading round the back. One at a time is
-   spotlit with a card beside it; pointing at an icon spotlights it and stops the globe, and a click opens its preview. */
-var root=document.documentElement,NS2="http://www.w3.org/2000/svg",appEls=work.map(function(w,k){var el=document.createElement("span");el.className="field-app"+(w.glyph?" is-idea":"");el.style.setProperty("--c","rgb("+RGB[hubs[k].c].join(",")+")");
-if(w.glyph){var sv=document.createElementNS(NS2,"svg"),pa=document.createElementNS(NS2,"path");sv.setAttribute("viewBox","0 0 24 24");pa.setAttribute("d",w.glyph);sv.appendChild(pa);el.appendChild(sv);}
-else{var im=document.createElement("img");im.src=w.icon;im.alt="";im.decoding="async";el.appendChild(im);}labels.appendChild(el);return el;});
+/* The apps on the globe. Each icon sits on its hub, turning with the globe and fading round the back. One app with a
+   screenshot at a time is spotlit with a card beside it; pointing at any icon spotlights it and stops the globe, and a
+   click opens its preview. */
+var root=document.documentElement,appEls=work.map(function(w,k){var el=document.createElement("span");el.className="field-app";el.style.setProperty("--c","rgb("+RGB[hubs[k].c].join(",")+")");
+var im=document.createElement("img");im.src=w.icon;im.alt="";im.decoding="async";el.appendChild(im);labels.appendChild(el);return el;});
 function mk(tag,cls,parent){var el=document.createElement(tag);if(cls)el.className=cls;parent.appendChild(el);return el;}
-var card=mk("div","field-card",labels),cShot=mk("div","field-card-shot",card),cFlag=mk("span","field-card-flag",card),cBody=mk("div","field-card-body",card),cCat=mk("span","field-card-cat",cBody),cName=mk("b","",cBody),cGo=mk("span","field-card-go",cBody),flags=data.flags||[];
+var card=mk("div","field-card",labels),cShot=mk("div","field-card-shot",card),cBody=mk("div","field-card-body",card),cCat=mk("span","field-card-cat",cBody),cName=mk("b","",cBody),cGo=mk("span","field-card-go",cBody);
 var ax=new Float32Array(NH),ay=new Float32Array(NH),ar2=new Float32Array(NH),af=new Float32Array(NH),seen=new Float64Array(NH);
 var spot=-1,spotAt=0,hov=-1,lastHov=-1,hold=1,live=false,cardK=-1,cardH=0,cardX=0,cardY=0,cardW=300,cardOn=false,swapAt=0,textR=0,hdr=64,IS=46,ptrT=null;
 var mainEl=document.querySelector(".slide-cover .slide-main"),hdEl=document.querySelector(".site-header");
-/* The card shows the inside of the app: a real screenshot where we can publish one, otherwise a drawn screen. */
-function fill(k){var w=work[k]||{};cardK=k;card.style.setProperty("--c","rgb("+RGB[hubs[k].c].join(",")+")");cCat.textContent=w.cat||"";cName.textContent=w.tagline||"";cGo.textContent=(w.href?data.idea:data.open)||"";
-cShot.className="field-card-shot";cShot.textContent="";
-if(w.shot){var im=document.createElement("img");im.alt="";im.decoding="async";im.src=w.shot;cShot.appendChild(im);cShot.classList.add(w.frame==="phone"?"is-phone":"is-browser");cFlag.textContent=flags[0]||"";}
-else{var tp=document.getElementById("mock-"+w.slug);if(tp&&tp.content)cShot.appendChild(tp.content.cloneNode(true));cFlag.textContent=(w.href?flags[2]:flags[1])||"";}
+/* The card says what the app does, over a real screenshot of it where we can publish one. */
+function fill(k){var w=work[k]||{};cardK=k;card.style.setProperty("--c","rgb("+RGB[hubs[k].c].join(",")+")");cCat.textContent=w.cat||"";cName.textContent=w.tagline||"";cGo.textContent=data.open||"";
+cShot.className="field-card-shot"+(w.frame==="phone"?" is-phone":"");cShot.textContent="";cShot.hidden=!w.shot;
+if(w.shot){var im=document.createElement("img");im.alt="";im.decoding="async";im.src=w.shot;cShot.appendChild(im);}
 cardH=0;}
 /* Where the card goes: beside the app, on the side away from the text, or above or below it when the app is
    pointed at and there is no room beside it. [left, top, side], side 1 right, -1 left, 0 above or below. */
@@ -812,7 +818,7 @@ if(X>=CX){if(L1>=lo){l=L1;sd=-1;}else if(R1<=hi){l=R1;sd=1;}}else{if(R1<=hi){l=R
 var top;if(sd)top=Math.max(hdr+12,Math.min(Math.min(H-16,CY+Rp*1.1)-ch,Y-ch/2));
 else{if(!any||hi<lo)return null;l=Math.max(lo,Math.min(hi,X-cardW/2));top=Y-gap-ch;if(top<hdr+12){top=Y+gap;if(top+ch>H-8)return null;}}
 cpos[0]=l;cpos[1]=top;cpos[2]=sd;return cpos;}
-function nextSpot(){var best=-1,bs=1e18;for(var k=0;k<NH;k++){if(af[k]<0.85||k===spot||(wide&&!cardAt(k,false)))continue;if(seen[k]<bs){bs=seen[k];best=k;}}return best;}
+function nextSpot(){var best=-1,bs=1e18;for(var k=0;k<NH;k++){if(af[k]<0.85||k===spot||(wide&&(!work[k].shot||!cardAt(k,false))))continue;if(seen[k]<bs){bs=seen[k];best=k;}}return best;}
 function near(k,x,y,pad){var dx=x-ax[k],dy=y-ay[k],rr=ar2[k]+pad;return af[k]>=0.3&&dx*dx+dy*dy<=rr*rr;}
 function hit(x,y){if(hov>=0&&near(hov,x,y,20))return hov;var best=-1,bz=-1;for(var k=0;k<NH;k++){if(af[k]<0.4||!near(k,x,y,10))continue;if(af[k]>bz){bz=af[k];best=k;}}
 if(best<0&&cardOn&&x>=cardX&&x<=cardX+cardW&&y>=cardY&&y<=cardY+cardH)best=cardK;return best;}
@@ -906,7 +912,7 @@ r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEven
 /* Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it. */
 window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;ptrT=e.target;if(reduce&&!raf)raf=requestAnimationFrame(function(){raf=0;paint();});},{passive:true});
 document.addEventListener("click",function(e){if(e.defaultPrevented||e.button||!live||document.querySelector("dialog[open]")||interactive(e.target))return;var k=hit(e.clientX,e.clientY),w=work[k];if(!w)return;
-if(w.href){location.href=w.href;return;}var d=document.getElementById("app-sheet");if(d&&d.openApp&&d.openApp(w.slug,appEls[k].querySelector("img")))return;location.href="/work/"+w.slug;});
+var d=document.getElementById("app-sheet");if(d&&d.openApp&&d.openApp(w.slug,appEls[k].querySelector("img")))return;location.href="/work/"+w.slug;});
 /* The screenshots load once the page has, so a card never opens on an empty frame. */
 window.addEventListener("load",function(){if(!wide)return;work.forEach(function(w){if(w.shot){var im=new Image();im.decoding="async";im.src=w.shot;}});});
 window.addEventListener("mouseout",function(e){if(!e.relatedTarget){ptrX=ptrY=-9999;mx=my=0;}});
@@ -1143,28 +1149,23 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
 }
 
 /**
- * The apps on the opening globe: everything we've built that has an icon, with an idea for a business after every
- * third one. Each card says what the app does, not its name, over a screenshot where we can publish one and a drawn
- * screen from views/mockups where we can't.
+ * The apps on the opening globe: everything we've built that has an icon. Each card says what the app does, not its
+ * name, over a real screenshot of it where we can publish one.
  */
-const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).flatMap((p, i) => {
+const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).map((p) => {
   const shot = p.shots?.[0];
-  const real = { slug: p.slug, cat: p.category, tagline: p.tagline, icon: p.icon, shot: shot?.src, frame: shot?.frame };
-  const idea = i % 3 === 2 ? CONCEPTS[(i - 2) / 3] : undefined;
-  return idea ? [real, { slug: idea.slug, cat: idea.cat, tagline: idea.tagline, glyph: idea.glyph, href: `/start?type=${idea.type}` }] : [real];
+  return { slug: p.slug, cat: p.category, tagline: p.tagline, icon: p.icon, shot: shot?.src, frame: shot?.frame };
 });
 
 /** What the scene names: the apps on the globe, the six problem groups, the rented apps and the team's roles. */
 const FIELD_DATA = JSON.stringify({
   work: GLOBE_WORK,
   open: "Click to see the problem it solved",
-  idea: "Click to start one like it",
-  flags: ["Screenshot", "Mockup", "Idea"],
   groups: FEATURED.map((p) => PLAY_GROUPS.find((g) => g.key === p.group)?.name ?? ""),
   apps: RENTED.map((app) => app.name),
   seat: "12 seats, billed monthly",
-  globe: "Apps we've built and ideas for yours",
-  globeSub: "Point at any app to look inside",
+  globe: "Apps we've built",
+  globeSub: "Point at any app to see what it does",
   platform: "Your platform",
   platformSub: "One login, one database",
   roles: ["Strategy", "Design", "Build", "Testing"],
@@ -1182,7 +1183,6 @@ publicRoutes.get("/", (c) => {
         <TeamSlide />
         <CloseSlide email={s.contact_email} business={s.business_name} owner={s.owner_name} />
         <canvas class="show-canvas" aria-hidden="true" data-field={FIELD_DATA} />
-        <MockTemplates />
       </div>
       <script>{raw(SHOW_JS)}</script>
       <script>{raw(FIELD_JS)}</script>

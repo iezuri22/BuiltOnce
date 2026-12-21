@@ -328,17 +328,20 @@ try {
   await pub.goto(BASE + "/");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
   const field = JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field"));
-  const built = field.work.filter((w) => !w.href);
   check(
     (await pub.locator(".show-canvas").isVisible()) &&
-      built.length === (await pub.locator("#proof .hs-app").count()) &&
-      field.work.length - built.length >= 3 &&
+      field.work.length === (await pub.locator("#proof .hs-app").count()) &&
       (await pub.locator(".field-app").count()) === field.work.length,
-    "the cover globe holds every app we've built, plus ideas for apps we could build",
+    "the cover globe holds every app we've built",
   );
   check(
-    (await pub.evaluate((work) => work.every((w) => !w.name && w.tagline && (w.shot || document.getElementById("mock-" + w.slug))), field.work)),
-    "every app on the globe shows its inside and says what it does, not its name",
+    field.work.every((w) => !w.name && w.tagline) && field.work.filter((w) => w.shot).length >= 4,
+    "the globe says what each app does, not its name, and shows real screenshots",
+  );
+  const labels = await pub.locator("#proof .hs-name").allTextContents();
+  check(
+    labels.length === field.work.length && !labels.some((t) => /VitalTouch|Ringleader|Ledger|War Room|Follow-Up/.test(t)),
+    "the home screen labels each app by what it does",
   );
   await pub.mouse.move(200, 300);
   await pub.waitForTimeout(2500);
@@ -353,7 +356,7 @@ try {
   });
   await pub.mouse.move(onGlobe.x, onGlobe.y, { steps: 6 });
   await pub.waitForFunction(() => document.querySelector(".field-card.is-on"), null, { timeout: 4000 }).catch(() => {});
-  check((await pub.locator(".field-card.is-on .field-card-shot > *").count()) > 0, "pointing at an app on the globe shows a card with the inside of the app");
+  check((await pub.locator(".field-card.is-on b").count()) === 1, "pointing at an app on the globe shows a card saying what it does");
   await pub.mouse.click(onGlobe.x, onGlobe.y);
   check(await pub.locator("#app-sheet").evaluate((d) => d.open), "clicking an app on the globe opens its preview");
   await pub.keyboard.press("Escape");
