@@ -540,7 +540,7 @@ function ServiceCards() {
           return item ? [item] : [];
         });
         return (
-          <li class={wideLast && i === list.length - 1 ? "svc svc-wide" : "svc"}>
+          <li class={wideLast && i === list.length - 1 ? "svc svc-wide" : "svc"} id={svc.key}>
             <div class="svc-main">
               <span class={`svc-icon svc-${svc.key}`}>
                 <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
@@ -872,16 +872,30 @@ size();if(reduce)paint();else start();
 })();`;
 
 /** Slide 1: what we do, over a turning sphere of the parts of a business. */
+/** The cover's list of what we build, in short: [service key, label]. Each links to that service on /services. */
+const COVER_BUILD = [
+  ["web_app", "Platforms & portals"],
+  ["mobile_app", "Mobile apps"],
+  ["dashboard", "Dashboards"],
+  ["automation", "Automations"],
+  ["ai_tool", "AI tools"],
+  ["elearning", "Training platforms"],
+  ["website", "Websites"],
+] as const;
+
+/** The scene's colours, so the list matches the globe: teal, violet, pink, green, sky, indigo, blue. */
+const BUILD_COLOURS = ["#2dd4bf", "#a78bfa", "#f472b6", "#4ade80", "#38bdf8", "#818cf8", "#7896ff"];
+
 function CoverSlide() {
   return (
     <Slide id="intro" class="slide-cover">
       <div class="wrap slide-body">
         <div class="slide-main">
-          <p class="kicker">Custom software and process consulting</p>
+          <p class="kicker">Software studio and process consulting</p>
           <h1>
-            <Words text="The software your business runs on" />
+            <Words text="Custom software for your business" />
           </h1>
-          <p class="lead">We design and build it around how your team works, and it's yours to keep.</p>
+          <p class="lead">We design and build the apps, portals and dashboards your team uses every day, around how you already work. You own all of it.</p>
           <div class="hero-actions">
             <a href="/start" class="btn">
               Start a project
@@ -890,7 +904,19 @@ function CoverSlide() {
               Book a process review
             </a>
           </div>
-          <p class="cover-note">Built for a home care agency, a public agency, a consulting firm and more.</p>
+          <div class="cover-build">
+            <p>What we build</p>
+            <ul>
+              {COVER_BUILD.map(([key, label], i) => (
+                <li style={`--c:${BUILD_COLOURS[i % BUILD_COLOURS.length]}`}>
+                  <a href={`/services#${key}`}>
+                    <Glyph d={SERVICE_GLYPHS[key]} />
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
       <a href="#problems" class="scroll-cue">
@@ -912,7 +938,7 @@ function ProblemsSlide() {
         <div class="slide-main">
           <Kicker id="problems" />
           <h2>
-            <Words text="Every part of the business" />
+            <Words text="Where we save your team time" />
           </h2>
           <ul class="problems problems-lines">
             {FEATURED.map((p) => (
@@ -975,9 +1001,9 @@ function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }
         <div class="slide-main">
           <Kicker id="proof" />
           <h2>
-            <Words text="Built to fit" />
+            <Words text="Apps we've built" />
           </h2>
-          <p class="lead">Each one designed around the people who use it. Tap an app to see the problem it solved.</p>
+          <p class="lead">For a home care agency, a public agency, a consulting firm and more. Tap an app to see the problem it solved.</p>
           {proof.length > 0 && (
             <ul class="proof" aria-label="By the numbers">
               {proof.map((p) => (
