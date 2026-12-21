@@ -4773,9 +4773,9 @@ input:disabled {
   }
 }
 
-/* ---------- Home: a slideshow over one live scene ----------
-   The home page is dark from top to bottom, with the header laid over it. Without the script the slides stack as an
-   ordinary page; with it (html.show-on) they sit on top of each other over the scene, and only the current one shows. */
+/* ---------- Home: full-screen sections over one live scene ----------
+   The home page is dark from top to bottom, with the header laid over it. Without the script the sections stack as
+   an ordinary page; with it (html.show-on) each fills the screen and scrolls over a scene fixed behind the page. */
 
 html.home-dark,
 .home-dark body {
@@ -4855,7 +4855,7 @@ html.home-dark,
   padding: 96px 0;
 }
 
-.home-dark main > .show > .slide:first-child .slide-inner {
+html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   padding-top: 168px;
 }
 
@@ -5012,7 +5012,7 @@ html.home-dark,
   left: 0;
   width: 0;
   height: 2px;
-  background: #9fb4ff;
+  background: var(--c, #9fb4ff);
   transition: width 0.6s var(--ease);
 }
 
@@ -5024,7 +5024,7 @@ html.home-dark,
 .problems-lines .problem-group {
   grid-row: span 2;
   margin: 2px 0 0;
-  color: #b4c4ff;
+  color: var(--c, #b4c4ff);
   font-size: 0.92rem;
   font-weight: 600;
 }
@@ -5193,52 +5193,59 @@ html.home-dark,
   color: inherit;
 }
 
-/* The scene and the slide footer only appear with the show. */
+/* The scene and the scroll cue only appear with the script. */
 .show-canvas,
-.show-nav {
+.scroll-cue {
   display: none;
 }
 
-/* ---- The show ---- */
-
-html.show-on,
-html.show-on body {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
+/* ---- Scrolling over the scene ---- */
 
 html.show-on .site-footer {
   display: none;
 }
 
+/* The header stays at the top; once the page moves it gains a dark glass backing. */
+.show-on .site-header {
+  position: fixed;
+  top: 0;
+  z-index: 40;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+
+html.show-on.is-scrolled .site-header {
+  background: rgba(8, 18, 44, 0.78);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
 .show-on .show {
+  position: relative;
+}
+
+/* The scene is fixed behind the page, with soft coloured light at its edges. */
+.show-on .show-canvas {
   position: fixed;
   inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  background:
-    radial-gradient(55% 75% at 74% 50%, rgba(30, 66, 210, 0.24), transparent 70%),
-    radial-gradient(90% 80% at 0% 100%, rgba(3, 8, 22, 0.7), transparent 65%),
-    var(--navy);
-}
-
-.show-on .site-header {
-  z-index: 40;
-}
-
-.show-on .show-canvas {
-  position: absolute;
-  inset: 0;
+  z-index: 0;
   display: block;
   width: 100%;
   height: 100%;
+  background:
+    radial-gradient(40% 55% at 92% 8%, rgba(139, 92, 246, 0.16), transparent 70%),
+    radial-gradient(45% 55% at 4% 96%, rgba(20, 184, 166, 0.12), transparent 70%),
+    radial-gradient(60% 70% at 70% 60%, rgba(30, 66, 210, 0.18), transparent 70%),
+    var(--navy);
 }
 
 /* Names on the scene: a ring on the point, a short line, then the name. Placed by the script. */
 .field-labels {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
 }
@@ -5264,7 +5271,8 @@ html.show-on .site-footer {
   left: 6px;
   width: 22px;
   height: 1px;
-  background: rgba(200, 214, 255, 0.55);
+  background: var(--c, rgba(200, 214, 255, 0.55));
+  opacity: 0.7;
 }
 
 .field-tag b,
@@ -5276,11 +5284,16 @@ html.show-on .site-footer {
 
 .field-tag b {
   font-weight: 600;
+  transition: color 0.3s ease;
 }
 
 .field-tag small {
-  color: #b4c4ff;
+  color: var(--c, #b4c4ff);
   font-size: 0.78rem;
+}
+
+.field-tag.is-lit b {
+  color: var(--c, #fff);
 }
 
 .field-tag.is-left::before {
@@ -5318,61 +5331,100 @@ html.show-on .site-footer {
 .field-tag.is-cap b {
   color: rgba(255, 255, 255, 0.82);
   font-size: 0.86rem;
-  transition: color 0.3s ease;
 }
 
 .field-tag.is-cap.is-lit b {
-  color: #fff;
+  color: var(--c, #fff);
 }
 
-/* Slides sit under the header, over the scene. The leaving one fades out; the arriving one fades in after it. */
+/* Each section fills the screen, its content centred below the header. */
 .show-on .slide {
-  position: absolute;
-  top: var(--header-h, 72px);
-  right: 0;
-  bottom: 0;
-  left: 0;
   z-index: 1;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    opacity 0.35s ease,
-    visibility 0s linear 0.35s;
-}
-
-.show-on .slide.is-active,
-.show-on .show:not(.has-active) > .slide:first-child {
-  visibility: visible;
-  opacity: 1;
-  transition:
-    opacity 0.45s ease 0.2s,
-    visibility 0s;
 }
 
 .show-on .slide-inner {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 100%;
-  padding: clamp(20px, 4vh, 56px) 0 calc(var(--nav-h, 72px) + clamp(16px, 3vh, 40px));
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(var(--header-h, 72px) + clamp(16px, 3vh, 40px)) 0 clamp(40px, 7vh, 88px);
 }
 
 .show-on .slide-body {
   width: 100%;
+  will-change: transform, opacity;
 }
 
 .show-on .slide-close .slide-inner {
-  padding-bottom: calc(var(--nav-h, 72px) + 12px);
+  padding-bottom: 28px;
 }
 
 .show-on .slide-close .slide-body {
   margin-block: auto;
 }
 
-/* Each slide's content rises in, in reading order, as the slide arrives; headings rise word by word. */
+/* The cue under the cover: a line with a light running down it. It goes once the page moves. */
+.show-on .scroll-cue {
+  position: absolute;
+  bottom: clamp(18px, 3.5vh, 36px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  translate: -50% 0;
+  transition:
+    opacity 0.4s ease,
+    color 0.2s ease;
+}
+
+.show-on .scroll-cue:hover {
+  color: #fff;
+}
+
+.scroll-cue i {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 44px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.scroll-cue i::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 16px;
+  background: #fff;
+  animation: scroll-cue 2.2s var(--ease) infinite;
+}
+
+@keyframes scroll-cue {
+  from {
+    translate: 0 -16px;
+  }
+
+  to {
+    translate: 0 44px;
+  }
+}
+
+html.is-scrolled .scroll-cue {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Each section's content rises in, in reading order, as it comes into view; headings rise word by word. */
 .show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
   opacity: 0;
   translate: 0 18px;
@@ -5381,10 +5433,10 @@ html.show-on .site-footer {
     translate 0.8s var(--ease);
 }
 
-.show-on .slide.is-active :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
+.show-on .slide.is-seen :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
   opacity: 1;
   translate: none;
-  transition-delay: calc(var(--d, 0) * 70ms + 380ms);
+  transition-delay: calc(var(--d, 0) * 70ms + 200ms);
 }
 
 .slide-main > :nth-child(3) {
@@ -5434,212 +5486,14 @@ html.show-on .site-footer {
   transition: translate 0.5s ease;
 }
 
-.show-on .slide.is-active .w > span {
+.show-on .slide.is-seen .w > span {
   translate: none;
-  transition: translate 1s var(--ease) calc(var(--i, 0) * 75ms + 300ms);
-}
-
-/* The slide footer: a tab per slide whose line fills while the show plays, then the counter and the controls. */
-.show-on .show-nav {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 30;
-  display: block;
-  padding-top: 26px;
-  background: linear-gradient(to top, rgba(6, 13, 33, 0.94) 45%, rgba(6, 13, 33, 0));
-  color: #fff;
-}
-
-.show-nav-inner {
-  display: flex;
-  align-items: center;
-  gap: 40px;
-}
-
-.show-tabs {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.show-tabs a {
-  display: grid;
-  gap: 14px;
-  padding-bottom: 22px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.show-bar {
-  position: relative;
-  display: block;
-  height: 2px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.show-bar i {
-  position: absolute;
-  inset: 0;
-  background: #fff;
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-}
-
-.show-tabs a.is-past .show-bar i {
-  transform: scaleX(1);
-  opacity: 0.4;
-}
-
-.show-tabs a[aria-current] .show-bar i {
-  transform: scaleX(1);
-}
-
-.show-nav.is-playing .show-tabs a[aria-current] .show-bar i {
-  animation: show-fill 8s linear both;
-}
-
-.show-nav.is-held .show-tabs a[aria-current] .show-bar i {
-  animation-play-state: paused;
-}
-
-@keyframes show-fill {
-  from {
-    transform: scaleX(0);
-  }
-
-  to {
-    transform: scaleX(1);
-  }
-}
-
-.show-tab-text {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  opacity: 0.68;
-  transition: opacity 0.2s;
-}
-
-.show-tabs a:hover .show-tab-text,
-.show-tabs a[aria-current] .show-tab-text {
-  opacity: 1;
-}
-
-.show-num {
-  font-variant-numeric: tabular-nums;
-}
-
-.show-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.show-ctrls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 8px;
-}
-
-.show-count {
-  margin: 0 10px 0 0;
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
-}
-
-.show-count b {
-  font-weight: 700;
-}
-
-.show-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 50%;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.show-btn:hover:not(:disabled) {
-  border-color: #fff;
-}
-
-.show-btn:focus-visible {
-  outline-color: #fff;
-}
-
-.show-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.show-btn svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.show-play .icon-play {
-  display: none;
-  fill: currentColor;
-  stroke: none;
-}
-
-.show-play.is-stopped .icon-pause {
-  display: none;
-}
-
-.show-play.is-stopped .icon-play {
-  display: inline;
+  transition: translate 1s var(--ease) calc(var(--i, 0) * 75ms + 150ms);
 }
 
 @media (max-width: 1080px) {
-  .show-nav-inner {
-    gap: 24px;
-  }
-
   .proof-grid.slide-body {
     gap: 40px;
-  }
-}
-
-@media (max-width: 900px) {
-  .show-tab-text {
-    display: none;
-  }
-
-  .show-tabs {
-    gap: 0 6px;
-  }
-
-  .show-tabs a {
-    min-height: 44px;
-    padding: 0;
-  }
-
-  .show-ctrls {
-    padding: 10px 0 12px;
   }
 }
 
@@ -5648,18 +5502,26 @@ html.show-on .site-footer {
     padding: 64px 0;
   }
 
-  .home-dark main > .show > .slide:first-child .slide-inner {
+  html:not(.show-on) main > .show > .slide:first-child .slide-inner {
     padding-top: 120px;
   }
 
-  /* On a phone a short slide's text sits low, leaving the scene the space above it. */
+  /* On a phone a short section's text sits low, leaving the scene the space above it. */
   .show-on .slide-inner {
     justify-content: flex-end;
-    padding: 24px 0 calc(var(--nav-h, 64px) + 24px);
+    padding: calc(var(--header-h, 64px) + 24px) 0 44px;
+  }
+
+  .show-on .slide-close .slide-inner {
+    padding-bottom: 24px;
   }
 
   .show-on .slide-close .slide-body {
     margin-block: 0;
+  }
+
+  .show-on .scroll-cue {
+    display: none;
   }
 
   .problems-lines .problem-link {
@@ -5693,18 +5555,9 @@ html.show-on .site-footer {
   .close-base {
     margin-top: 40px;
   }
-
-  .show-count {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .show-on .slide,
-  .show-on .slide.is-active {
-    transition: none;
-  }
-
   .show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen),
   .show-on .slide .w > span {
     opacity: 1;
@@ -5712,7 +5565,12 @@ html.show-on .site-footer {
     transition: none;
   }
 
-  .problems-lines .problem-link::before {
+  .problems-lines .problem-link::before,
+  .show-on .site-header {
     transition: none;
+  }
+
+  .scroll-cue i::after {
+    animation: none;
   }
 }

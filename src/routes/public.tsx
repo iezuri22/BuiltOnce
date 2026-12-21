@@ -103,6 +103,12 @@ const SCENE_NODES = [
   ["Scheduling", "0 open shifts"],
   ["Payroll", "Runs Friday"],
   ["Reports", "Live"],
+  ["Inventory", "1,240 items"],
+  ["Hiring", "3 in review"],
+  ["Training", "92% complete"],
+  ["Bookings", "18 today"],
+  ["Approvals", "2 waiting"],
+  ["Timesheets", "All in"],
 ];
 
 const PROCESS = [
@@ -588,7 +594,7 @@ function CtaBand({ email }: { email: string }) {
   );
 }
 
-/** The home page is a slideshow over one live scene: one full-screen slide at a time. [id, tab label] */
+/** The home page: six full-screen sections, scrolled in the ordinary way over one live scene. [id, label] */
 const SLIDES = [
   ["intro", "Overview"],
   ["problems", "Problems we solve"],
@@ -601,15 +607,8 @@ const SLIDES = [
 type SlideId = (typeof SLIDES)[number][0];
 
 function Slide({ id, class: cls, children }: { id: SlideId; class?: string; children: any }) {
-  const i = SLIDES.findIndex(([key]) => key === id);
   return (
-    <section
-      class={`slide${cls ? ` ${cls}` : ""}`}
-      id={id}
-      role="group"
-      aria-roledescription="slide"
-      aria-label={`${i + 1} of ${SLIDES.length}: ${SLIDES[i][1]}`}
-    >
+    <section class={`slide${cls ? ` ${cls}` : ""}`} id={id}>
       <div class="slide-inner">{children}</div>
     </section>
   );
@@ -642,258 +641,234 @@ function Words({ text }: { text: string }) {
   );
 }
 
-const ARROW_LEFT = "M15 5l-7 7 7 7";
-const ARROW_RIGHT = "M9 5l7 7-7 7";
-
-/** The deck's footer: a tab per slide (its line fills while the show plays), a counter, and previous, next and pause. */
-function ShowNav() {
-  return (
-    <nav class="show-nav" aria-label="Slides">
-      <div class="wrap show-nav-inner">
-        <ol class="show-tabs">
-          {SLIDES.map(([id, label], i) => (
-            <li>
-              <a href={`#${id}`} aria-current={i === 0 ? "true" : undefined}>
-                <span class="show-bar">
-                  <i />
-                </span>
-                <span class="show-tab-text">
-                  <span class="show-num">{String(i + 1).padStart(2, "0")}</span>
-                  <span class="show-label">{label}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ol>
-        <div class="show-ctrls">
-          <p class="show-count" aria-hidden="true">
-            <b>01</b> / {String(SLIDES.length).padStart(2, "0")}
-          </p>
-          <button type="button" class="show-btn show-prev" aria-label="Previous slide" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={ARROW_LEFT} />
-            </svg>
-          </button>
-          <button type="button" class="show-btn show-next" aria-label="Next slide">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={ARROW_RIGHT} />
-            </svg>
-          </button>
-          <button type="button" class="show-btn show-play" aria-label="Pause slideshow">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path class="icon-pause" d="M9 6v12M15 6v12" />
-              <path class="icon-play" d="M8 5.5v13l10.5-6.5z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-    </nav>
-  );
-}
-
-/** Runs the home slideshow. Without it the slides simply stack as a normal page.
- *  One slide shows at a time. Tabs, the arrow buttons, the arrow keys, Page Up/Down, space, the scroll wheel and a
- *  swipe move between them; a slide taller than the screen scrolls first. The show plays on its own (the current
- *  tab's line fills, then it moves on) until the visitor does anything, and stops on the last slide. The address
- *  follows the slide (/#own opens on it), each change is announced to the scene as a "slidechange" event, figures
- *  marked data-count count up as their slide arrives, and reduced motion turns the autoplay and the movement off. */
+/** Runs the home page's scrolling. Without it the sections simply stack as a normal page.
+ *  The page scrolls as any page does; each section fills the screen. As a section comes into view its content
+ *  rises in (and again each time it comes back), figures marked data-count count up, and the section on screen is
+ *  marked is-active and named in the address (/#own opens on it). A section scrolled up past the top fades and
+ *  lags a little behind. The scene reads show.scenePos, which runs from 0 to 5 as the page scrolls from the first
+ *  section to the last. Reduced motion keeps the reveals and drops the movement. */
 const SHOW_JS = `(function(){
-var show=document.getElementById("show"),nav=document.querySelector(".show-nav");if(!show||!nav)return;
-var root=document.documentElement,slides=[].slice.call(show.querySelectorAll(".slide")),n=slides.length;
-var tabs=[].slice.call(nav.querySelectorAll(".show-tabs a")),count=nav.querySelector(".show-count b"),prev=nav.querySelector(".show-prev"),next=nav.querySelector(".show-next"),play=nav.querySelector(".show-play");
-var status=document.getElementById("show-status"),header=document.querySelector(".site-header");
-var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,cur=-1,playing=false;
+var show=document.getElementById("show");if(!show)return;
+var root=document.documentElement,slides=[].slice.call(show.querySelectorAll(".slide")),n=slides.length;if(!n)return;
+var bodies=slides.map(function(s){return s.querySelector(".slide-body");}),header=document.querySelector(".site-header");
+var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,cur=-1,tops=[],hs=[],H=0,queued=false;
 root.classList.add("show-on");
 try{
-function size(){root.style.setProperty("--header-h",(header?header.offsetHeight:0)+"px");root.style.setProperty("--nav-h",nav.offsetHeight+"px");}
-size();window.addEventListener("resize",size);
+function clamp(v){return v<0?0:v>1?1:v;}
 function countUp(s){if(reduce)return;[].forEach.call(s.querySelectorAll("[data-count]"),function(el){var end=+el.getAttribute("data-count"),fin=el.getAttribute("data-text")||el.textContent,suf=fin.replace(/[0-9,.]/g,""),t0=0,run=el.run=(el.run||0)+1;el.textContent="0"+suf;
 function step(ts){if(el.run!==run)return;if(!t0)t0=ts;var p=Math.min(1,(ts-t0)/1500),v=1-Math.pow(2,-10*p);el.textContent=p<1?Math.round(end*v).toLocaleString("en-US")+suf:fin;if(p<1)requestAnimationFrame(step);}
 setTimeout(function(){requestAnimationFrame(step);},450);});}
-function index(id){for(var j=0;j<n;j++)if(slides[j].id===id)return j;return -1;}
-function setPlay(on){playing=on;nav.classList.toggle("is-playing",on);play.setAttribute("aria-label",on?"Pause slideshow":"Play slideshow");play.classList.toggle("is-stopped",!on);}
-function go(i,user){i=Math.max(0,Math.min(n-1,i));if(i===cur)return;
-slides.forEach(function(s,j){var on=j===i;s.classList.toggle("is-active",on);s.classList.toggle("is-before",j<i);
-if(on){s.removeAttribute("inert");s.removeAttribute("aria-hidden");}else{s.setAttribute("inert","");s.setAttribute("aria-hidden","true");}});
-tabs.forEach(function(a,j){if(j===i)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");a.classList.toggle("is-past",j<i);});
-count.textContent=(i<9?"0":"")+(i+1);prev.disabled=i===0;next.disabled=i===n-1;
-slides[i].scrollTop=0;cur=i;show.classList.add("has-active");countUp(slides[i]);
-try{show.dispatchEvent(new CustomEvent("slidechange",{detail:slides[i].id}));}catch(e){}
-try{history.replaceState(null,"",i?"#"+slides[i].id:location.pathname+location.search);}catch(e){}
-if(user){setPlay(false);if(status)status.textContent="Slide "+(i+1)+" of "+n+": "+tabs[i].querySelector(".show-label").textContent;}
-if(i===n-1)setPlay(false);}
-nav.addEventListener("animationend",function(e){if(e.animationName==="show-fill"&&playing)go(cur+1);});
-prev.addEventListener("click",function(){go(cur-1,true);});
-next.addEventListener("click",function(){go(cur+1,true);});
-play.addEventListener("click",function(){if(playing){setPlay(false);return;}if(cur===n-1)go(0);setPlay(true);});
-function hold(on){nav.classList.toggle("is-held",on);}
-nav.addEventListener("mouseenter",function(){hold(true);});nav.addEventListener("mouseleave",function(){hold(false);});
-document.addEventListener("visibilitychange",function(){hold(document.hidden);});
-["pointerdown","wheel","touchstart","keydown"].forEach(function(t){window.addEventListener(t,function(e){var el=e.target;if(playing&&!(el&&el.closest&&el.closest(".show-play")))setPlay(false);},{capture:true,passive:true});});
-document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;var j=index(a.getAttribute("href").slice(1));if(j<0)return;e.preventDefault();go(j,true);});
-window.addEventListener("hashchange",function(){var j=index(location.hash.slice(1));if(j>=0)go(j,true);});
-function room(s){return s.scrollHeight-s.clientHeight;}
-function nudge(dir,page){var s=slides[cur],r=room(s);if(dir>0?s.scrollTop<r-2:s.scrollTop>2){s.scrollBy({top:dir*(page?s.clientHeight*0.85:90),behavior:reduce?"auto":"smooth"});return;}go(cur+dir,true);}
-document.addEventListener("keydown",function(e){if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
-var t=e.target,k=e.key;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector("dialog[open]"))return;
-if(k===" "&&t&&/^(A|BUTTON|SUMMARY)$/.test(t.tagName))return;
-if(k==="ArrowRight"){e.preventDefault();go(cur+1,true);}else if(k==="ArrowLeft"){e.preventDefault();go(cur-1,true);}
-else if(k==="Home"){e.preventDefault();go(0,true);}else if(k==="End"){e.preventDefault();go(n-1,true);}
-else if(k==="ArrowDown"||k==="PageDown"||(k===" "&&!e.shiftKey)){e.preventDefault();nudge(1,k!=="ArrowDown");}
-else if(k==="ArrowUp"||k==="PageUp"||(k===" "&&e.shiftKey)){e.preventDefault();nudge(-1,k!=="ArrowUp");}});
-var lock=0,inner=0,last=0,acc=0;
-window.addEventListener("wheel",function(e){if(e.ctrlKey||document.querySelector("dialog[open]"))return;
-var now=Date.now(),s=slides[cur],ax=Math.abs(e.deltaX),ay=Math.abs(e.deltaY),d=ax>ay?e.deltaX:e.deltaY;
-if(ay>=ax&&show.contains(e.target)){var r=room(s);if((d>0&&s.scrollTop<r-1)||(d<0&&s.scrollTop>1)){inner=now;return;}}
-e.preventDefault();if(now-last>300)acc=0;last=now;
-if(now<lock){lock=Math.max(lock,now+220);return;}if(now-inner<450){inner=now;return;}
-acc+=d;if(Math.abs(acc)<28)return;go(cur+(acc>0?1:-1),true);acc=0;lock=now+900;},{passive:false});
-var tx=0,ty=0,top0=false,bot0=false,touching=false;
-show.addEventListener("touchstart",function(e){if(e.touches.length!==1){touching=false;return;}var p=e.touches[0],s=slides[cur];tx=p.clientX;ty=p.clientY;top0=s.scrollTop<=1;bot0=s.scrollTop>=room(s)-1;touching=true;},{passive:true});
-show.addEventListener("touchend",function(e){if(!touching)return;touching=false;var p=e.changedTouches[0],dx=p.clientX-tx,dy=p.clientY-ty,ax=Math.abs(dx),ay=Math.abs(dy),s=slides[cur];
-if(ax>50&&ax>ay*1.3){go(cur+(dx<0?1:-1),true);return;}
-if(ay>70&&ay>ax*1.3){if(dy<0&&bot0&&s.scrollTop>=room(s)-1)go(cur+1,true);else if(dy>0&&top0&&s.scrollTop<=1)go(cur-1,true);}},{passive:true});
-var start=index(location.hash.slice(1));go(start<0?0:start);
-setPlay(!reduce&&start<0);
+function measure(){H=window.innerHeight;root.style.setProperty("--header-h",(header?header.offsetHeight:0)+"px");var y=window.scrollY;
+tops=slides.map(function(s){return s.getBoundingClientRect().top+y;});hs=slides.map(function(s){return s.offsetHeight;});}
+function frame(){queued=false;var y=window.scrollY,i=0,pos=0;
+for(var j=0;j<n;j++){var s=slides[j],top=tops[j]-y,bot=top+hs[j];if(top<=H*0.5)i=j;
+if(top<H*0.8&&bot>H*0.2){if(!s.classList.contains("is-seen")){s.classList.add("is-seen");countUp(s);}}else if(top>=H||bot<=0)s.classList.remove("is-seen");
+if(j)pos+=clamp((y-(tops[j]-H*0.85))/(H*0.7));
+if(!reduce&&bodies[j]){var p=hs[j]<=H*1.05&&top<0?-top/H:0;bodies[j].style.opacity=p?(1-clamp((p-0.1)/0.7)*0.85).toFixed(3):"";bodies[j].style.transform=p?"translate3d(0,"+(p*H*0.14).toFixed(1)+"px,0)":"";}}
+show.scenePos=pos;root.classList.toggle("is-scrolled",y>8);
+if(i!==cur){var first=cur<0;cur=i;slides.forEach(function(s,j){s.classList.toggle("is-active",j===i);});
+if(!first)try{history.replaceState(null,"",i?"#"+slides[i].id:location.pathname+location.search);}catch(e){}}
+try{show.dispatchEvent(new Event("scenemove"));}catch(e){}}
+function queue(){if(!queued){queued=true;requestAnimationFrame(frame);}}
+function remeasure(){measure();queue();}
+window.addEventListener("scroll",queue,{passive:true});
+window.addEventListener("hashchange",function(){var j=slides.indexOf(document.getElementById(location.hash.slice(1)));if(j<0)return;measure();window.scrollTo({top:tops[j],behavior:reduce?"auto":"smooth"});});
+window.addEventListener("resize",remeasure);window.addEventListener("load",remeasure);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(remeasure);
+measure();
+var start=location.hash?document.getElementById(location.hash.slice(1)):null;
+if(start&&slides.indexOf(start)>0){root.style.scrollBehavior="auto";window.scrollTo(0,tops[slides.indexOf(start)]);root.style.scrollBehavior="";}
+frame();
 }catch(err){root.classList.remove("show-on");}
 })();`;
 
-/** The live scene behind the slides: about two thousand points drawn on a canvas, which flow into a new shape for
- *  each slide. A turning sphere of the parts of a business, six clusters that light up with the problem beside them,
- *  five rented apps that merge into one platform, a wave under the work, three orbits round one team, and a spiral
- *  for the close. It tilts with the mouse and the points move out of the pointer's way. The names it shows come from
+/** The live scene behind the page: a few thousand coloured points on a canvas fixed behind the sections, which move
+ *  from one shape to the next as the page scrolls. A turning globe of twelve named parts of a business, each with a
+ *  coloured hub and data travelling between them; six clusters that light up with the problem beside them; five
+ *  rented apps that merge into one platform; a wave under the work; three orbits round one team; and a spiral for
+ *  the close. It tilts with the mouse and the points move out of the pointer's way. The names it shows come from
  *  the canvas's data-field. Reduced motion draws each shape still; a hidden tab stops drawing. */
 const FIELD_JS = `(function(){
 var cv=document.querySelector(".show-canvas"),show=document.getElementById("show");if(!cv||!show||!cv.getContext)return;
 var ctx=cv.getContext("2d");if(!ctx)return;
 var data={};try{data=JSON.parse(cv.getAttribute("data-field")||"{}");}catch(e){}
 var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var slides=[].slice.call(show.querySelectorAll(".slide")),ids=slides.map(function(s){return s.id;}),NS=ids.length;if(!NS)return;
 var W=0,H=0,dpr=1,small=false,wide=true;
-var PAL=["rgba(120,150,255,","rgba(200,214,255,","rgba(255,255,255,","rgba(45,212,191,","rgba(167,139,250,","rgba(244,114,182,","rgba(74,222,128,","rgba(96,165,250,","rgba(70,110,255,"];
-var NP=PAL.length,BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
-var N=window.innerWidth<760?900:1900,NL=N<1000?120:220,NODES=[];
-var px=new Float32Array(N),py=new Float32Array(N),pz=new Float32Array(N),tx=new Float32Array(N),ty=new Float32Array(N),tz=new Float32Array(N);
-var rate=new Float32Array(N),ph=new Float32Array(N),sz=new Float32Array(N),col=new Uint8Array(N),ncol=new Uint8Array(N),cat=new Float64Array(N),grp=new Int8Array(N),lit=new Float32Array(N);
-var sx=new Float32Array(N),sy=new Float32Array(N),sa=new Float32Array(N);
-var now=performance.now(),state=null,stateAt=0,phase=0;
-for(var i=0;i<N;i++){var u=R()*2-1,a=R()*TAU,r=2.4+R()*1.8,q=Math.sqrt(1-u*u);px[i]=q*Math.cos(a)*r;py[i]=u*r;pz[i]=q*Math.sin(a)*r;
-rate[i]=1.1+R()*2.6;ph[i]=R()*TAU;sz[i]=R()<0.08?2.4:(R()<0.5?1.6:1.15);col[i]=ncol[i]=R()<0.7?0:1;grp[i]=-1;}
-while(NODES.length<NL){var pick=(R()*N)|0;if(NODES.indexOf(pick)<0)NODES.push(pick);}
+/* Colours: blue, pale blue, white, then teal, violet, pink, green, sky, deep blue and indigo for the parts of a business. */
+var RGB=[[120,150,255],[200,214,255],[255,255,255],[45,212,191],[167,139,250],[244,114,182],[74,222,128],[56,189,248],[70,110,255],[129,140,248]];
+var PAL=RGB.map(function(c){return "rgba("+c.join(",")+",";}),NP=PAL.length,HUES=[3,4,5,6,7,9],BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
+var N=window.innerWidth<760?1000:2400,NL=N<1200?130:260,NODES=[];
+var px=new Float32Array(N),py=new Float32Array(N),pz=new Float32Array(N),col=new Uint8Array(N),ph=new Float32Array(N),sz=new Float32Array(N),rate=new Float32Array(N),dl=new Float32Array(N);
+var ux=new Float32Array(N),uy=new Float32Array(N),uz=new Float32Array(N),lit=new Float32Array(N),sx=new Float32Array(N),sy=new Float32Array(N),sa=new Float32Array(N);
 function gauss(){return (R()+R()+R()-1.5)/1.5;}
 function clamp(v){return v<0?0:v>1?1:v;}
+function ease(v){return v*v*(3-2*v);}
 function sphere(k,n){var y=1-(k+0.5)/n*2,rr=Math.sqrt(1-y*y),th=k*2.399963;return [Math.cos(th)*rr,y,Math.sin(th)*rr];}
-function set(i,x,y,z,c,g){tx[i]=x;ty[i]=y;tz[i]=z;ncol[i]=c;cat[i]=now+180+R()*900;grp[i]=g;}
-function stagger(){for(var i=0;i<N;i++){cat[i]=now+180+R()*900;grp[i]=-1;}}
 function ring(k,n,rad){var a=k/n*TAU-PI/2;return [Math.cos(a)*rad,Math.sin(a)*rad];}
-var groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
-/* Each scene: where it sits (cx and cy as a share of the screen, s as a share of its shorter side), how it turns
-   (spin, tilt), whether its brightest points are joined up, and build(), which gives every point a place and a colour. */
-var S={
-intro:{cx:0.74,cy:0.5,s:0.3,spin:0.14,tilt:0.3,links:1,build:function(){for(var i=0;i<N;i++){var p=sphere(i,N),j=1+gauss()*0.012;set(i,p[0]*j,p[1]*j,p[2]*j,R()<0.82?0:(R()<0.5?1:8),-1);}}},
-problems:{cx:0.77,cy:0.5,s:0.28,spin:0,tilt:0,links:1,build:function(){for(var i=0;i<N;i++){if(i%9===4){set(i,gauss()*1.5,gauss()*1.2,gauss()*0.6,1,-1);continue;}
-var k=i%groups,c=ring(k,groups,0.8),rr=0.19*Math.cbrt(R()),u=R()*2-1,b=R()*TAU,q=Math.sqrt(1-u*u);set(i,c[0]+q*Math.cos(b)*rr,c[1]+u*rr,q*Math.sin(b)*rr,R()<0.75?0:1,k);}}},
-own:{cx:0.74,cy:0.5,s:0.3,spin:0,tilt:0,links:0,build:function(){for(var i=0;i<N;i++){if(i%4===3){set(i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1,-1);continue;}
-var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;set(i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,3+(k%5),k);}}},
-platform:{cx:0.74,cy:0.5,s:0.3,spin:0.22,tilt:1.05,links:1,build:function(){for(var i=0;i<N;i++){if(i%7===3){var p=sphere(i,N);set(i,p[0]*0.2,p[1]*0.2,p[2]*0.2,2,-1);continue;}
-var a=R()*TAU,b=R()*TAU,rr=0.66+0.16*Math.cos(b);set(i,Math.cos(a)*rr,Math.sin(b)*0.16,Math.sin(a)*rr,R()<0.7?0:(R()<0.6?1:8),-1);}}},
-proof:{cx:0.5,cy:0.86,s:0.5,spin:0,tilt:0.42,links:0,build:stagger},
-team:{cx:0.74,cy:0.5,s:0.29,spin:0.05,tilt:0.15,links:0,build:stagger},
-talk:{cx:0.78,cy:0.52,s:0.42,spin:0.1,tilt:1.08,links:0,build:function(){for(var i=0;i<N;i++){if(i%6===0){set(i,gauss()*0.12,gauss()*0.05,gauss()*0.12,2,-1);continue;}
-var arm=i%3,d=Math.pow(R(),0.75),a=arm/3*TAU+d*4.2+gauss()*0.28*(1-d*0.5),rr=0.08+d*0.95;set(i,Math.cos(a)*rr,gauss()*0.035,Math.sin(a)*rr,d<0.35?1:(R()<0.75?0:8),-1);}}}};
-function scene(){return S[state==="own"&&phase===1?"platform":state]||S.intro;}
-var view={cx:0.74,cy:0.5,s:0.3,tilt:0.3,spin:0.14,links:0},ry=0,mx=0,my=0,smx=0,smy=0,ptrX=-9999,ptrY=-9999,focus=-1,auto=-1,autoAt=0,last=0,raf=0,running=false;
-/* Links: a few hundred of the points are each joined to their two nearest neighbours in the shape they settle into. */
-var pairs=[];
-function link(){pairs=[];for(var a=0;a<NL;a++){var b1=1e9,b2=1e9,j1=-1,j2=-1,ia=NODES[a];for(var b=0;b<NL;b++){if(b===a)continue;var ib=NODES[b],dx=tx[ia]-tx[ib],dy=ty[ia]-ty[ib],dz=tz[ia]-tz[ib],d=dx*dx+dy*dy+dz*dz;
+for(var i=0;i<N;i++){var u=R()*2-1,a=R()*TAU,r=2.4+R()*1.8,q=Math.sqrt(1-u*u);px[i]=q*Math.cos(a)*r;py[i]=u*r;pz[i]=q*Math.sin(a)*r;
+rate[i]=3+R()*4;ph[i]=R()*TAU;dl[i]=R();sz[i]=R()<0.08?2.4:(R()<0.5?1.6:1.15);col[i]=R()<0.7?0:1;
+u=R()*2-1;a=R()*TAU;q=Math.sqrt(1-u*u);ux[i]=q*Math.cos(a);uy[i]=u;uz[i]=q*Math.sin(a);}
+while(NODES.length<NL){var pick=(R()*N)|0;if(NODES.indexOf(pick)<0)NODES.push(pick);}
+/* Every scene is worked out once as a shape: a place and a colour for each point. Scrolling between two sections
+   moves each point from one shape to the next, a little early or late, swinging out on the way. */
+function Shape(){return {x:new Float32Array(N),y:new Float32Array(N),z:new Float32Array(N),c:new Uint8Array(N),g:new Int8Array(N),pairs:[]};}
+function put(s,i,x,y,z,c,g){s.x[i]=x;s.y[i]=y;s.z[i]=z;s.c[i]=c;s.g[i]=g;}
+/* Links: a few hundred of the points are each joined to their two nearest neighbours in a shape. */
+function link(s){var pairs=[];for(var a=0;a<NL;a++){var b1=1e9,b2=1e9,j1=-1,j2=-1,ia=NODES[a];for(var b=0;b<NL;b++){if(b===a)continue;var ib=NODES[b],dx=s.x[ia]-s.x[ib],dy=s.y[ia]-s.y[ib],dz=s.z[ia]-s.z[ib],d=dx*dx+dy*dy+dz*dz;
 if(d<b1){b2=b1;j2=j1;b1=d;j1=b;}else if(d<b2){b2=d;j2=b;}}
-if(j1>a&&b1<0.09)pairs.push(ia,NODES[j1]);if(j2>a&&b2<0.09)pairs.push(ia,NODES[j2]);}}
-var labels=document.createElement("div");labels.className="field-labels";labels.setAttribute("aria-hidden","true");show.insertBefore(labels,cv.nextSibling);
-var tags=[];
-function clearTags(){tags.forEach(function(t){var el=t.el;el.style.opacity="0";setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},450);});tags=[];}
-/* Names on the scene. Each is tied to a point in it and drawn where that point lands: pinned with a short line beside
-   a moving point, or as a caption under a cluster (off, in shares of the scene's radius). */
-function makeTags(){clearTags();if(!wide)return;var list=[];
-if(state==="intro")(data.nodes||[]).forEach(function(n,k){var y=[0.55,-0.3,0.12,-0.62,0.38,-0.08][k%6],q=Math.sqrt(1-y*y),a=k*TAU/6+0.5;list.push({x:Math.cos(a)*q,y:-y,z:Math.sin(a)*q,name:n[0],sub:n[1]});});
-if(state==="problems")(data.groups||[]).forEach(function(g,k){var c=ring(k,groups,0.8);list.push({x:c[0],y:c[1],z:0,off:0.27,name:g,k:k});});
-if(state==="own"&&phase===0)apps.forEach(function(n,k){var c=ring(k,napps,0.76);list.push({x:c[0],y:c[1],z:0,off:0.23,name:n,sub:data.seat});});
-if(state==="own"&&phase===1)list.push({x:0,y:0,z:0,off:0.86,name:data.platform,sub:data.platformSub});
-if(state==="team")(data.roles||[]).forEach(function(n,k){list.push({orbit:[0,1,2,0][k%4],at:[0.3,2.2,4.3,3.5][k%4],name:n});});
-list.forEach(function(t,k){var el=document.createElement("span");el.className="field-tag"+(t.off?" is-cap":"");var b=document.createElement("b");b.textContent=t.name||"";el.appendChild(b);
-if(t.sub){var s=document.createElement("small");s.textContent=t.sub;el.appendChild(s);}labels.appendChild(el);t.el=el;t.at0=reduce?0:now+(phase===1?400:1000)+k*110;tags.push(t);});}
-var slot={cx:0.5,cy:0.25,s:0.3,dim:0.4};
-function fit(){if(!small)return;var m=show.querySelector(".slide.is-active .slide-main"),hd=document.querySelector(".site-header"),top0=hd?hd.offsetHeight:64,top=m?m.getBoundingClientRect().top:0,free=top-top0;
-slot=free>=140?{cx:0.5,cy:(top0+top)/2/H,s:Math.min(0.36*W,free*0.42)/Math.min(W,H),dim:1}:{cx:0.5,cy:0.26,s:0.3,dim:0.4};}
-function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=show.clientWidth;H=show.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);small=W<760;wide=W>=1080;fit();}
-function target(){var st=scene(),c={cx:st.cx,cy:st.cy,s:st.s};
-if(state==="proof")c={cx:0.5,cy:small?0.9:0.82,s:0.52*Math.max(W,H)/Math.min(W,H)};
-else if(small)c=slot;else if(!wide)c={cx:Math.max(st.cx,0.8),cy:st.cy,s:st.s*0.85};
-return {cx:c.cx,cy:c.cy,s:c.s,tilt:st.tilt,spin:st.spin,links:st.links};}
-function go(id){if(id===state||!S[id])return;state=id;stateAt=now;phase=0;focus=-1;auto=-1;autoAt=now+1500;mark(-1);S[id].build();if(S[id].links)link();makeTags();fit();if(reduce)paint();}
-/* The two scenes that move as well as turn: the wave under the work, and the team's three orbits round one centre. */
+if(j1>a&&b1<0.09)pairs.push(ia,NODES[j1]);if(j2>a&&b2<0.09)pairs.push(ia,NODES[j2]);}s.pairs=pairs;}
+var nodes=data.nodes||[],NH=Math.max(1,nodes.length),groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
+/* The opening globe: a hub for each named part of the business, each with its own colour, joined to its nearest
+   neighbours by arcs that data travels along. */
+var hubs=[];for(var k=0;k<NH;k++){var hp=sphere(k,NH);hubs.push({x:hp[0],y:hp[1],z:hp[2],c:HUES[k%HUES.length],pulse:0});}
+var arcs=[];hubs.forEach(function(h,a){var near=hubs.map(function(o,b){var dx=h.x-o.x,dy=h.y-o.y,dz=h.z-o.z;return [dx*dx+dy*dy+dz*dz,b];}).sort(function(m,n){return m[0]-n[0];});
+for(var j=1;j<=3&&j<near.length;j++){var b=near[j][1],dup=false;arcs.forEach(function(r2){if((r2.a===a&&r2.b===b)||(r2.a===b&&r2.b===a))dup=true;});if(!dup)arcs.push({a:a,b:b});}});
+function arcAt(r2,u,out){var A=hubs[r2.a],B=hubs[r2.b],d=A.x*B.x+A.y*B.y+A.z*B.z,om=Math.acos(Math.max(-1,Math.min(1,d))),so=Math.sin(om)||1,wa=Math.sin((1-u)*om)/so,wb=Math.sin(u*om)/so,lift=1.02+0.17*Math.sin(u*PI);
+out[0]=(A.x*wa+B.x*wb)*lift;out[1]=(A.y*wa+B.y*wb)*lift;out[2]=(A.z*wa+B.z*wb)*lift;return out;}
+var packets=[];function spawn(p,t){var r2=(R()*arcs.length)|0;p.arc=r2;p.dir=R()<0.5?1:-1;p.t0=t+R()*700;p.dur=1100+R()*900;return p;}
+for(var pk=0;pk<(N<1200?9:16);pk++)packets.push(spawn({},performance.now()-R()*1500));
+var T={};
+T.intro=Shape();(function(s){for(var i=0;i<N;i++){if(i%11===0){var k=((i/11)|0)%NH,h=hubs[k];put(s,i,h.x+gauss()*0.04,h.y+gauss()*0.04,h.z+gauss()*0.04,R()<0.3?2:h.c,k);continue;}
+var p=sphere(i,N),j=1+gauss()*0.012,best=9,bk=0;for(var k2=0;k2<NH;k2++){var h2=hubs[k2],dx=p[0]-h2.x,dy=p[1]-h2.y,dz=p[2]-h2.z,d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;bk=k2;}}
+put(s,i,p[0]*j,p[1]*j,p[2]*j,R()<0.94*Math.exp(-best/0.55)?hubs[bk].c:(R()<0.8?0:(R()<0.5?1:8)),bk);}link(s);})(T.intro);
+T.problems=Shape();(function(s){for(var i=0;i<N;i++){if(i%9===4){put(s,i,gauss()*1.5,gauss()*1.2,gauss()*0.6,1,-1);continue;}
+var k=i%groups,c=ring(k,groups,0.8),rr=0.19*Math.cbrt(R()),u=R()*2-1,b=R()*TAU,q=Math.sqrt(1-u*u);put(s,i,c[0]+q*Math.cos(b)*rr,c[1]+u*rr,q*Math.sin(b)*rr,R()<0.8?HUES[k%HUES.length]:(R()<0.5?2:1),k);}link(s);})(T.problems);
+T.own=Shape();(function(s){for(var i=0;i<N;i++){if(i%4===3){put(s,i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1,-1);continue;}
+var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;put(s,i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,HUES[k%HUES.length],k);}})(T.own);
+T.platform=Shape();(function(s){for(var i=0;i<N;i++){if(i%7===3){var p=sphere(i,N);put(s,i,p[0]*0.2,p[1]*0.2,p[2]*0.2,R()<0.6?2:1,-1);continue;}
+var k=i%napps,a=(k+R())/napps*TAU,b=R()*TAU,rr=0.66+0.16*Math.cos(b);put(s,i,Math.cos(a)*rr,Math.sin(b)*0.16,Math.sin(a)*rr,R()<0.72?HUES[k%HUES.length]:(R()<0.6?0:1),k);}link(s);})(T.platform);
+var COLS=N<1200?36:64,ROWS=Math.ceil(N/COLS);
+T.proof=Shape();(function(s){for(var i=0;i<N;i++){var c=i%COLS,x=(c/(COLS-1)-0.5)*2.4;s.c[i]=R()<0.34?(x<-0.45?3:(x<0.35?7:4)):((c*7+((i/COLS)|0)*3)%23===0?1:0);s.g[i]=-1;}})(T.proof);
+T.team=Shape();(function(s){for(var j=0;j<N;j++){if(j%8===0){s.c[j]=R()<0.6?2:1;s.g[j]=-1;continue;}var k=j%3;s.c[j]=R()<0.82?[3,4,7][k]:1;s.g[j]=k;}})(T.team);
+T.talk=Shape();(function(s){for(var i=0;i<N;i++){if(i%6===0){put(s,i,gauss()*0.12,gauss()*0.05,gauss()*0.12,R()<0.5?2:1,-1);continue;}
+var arm=i%3,d=Math.pow(R(),0.75),a=arm/3*TAU+d*4.2+gauss()*0.28*(1-d*0.5),rr=0.08+d*0.95;put(s,i,Math.cos(a)*rr,gauss()*0.035,Math.sin(a)*rr,d<0.3?1:(R()<0.75?[4,7,5][arm]:0),arm);}})(T.talk);
+/* The two shapes that move as well as turn: the wave under the work, and the team's three orbits round one centre. */
 function orbit(k,x,y){var tl=1.22,turn=k*PI/3+0.35,y2=y*Math.cos(tl),z2=y*Math.sin(tl),c=Math.cos(turn),s=Math.sin(turn);return [x*c-y2*s,x*s+y2*c,z2];}
 function orbitAt(k,a){return orbit(k,Math.cos(a)*0.92,Math.sin(a)*0.92);}
 function speed(k){return 0.00032*(k===1?-1:1)*(0.8+k*0.15);}
-function live(t){if(state==="proof"){var cols=small?36:64,rows=Math.ceil(N/cols);for(var i=0;i<N;i++){var c=i%cols,r=(i/cols)|0,x=(c/(cols-1)-0.5)*2.4,z=(r/(rows-1)-0.5)*1.3;
-tx[i]=x;tz[i]=z;ty[i]=Math.sin(x*3.1+t*0.0009)*0.06+Math.cos(z*5.2+x*1.3+t*0.0012)*0.05;ncol[i]=(c*7+r*3)%23===0?1:0;}return;}
-if(state==="team")for(var j=0;j<N;j++){if(j%8===0){var p=sphere(j,N);tx[j]=p[0]*0.13;ty[j]=p[1]*0.13;tz[j]=p[2]*0.13;ncol[j]=2;continue;}
-var k=j%3,o=orbit(k,Math.cos(ph[j]+t*speed(k))*(0.92+Math.sin(j*12.99)*0.016),Math.sin(ph[j]+t*speed(k))*(0.92+Math.sin(j*12.99)*0.016));tx[j]=o[0];ty[j]=o[1];tz[j]=o[2];ncol[j]=k===1?1:0;}}
-var spr=document.createElement("canvas");spr.width=spr.height=32;(function(){var g=spr.getContext("2d"),gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,"rgba(200,215,255,0.9)");gr.addColorStop(0.25,"rgba(120,150,255,0.32)");gr.addColorStop(1,"rgba(80,110,255,0)");g.fillStyle=gr;g.fillRect(0,0,32,32);})();
+function wave(t){var s=T.proof;for(var i=0;i<N;i++){var c=i%COLS,r=(i/COLS)|0,x=(c/(COLS-1)-0.5)*2.4,z=(r/(ROWS-1)-0.5)*1.3;s.x[i]=x;s.z[i]=z;s.y[i]=Math.sin(x*3.1+t*0.0009)*0.06+Math.cos(z*5.2+x*1.3+t*0.0012)*0.05;}}
+function orbits(t){var s=T.team;for(var j=0;j<N;j++){if(j%8===0){var p=sphere(j,N);s.x[j]=p[0]*0.13;s.y[j]=p[1]*0.13;s.z[j]=p[2]*0.13;continue;}
+var k=j%3,rr=0.92+Math.sin(j*12.99)*0.016,an=ph[j]+t*speed(k),o=orbit(k,Math.cos(an)*rr,Math.sin(an)*rr);s.x[j]=o[0];s.y[j]=o[1];s.z[j]=o[2];}}
+wave(0);orbits(0);
+/* Where each scene sits: centre (shares of the screen), size (share of its shorter side), spin and tilt. */
+var PL={intro:[0.74,0.5,0.31,0.12,0.3],problems:[0.74,0.5,0.3,0,0],own:[0.74,0.5,0.3,0,0],platform:[0.74,0.5,0.3,0.2,1.05],proof:[0.5,0.82,0.52,0,0.42],team:[0.74,0.5,0.29,0.05,0.15],talk:[0.78,0.52,0.42,0.1,1.08]};
+var AMB={intro:[96,92,255],problems:[124,92,246],own:[40,170,220],platform:[76,118,255],proof:[36,150,226],team:[110,96,250],talk:[160,86,236]};
+var slots=[];
+function place(j,name){var p=PL[name]||PL.intro,o={cx:p[0],cy:p[1],s:p[2],spin:p[3],tilt:p[4],dim:1};
+if(name==="proof"){o.cy=small?0.9:0.82;o.s=p[2]*Math.max(W,H)/Math.min(W,H);}
+else if(small){var sl=slots[j]||{cx:0.5,cy:0.26,s:0.3,dim:0.4};o.cx=sl.cx;o.cy=sl.cy;o.s=sl.s;o.dim=sl.dim;}
+else if(!wide){o.cx=Math.max(o.cx,0.8);o.s*=0.85;o.dim=0.65;}
+return o;}
+function mixo(a,b,e){var o={};for(var k in a)o[k]=a[k]+(b[k]-a[k])*e;return o;}
+var ownMix=0,ownT=0;
+function placeAt(j){var id=ids[j];if(id==="own"&&ownMix>0)return mixo(place(j,"own"),place(j,"platform"),ease(ownMix));return place(j,id);}
+/* On a phone the scene takes the space above each section's text, when there is room for it. */
+function fit(){slots=[];if(!small)return;var hd=document.querySelector(".site-header"),top0=hd?hd.offsetHeight:64;
+slides.forEach(function(s,j){var m=s.querySelector(".slide-main"),top=0,el=m;while(el&&el!==s){top+=el.offsetTop;el=el.offsetParent;}var free=top-top0;
+slots[j]=free>=140?{cx:0.5,cy:(top0+top)/2/H,s:Math.min(0.36*W,free*0.42)/Math.min(W,H),dim:1}:{cx:0.5,cy:0.26,s:0.3,dim:0.4};});}
+function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth||window.innerWidth;H=cv.clientHeight||window.innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);small=W<760;wide=W>=1080;fit();}
+/* A point's place in section j's shape; the own section turns from five apps into one platform after a while. */
+function pf(z){return clamp(1.15-(z+0.65)/1.3)*1.1;}
+function pt(j,i,q){var id=ids[j],s=T[id]||T.intro;
+if(id==="own"&&ownMix>0){var e=ease(clamp((ownMix-dl[i]*0.4)/0.6)),P=T.platform,o=T.own;if(e>=1)s=P;else if(e>0){var bu=Math.sin(e*PI)*0.22;
+q[0]=o.x[i]+(P.x[i]-o.x[i])*e+ux[i]*bu;q[1]=o.y[i]+(P.y[i]-o.y[i])*e+uy[i]*bu;q[2]=o.z[i]+(P.z[i]-o.z[i])*e+uz[i]*bu;q[3]=e<0.5?o.c[i]:P.c[i];q[4]=1;return q;}}
+q[0]=s.x[i];q[1]=s.y[i];q[2]=s.z[i];q[3]=s.c[i];q[4]=id==="proof"?pf(s.z[i]):1;return q;}
+var labels=document.createElement("div");labels.className="field-labels";labels.setAttribute("aria-hidden","true");show.insertBefore(labels,cv.nextSibling);
+var tags=[],tagKey="",linkAt=0;
+function clearTags(){tags.forEach(function(t){var el=t.el;el.style.opacity="0";setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},450);});tags=[];}
+/* Names on the scene. Each is tied to a point and drawn where that point lands: pinned with a short line beside a
+   moving point, or as a caption under a cluster (off, in shares of the scene's radius). */
+function makeTags(id,merged){clearTags();if(!wide)return;var list=[];
+if(id==="intro")hubs.forEach(function(h,k){var nd=nodes[k]||[];if(nd[0])list.push({x:h.x,y:h.y,z:h.z,name:nd[0],sub:nd[1],c:h.c,hub:k});});
+if(id==="problems")(data.groups||[]).forEach(function(g,k){var c=ring(k,groups,0.8);list.push({x:c[0],y:c[1],z:0,off:0.27,name:g,k:k,c:HUES[k%HUES.length]});});
+if(id==="own"&&!merged)apps.forEach(function(n,k){var c=ring(k,napps,0.76);list.push({x:c[0],y:c[1],z:0,off:0.23,name:n,sub:data.seat,c:HUES[k%HUES.length]});});
+if(id==="own"&&merged)list.push({x:0,y:0,z:0,off:0.86,name:data.platform,sub:data.platformSub});
+if(id==="team")(data.roles||[]).forEach(function(n,k){list.push({orbit:[0,1,2,0][k%4],at:[0.3,2.2,4.3,3.5][k%4],name:n,c:[3,4,7,3][k%4]});});
+list.forEach(function(t,k){var el=document.createElement("span");el.className="field-tag"+(t.off?" is-cap":"");if(t.c!=null)el.style.setProperty("--c","rgb("+RGB[t.c].join(",")+")");
+var b=document.createElement("b");b.textContent=t.name||"";el.appendChild(b);if(t.sub){var s=document.createElement("small");s.textContent=t.sub;el.appendChild(s);}
+labels.appendChild(el);t.el=el;t.at0=reduce?0:now+(merged?400:700)+k*90;tags.push(t);});}
+var view=null,ry=0,mx=0,my=0,smx=0,smy=0,ptrX=-9999,ptrY=-9999,focus=-1,auto=-1,autoAt=0,last=0,raf=0,running=false,now=performance.now(),t0=now,dom=-1;
+var qa=[0,0,0,0,0],qb=[0,0,0,0,0],qp=[0,0,0],pr=[0,0,0,0];
+var cy1=1,sy1=0,cx1=1,sx1=0,CX=0,CY=0,Rp=1;
+function proj(x,y,z,o){var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx1+z1*cx1,p=F/(F+z2);o[0]=CX+x1*Rp*p;o[1]=CY+y1*Rp*p;o[2]=z2;o[3]=p;return o;}
+var sprites=RGB.map(function(c){var s=document.createElement("canvas");s.width=s.height=32;var g=s.getContext("2d"),gr=g.createRadialGradient(16,16,0,16,16,16),m=c.join(",");
+gr.addColorStop(0,"rgba(255,255,255,0.9)");gr.addColorStop(0.22,"rgba("+m+",0.55)");gr.addColorStop(1,"rgba("+m+",0)");g.fillStyle=gr;g.fillRect(0,0,32,32);return s;});
 var bins=[];for(var b0=0;b0<NP*BINS;b0++)bins.push([]);
-function draw(dt){var t=now,k=reduce?1:1-Math.exp(-dt*0.0025),tg=target();
-view.cx+=(tg.cx-view.cx)*k;view.cy+=(tg.cy-view.cy)*k;view.s+=(tg.s-view.s)*k;view.tilt+=(tg.tilt-view.tilt)*k;view.spin+=(tg.spin-view.spin)*k;
-var lk=tg.links&&(reduce||now-stateAt>1300)?1:0;view.links+=(lk-view.links)*(reduce?1:1-Math.exp(-dt*0.004));
-if(tg.spin<0.01){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*k;}else ry+=view.spin*dt*0.001;
+function draw(dt){var t=now,pos=+show.scenePos||0;if(reduce)pos=Math.round(pos);pos=Math.max(0,Math.min(NS-1,pos));
+var j0=Math.max(0,Math.min(NS-2,Math.floor(pos))),j1=Math.min(NS-1,j0+1),f=NS<2?0:pos-j0,E=ease(f),d=f<0.5?j0:j1,did=ids[d],settle=clamp(1-Math.abs(f-Math.round(f))*4);
+if(d!==dom){dom=d;focus=-1;auto=-1;autoAt=now+1200;mark(-1);}
+if(ids[j0]!=="own"&&ids[j1]!=="own"){ownMix=0;ownT=0;}else if(did==="own"&&settle>0.9&&!reduce){ownT+=dt;if(ownT>3500)ownMix=Math.min(1,ownMix+dt/1600);}
+var merged=did==="own"&&ownMix>=0.5,key=did+(merged?"+":"");if(key!==tagKey){tagKey=key;linkAt=now;makeTags(did,merged);}
+if(ids[j0]==="proof"||ids[j1]==="proof")wave(t);if(ids[j0]==="team"||ids[j1]==="team")orbits(t);
+var tv=mixo(placeAt(j0),placeAt(j1),E);if(!view)view=tv;var kv=reduce?1:1-Math.exp(-dt*0.008);for(var vk in tv)view[vk]+=(tv[vk]-view[vk])*kv;
+ry+=view.spin*dt*0.001;var hw=clamp(1-tv.spin/0.06);if(hw>0){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*(reduce?1:1-Math.exp(-dt*0.0025*hw));}
 smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));
-if(state==="own"&&phase===0&&now-stateAt>4200&&!reduce){phase=1;stateAt=now;S.platform.build();link();makeTags();}
-if(state==="problems"&&focus<0&&now>autoAt){auto=(auto+1)%groups;autoAt=now+2400;mark(auto);}
-live(t);
-var ay=ry+smx*(state==="proof"?0.12:0.35),ax=view.tilt+smy*0.16,cy1=Math.cos(ay),sy1=Math.sin(ay),cx1=Math.cos(ax),sx1=Math.sin(ax);
-var Rp=view.s*Math.min(W,H),CX=view.cx*W,CY=view.cy*H,hl=state==="problems"?(focus>=0?focus:auto):-1,dim=small?slot.dim:(wide?1:0.65);
+if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%groups;autoAt=now+2400;mark(auto);}
+var ay=ry+smx*(did==="proof"?0.12:0.35),ax=view.tilt+smy*0.16;cy1=Math.cos(ay);sy1=Math.sin(ay);cx1=Math.cos(ax);sx1=Math.sin(ax);
+Rp=view.s*Math.min(W,H);CX=view.cx*W;CY=view.cy*H;
+var hl=did==="problems"&&settle>0.5?(focus>=0?focus:auto):-1,dim=view.dim;
 ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
-if(ptrX>-999&&!small){var gl=ctx.createRadialGradient(ptrX,ptrY,0,ptrX,ptrY,260);gl.addColorStop(0,"rgba(70,110,255,0.09)");gl.addColorStop(1,"rgba(70,110,255,0)");ctx.fillStyle=gl;ctx.fillRect(ptrX-260,ptrY-260,520,520);}
+var ma=AMB[ids[j0]]||AMB.intro,mb=AMB[ids[j1]]||ma,amb=[0,1,2].map(function(c){return Math.round(ma[c]+(mb[c]-ma[c])*E);}).join(","),gR=Rp*2.2;
+var ga=ctx.createRadialGradient(CX,CY,0,CX,CY,gR);ga.addColorStop(0,"rgba("+amb+","+(0.2*dim).toFixed(3)+")");ga.addColorStop(0.5,"rgba("+amb+","+(0.07*dim).toFixed(3)+")");ga.addColorStop(1,"rgba("+amb+",0)");ctx.fillStyle=ga;ctx.fillRect(CX-gR,CY-gR,gR*2,gR*2);
+if(ptrX>-999&&!small){var gl=ctx.createRadialGradient(ptrX,ptrY,0,ptrX,ptrY,260);gl.addColorStop(0,"rgba(110,120,255,0.1)");gl.addColorStop(1,"rgba(110,120,255,0)");ctx.fillStyle=gl;ctx.fillRect(ptrX-260,ptrY-260,520,520);}
 ctx.globalCompositeOperation="lighter";
 for(var b=0;b<bins.length;b++)bins[b].length=0;
-var glow=[];
-for(var i=0;i<N;i++){var e=reduce?1:1-Math.exp(-dt*0.001*rate[i]);px[i]+=(tx[i]-px[i])*e;py[i]+=(ty[i]-py[i])*e;pz[i]+=(tz[i]-pz[i])*e;if(now>=cat[i])col[i]=ncol[i];
-var w=reduce?0:0.006,x=px[i]+Math.sin(t*0.0011+ph[i])*w,y=py[i]+Math.cos(t*0.0013+ph[i]*1.7)*w,z=pz[i];
-var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx1+z1*cx1,p=F/(F+z2),X=CX+x1*Rp*p,Y=CY+y1*Rp*p;
-var dx=X-ptrX,dy=Y-ptrY,d2=dx*dx+dy*dy;if(d2<12100){var dd=Math.sqrt(d2)||1,f=1-dd/110;f=f*f*34;X+=dx/dd*f;Y+=dy/dd*f;}
-var al=0.18+0.82*clamp((1.2-z2)/2.4);
-if(hl>=0){lit[i]+=((grp[i]===hl?1:0)-lit[i])*(reduce?1:1-Math.exp(-dt*0.006));al*=0.4+lit[i]*0.95;}else lit[i]=0;
-if(state==="proof")al*=clamp(1.15-(z+0.65)/1.3)*1.1;
+var glow=[],fk=reduce?1:Math.min(1,0.2+(now-t0)/2400),kl=reduce?1:1-Math.exp(-dt*0.006);
+for(var i=0;i<N;i++){pt(j0,i,qa);var x=qa[0],y=qa[1],z=qa[2],c=qa[3],fa=qa[4];
+if(f>0){pt(j1,i,qb);var e=reduce?(f<0.5?0:1):ease(clamp((f-dl[i]*0.4)/0.6));
+if(e>=1){x=qb[0];y=qb[1];z=qb[2];c=qb[3];fa=qb[4];}else if(e>0){var bu=Math.sin(e*PI)*0.3;x+=(qb[0]-x)*e+ux[i]*bu;y+=(qb[1]-y)*e+uy[i]*bu;z+=(qb[2]-z)*e+uz[i]*bu;if(e>=0.5)c=qb[3];fa+=(qb[4]-fa)*e;}}
+var k2=reduce?1:1-Math.exp(-dt*0.001*rate[i]*fk);px[i]+=(x-px[i])*k2;py[i]+=(y-py[i])*k2;pz[i]+=(z-pz[i])*k2;col[i]=c;
+var w=reduce?0:0.006;proj(px[i]+Math.sin(t*0.0011+ph[i])*w,py[i]+Math.cos(t*0.0013+ph[i]*1.7)*w,pz[i],pr);var X=pr[0],Y=pr[1],z2=pr[2];
+var dx=X-ptrX,dy=Y-ptrY,d2=dx*dx+dy*dy;if(d2<12100){var dd=Math.sqrt(d2)||1,fr=1-dd/110;fr=fr*fr*34;X+=dx/dd*fr;Y+=dy/dd*fr;}
+var al=(0.18+0.82*clamp((1.2-z2)/2.4))*fa;
+if(hl>=0){lit[i]+=((T.problems.g[i]===hl?1:0)-lit[i])*kl;al*=0.55+lit[i]*0.8;}else lit[i]=0;
 al*=dim;sx[i]=X;sy[i]=Y;sa[i]=al;
 if(al<0.03||X<-20||X>W+20||Y<-20||Y>H+20)continue;
-if(sz[i]>2&&al>0.5&&state!=="proof")glow.push(i);
-bins[col[i]*BINS+Math.min(BINS-1,(al*BINS)|0)].push(i);}
-if(view.links>0.02&&pairs.length){ctx.lineWidth=0.6;ctx.strokeStyle="rgba(130,160,255,"+(0.24*view.links*dim).toFixed(3)+")";ctx.beginPath();
+if(sz[i]>2&&al>0.5&&did!=="proof")glow.push(i);
+bins[c*BINS+Math.min(BINS-1,(al*BINS)|0)].push(i);}
+var lkey=did==="own"?(ownMix>=1?"platform":""):did,pairs=T[lkey]?T[lkey].pairs:[],lv=(reduce?1:clamp((now-linkAt-900)/900))*settle;
+if(lv>0.02&&pairs.length){ctx.lineWidth=0.6;ctx.strokeStyle="rgba(150,170,255,"+(0.2*lv*dim).toFixed(3)+")";ctx.beginPath();
 var far=Rp*Rp*0.16;for(var l=0;l<pairs.length;l+=2){var a1=pairs[l],a2=pairs[l+1],lx=sx[a1]-sx[a2],ly=sy[a1]-sy[a2];if(sa[a1]<0.35*dim||sa[a2]<0.35*dim||lx*lx+ly*ly>far)continue;ctx.moveTo(sx[a1],sy[a1]);ctx.lineTo(sx[a2],sy[a2]);}ctx.stroke();}
-for(var c=0;c<NP;c++)for(var bb=0;bb<BINS;bb++){var list=bins[c*BINS+bb];if(!list.length)continue;ctx.fillStyle=PAL[c]+((bb+0.6)/BINS).toFixed(2)+")";
+for(var cc=0;cc<NP;cc++)for(var bb=0;bb<BINS;bb++){var list=bins[cc*BINS+bb];if(!list.length)continue;ctx.fillStyle=PAL[cc]+((bb+0.6)/BINS).toFixed(2)+")";
 for(var m=0;m<list.length;m++){var n=list[m],s2=sz[n]*(small?0.9:1);ctx.fillRect(sx[n]-s2/2,sy[n]-s2/2,s2,s2);}}
-for(var g=0;g<glow.length;g++){var gi=glow[g],gs=16*sa[gi];ctx.globalAlpha=clamp(sa[gi]);ctx.drawImage(spr,sx[gi]-gs/2,sy[gi]-gs/2,gs,gs);}
+for(var g=0;g<glow.length;g++){var gi=glow[g],gs=16*sa[gi];ctx.globalAlpha=clamp(sa[gi]);ctx.drawImage(sprites[col[gi]],sx[gi]-gs/2,sy[gi]-gs/2,gs,gs);}
+/* The globe's own layer: arcs between the hubs, data travelling along them, and the hubs lighting up as it lands. */
+var wI=(ids[j0]==="intro"?1-E:0)+(f>0&&ids[j1]==="intro"?E:0);
+if(wI>0.02){ctx.lineWidth=1;for(var ai=0;ai<arcs.length;ai++){var arc=arcs[ai],ca=RGB[hubs[arc.a].c].join(","),cb=RGB[hubs[arc.b].c].join(","),zs=0;ctx.beginPath();
+for(var st=0;st<=16;st++){arcAt(arc,st/16,qp);proj(qp[0],qp[1],qp[2],pr);zs+=pr[2];if(st)ctx.lineTo(pr[0],pr[1]);else{ctx.moveTo(pr[0],pr[1]);var x0=pr[0],y0=pr[1];}}
+var av=(0.05+0.3*clamp((0.5-zs/17)/1.2))*wI*dim,lg=ctx.createLinearGradient(x0,y0,pr[0],pr[1]);lg.addColorStop(0,"rgba("+ca+","+av.toFixed(3)+")");lg.addColorStop(1,"rgba("+cb+","+av.toFixed(3)+")");ctx.strokeStyle=lg;ctx.stroke();}
+if(!reduce)for(var pi=0;pi<packets.length;pi++){var pk=packets[pi],pu=(now-pk.t0)/pk.dur;if(pu<0)continue;var ar=arcs[pk.arc];if(!ar){spawn(pk,now);continue;}
+var dest=pk.dir>0?ar.b:ar.a;if(pu>=1){hubs[dest].pulse=1;spawn(pk,now);continue;}
+for(var tr=3;tr>=0;tr--){var uu=pu-tr*0.035;if(uu<0)continue;arcAt(ar,pk.dir>0?uu:1-uu,qp);proj(qp[0],qp[1],qp[2],pr);var pv=clamp((0.6-pr[2])/1.1)*wI*dim;if(pv<0.03)continue;
+if(tr){ctx.globalAlpha=pv*(0.5-tr*0.12);ctx.fillStyle=PAL[hubs[dest].c]+"1)";ctx.fillRect(pr[0]-1,pr[1]-1,2,2);}else{var ps=14*pr[3];ctx.globalAlpha=pv;ctx.drawImage(sprites[hubs[dest].c],pr[0]-ps/2,pr[1]-ps/2,ps,ps);}}}
+for(var hi=0;hi<NH;hi++){var hb=hubs[hi];proj(hb.x,hb.y,hb.z,pr);var hv=(0.25+0.75*clamp((0.5-pr[2])/1.1))*wI*dim,hs=(26+30*hb.pulse)*pr[3];ctx.globalAlpha=clamp(hv);ctx.drawImage(sprites[hb.c],pr[0]-hs/2,pr[1]-hs/2,hs,hs);
+hb.pulse*=reduce?0:Math.exp(-dt*0.004);}}
 ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
-for(var q=0;q<tags.length;q++){var tg2=tags[q],x=tg2.x,y=tg2.y,z=tg2.z;if(tg2.orbit!=null){var o=orbitAt(tg2.orbit,tg2.at+t*speed(tg2.orbit));x=o[0];y=o[1];z=o[2];}
-var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx1+z1*cx1,p=F/(F+z2),X=CX+x1*Rp*p,Y=CY+y1*Rp*p,vis=1;
-if(tg2.off)Y+=tg2.off*Rp;else vis=clamp((0.05-z2)*3)*clamp((X-(CX-0.75*Rp))/(0.45*Rp));
-var on=now>=tg2.at0&&vis>0.04,left=!tg2.off&&X+200>W-24;
-tg2.el.classList.toggle("is-left",left);tg2.el.classList.toggle("is-lit",hl>=0&&tg2.k===hl);
-tg2.el.style.transform="translate3d("+X.toFixed(1)+"px,"+Y.toFixed(1)+"px,0)";tg2.el.style.opacity=on?(0.3+0.7*vis).toFixed(2):"0";
-if(on&&!tg2.off){ctx.strokeStyle="rgba(210,222,255,"+(0.8*vis).toFixed(2)+")";ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,3,0,TAU);ctx.stroke();}}}
-function paint(){draw(0);}
+for(var q=0;q<tags.length;q++){var tg=tags[q],x=tg.x,y=tg.y,z=tg.z;if(tg.orbit!=null){var o=orbitAt(tg.orbit,tg.at+t*speed(tg.orbit));x=o[0];y=o[1];z=o[2];}
+proj(x,y,z,pr);var X=pr[0],Y=pr[1],vis=1;
+if(tg.off)Y+=tg.off*Rp;else vis=clamp((0.12-pr[2])*3)*clamp((X-(CX-1.02*Rp))/(0.3*Rp));
+vis*=settle;var on=now>=tg.at0&&vis>0.04,left=!tg.off&&X+200>W-24;
+tg.el.classList.toggle("is-left",left);tg.el.classList.toggle("is-lit",(hl>=0&&tg.k===hl)||(tg.hub!=null&&hubs[tg.hub].pulse>0.45));
+tg.el.style.transform="translate3d("+X.toFixed(1)+"px,"+Y.toFixed(1)+"px,0)";tg.el.style.opacity=on?(0.3+0.7*vis).toFixed(2):"0";
+if(on&&!tg.off){ctx.strokeStyle=tg.c!=null?PAL[tg.c]+(0.9*vis).toFixed(2)+")":"rgba(210,222,255,"+(0.8*vis).toFixed(2)+")";ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(X,Y,3.5,0,TAU);ctx.stroke();}}}
+function paint(){now=performance.now();draw(0);}
 function loop(ts){raf=0;if(!running)return;var dt=last?Math.min(64,ts-last):16;last=ts;now=ts;draw(dt);raf=requestAnimationFrame(loop);}
 function start(){if(running||reduce||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(loop);}
 function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
 /* The problems: each line and its cluster light up together, in turn, until the visitor points at one. */
 var rows=[].slice.call(document.querySelectorAll("#problems .problem"));
+rows.forEach(function(r,j){r.style.setProperty("--c","rgb("+RGB[HUES[j%HUES.length]].join(",")+")");});
 function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});}
 rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+2400;}
 r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
 window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;},{passive:true});
 window.addEventListener("mouseout",function(e){if(!e.relatedTarget){ptrX=ptrY=-9999;mx=my=0;}});
-window.addEventListener("resize",function(){size();makeTags();if(reduce)paint();});
+function refit(){size();tagKey="";if(reduce)paint();}
+window.addEventListener("resize",refit);window.addEventListener("load",refit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);
 document.addEventListener("visibilitychange",function(){if(document.hidden)stop();else start();});
-show.addEventListener("slidechange",function(e){go(e.detail);});
-size();var first=show.querySelector(".slide.is-active");go(first?first.id:"intro");
-if(reduce)paint();else start();
+if(reduce)show.addEventListener("scenemove",paint);
+size();if(reduce)paint();else start();
 })();`;
 
 /** Slide 1: what we do, over a turning sphere of the parts of a business. */
@@ -918,6 +893,10 @@ function CoverSlide() {
           <p class="cover-note">Built for a home care agency, a public agency, a consulting firm and more.</p>
         </div>
       </div>
+      <a href="#problems" class="scroll-cue">
+        <span>Scroll</span>
+        <i aria-hidden="true" />
+      </a>
     </Slide>
   );
 }
@@ -1103,7 +1082,7 @@ publicRoutes.get("/", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)} htmlClass="home-dark">
-      <div class="show" id="show" role="region" aria-roledescription="carousel" aria-label={`${s.business_name} in six slides`}>
+      <div class="show" id="show">
         <CoverSlide />
         <ProblemsSlide />
         <OwnSlide />
@@ -1112,8 +1091,6 @@ publicRoutes.get("/", (c) => {
         <CloseSlide email={s.contact_email} business={s.business_name} owner={s.owner_name} />
         <canvas class="show-canvas" aria-hidden="true" data-field={FIELD_DATA} />
       </div>
-      <ShowNav />
-      <p class="sr-only" id="show-status" aria-live="polite" />
       <script>{raw(SHOW_JS)}</script>
       <script>{raw(FIELD_JS)}</script>
     </SiteLayout>,

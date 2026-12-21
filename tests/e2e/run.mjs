@@ -328,8 +328,8 @@ try {
   await pub.goto(BASE + "/");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
   check(
-    (await pub.locator(".show-canvas").isVisible()) && JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field")).nodes.length === 6,
-    "the slides play over a live scene of one platform across six parts of the business",
+    (await pub.locator(".show-canvas").isVisible()) && JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field")).nodes.length === 12,
+    "the page scrolls over a live scene of one platform across twelve parts of the business",
   );
   check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems come from six parts of the business");
   check(
@@ -348,29 +348,33 @@ try {
   check((await pub.locator(".site-nav a[aria-current=page]").innerText()) === "Process", "nav marks Process as the current page");
   await pub.goto(BASE + "/");
   const activeSlide = () => pub.locator(".slide.is-active").getAttribute("id");
+  const reach = (id) => pub.waitForFunction((want) => document.querySelector(".slide.is-active")?.id === want, id, { timeout: 5000 }).then(() => true, () => false);
   check(
-    (await pub.locator(".slide").count()) === 6 && (await pub.locator(".show-tabs a").count()) === 6 && (await pub.locator(".slide.is-active").count()) === 1,
-    "home is a slideshow of six slides, one showing at a time, with a tab for each",
+    (await pub.locator(".slide").count()) === 6 && (await pub.locator(".show-nav, .show-tabs").count()) === 0 && (await pub.locator(".slide.is-active").count()) === 1,
+    "home is one scrolling page of six sections, with no slide controls",
   );
-  const slideBox = await pub.locator(".slide.is-active").boundingBox();
-  const room = await pub.evaluate(() => window.innerHeight - document.querySelector(".site-header").offsetHeight);
-  check((await activeSlide()) === "intro" && Math.abs(slideBox.height - room) <= 1, "the first slide fills the screen below the header");
-  check(await pub.locator(".show-nav").evaluate((el) => el.classList.contains("is-playing")), "the show plays on its own at first");
-  check(!(await pub.locator("#problems").isVisible()), "slides other than the current one are hidden");
-  await pub.keyboard.press("ArrowRight");
-  check((await activeSlide()) === "problems" && pub.url().endsWith("/#problems"), "the right arrow moves to the next slide and the address follows");
-  check(!(await pub.locator(".show-nav").evaluate((el) => el.classList.contains("is-playing"))), "the show stops playing once the visitor takes over");
+  const [screenH, introH, problemsTop] = await pub.evaluate(() => [window.innerHeight, document.getElementById("intro").offsetHeight, document.getElementById("problems").getBoundingClientRect().top]);
+  check((await activeSlide()) === "intro" && introH >= screenH - 1 && problemsTop >= screenH - 1, "the first section fills the screen and the next waits below it");
+  await pub.mouse.move(200, 300);
+  await pub.mouse.wheel(0, screenH);
+  check((await reach("problems")) && (await pub.waitForURL(/\/#problems$/).then(() => true, () => false)), "scrolling moves to the next section and the address follows");
+  check(await pub.evaluate(() => document.documentElement.classList.contains("is-scrolled")), "the header gains its backing once the page moves");
   await pub.hover("#problems .problem:nth-child(3) .problem-link");
   check(await pub.locator("#problems .problem:nth-child(3)").evaluate((el) => el.classList.contains("is-lit")), "pointing at a problem lights it up with its cluster");
-  await pub.click(".show-next");
-  check((await activeSlide()) === "own", "the next button moves on a slide");
-  await pub.click(".show-next");
+  await pub.evaluate(() => document.getElementById("proof").scrollIntoView({ behavior: "instant" }));
+  check(await reach("proof"), "the scene follows the page to the work");
   await pub.waitForTimeout(2400);
   check((await pub.locator("#proof .proof strong").allTextContents()).includes("4,200+"), "the work's figures count up to their real values");
-  await pub.click(".show-tabs a[href='#talk']");
-  check((await activeSlide()) === "talk" && (await pub.locator(".show-next").isDisabled()), "a tab jumps straight to its slide");
+  await pub.goto(BASE + "/");
+  await pub.click(".scroll-cue");
+  check(await reach("problems"), "the scroll cue takes the visitor to the next section");
   await pub.goto(BASE + "/#team");
-  check((await activeSlide()) === "team", "a link to a slide opens on it");
+  check(
+    await pub
+      .waitForFunction(() => document.querySelector(".slide.is-active")?.id === "team" && Math.abs(document.getElementById("team").getBoundingClientRect().top) <= 2, null, { timeout: 5000 })
+      .then(() => true, () => false),
+    "a link to a section opens on it",
+  );
   await pub.goto(BASE + "/#talk");
   await pub.click("#talk a[href='/start?type=process_audit']");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");

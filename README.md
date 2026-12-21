@@ -169,7 +169,7 @@ Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/
 
 ## Home page
 
-The home page is a slideshow. One slide fills the screen below the header at a time:
+The home page scrolls like any page, but each of its six sections fills the screen:
 - an overview
 - problems we solve
 - own your software
@@ -177,21 +177,19 @@ The home page is a slideshow. One slide fills the screen below the header at a t
 - working with us
 - a closing call to start a project
 
-A footer bar has a tab for each slide, a counter, and previous, next and pause buttons. Visitors can also move with the arrow keys, Page Up/Down, space, the scroll wheel or a swipe. A slide taller than the screen, which is common on phones, scrolls before the show moves on.
+The header stays at the top and gains a dark glass backing once the page moves. A small cue under the overview points down to the next section. As each section comes into view its content rises in, headings word by word, and the work's figures count up. This happens again each time a section comes back into view. A section scrolled up past the top fades and lags a little behind. The address follows the section on screen, so `/#own` opens on that section. Without JavaScript the sections stack as an ordinary page.
 
-The show plays on its own at first. The current tab's line fills, then the next slide comes in. It stops as soon as the visitor does anything, and on the last slide. The address follows the slide, so `/#own` opens on that slide. With reduced motion turned on, it neither plays nor animates. Without JavaScript the slides stack as an ordinary page.
-
-Behind the slides runs a live scene: about two thousand points on a canvas that flow into a new shape for each slide.
-- Overview: a turning sphere, with parts of a business (CRM, payroll and so on) named on it
-- Problems: six clusters, one per problem. The problems light up in turn, each with its cluster, and pointing at one lights it up.
-- Own your software: five rented apps in their own colours, which merge into one platform after a few seconds
+Behind the page is a live scene: a few thousand coloured points on a canvas fixed behind the sections. They move from one shape to the next as the page scrolls, tied to the scroll position.
+- Overview: a turning globe of twelve parts of a business (CRM, payroll, hiring, training and so on). Each part has its own colour and a bright hub, the hubs are joined by arcs, and data travels along the arcs and lights up each hub as it arrives. The names of the hubs facing the visitor show beside them.
+- Problems: six clusters, one per problem, each in the colour of its line in the list. The problems light up in turn, each with its cluster, and pointing at one lights it up.
+- Own your software: five rented apps in their own colours, which merge into one platform after a few seconds on the section
 - Our work: a wave of points under the home screen of apps
 - Working with us: three orbits round one centre, named for the roles on a team
 - The close: a slow spiral
 
-The scene tilts with the mouse, and its points move out of the pointer's way. Headings rise in word by word, and the work's figures count up. On phones the scene sits in the space above a slide's text, and its names are hidden below 1080px. With reduced motion turned on, each shape is drawn still.
+The scene tilts with the mouse, and its points move out of the pointer's way. On phones the scene sits in the space above a section's text, and its names are hidden below 1080px. With reduced motion turned on, each shape is drawn still and nothing moves.
 
-The slides and their order are `SLIDES` in `src/routes/public.tsx`, next to the components for each slide. The script that runs the show is `SHOW_JS` in the same file. The scene is `FIELD_JS`, and the names it shows are `FIELD_DATA`. The styles are under "Home: a slideshow over one live scene" in `public/css/site.css`.
+The sections and their order are `SLIDES` in `src/routes/public.tsx`, next to the components for each section. The script that runs the scrolling is `SHOW_JS` in the same file. The scene is `FIELD_JS`, and the names it shows are `SCENE_NODES` and `FIELD_DATA`. The styles are under "Home: full-screen sections over one live scene" in `public/css/site.css`.
 
 The public site and client portal are set in Hanken Grotesk. The home page is deep navy (`--navy`) throughout, with the header laid over it; inner pages open with a navy band.
 
