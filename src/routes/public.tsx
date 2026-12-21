@@ -790,7 +790,7 @@ var groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
    (spin, tilt), whether its brightest points are joined up, and build(), which gives every point a place and a colour. */
 var S={
 intro:{cx:0.74,cy:0.5,s:0.3,spin:0.14,tilt:0.3,links:1,build:function(){for(var i=0;i<N;i++){var p=sphere(i,N),j=1+gauss()*0.012;set(i,p[0]*j,p[1]*j,p[2]*j,R()<0.82?0:(R()<0.5?1:8),-1);}}},
-problems:{cx:0.74,cy:0.5,s:0.3,spin:0,tilt:0,links:1,build:function(){for(var i=0;i<N;i++){if(i%9===4){set(i,gauss()*1.5,gauss()*1.2,gauss()*0.6,1,-1);continue;}
+problems:{cx:0.77,cy:0.5,s:0.28,spin:0,tilt:0,links:1,build:function(){for(var i=0;i<N;i++){if(i%9===4){set(i,gauss()*1.5,gauss()*1.2,gauss()*0.6,1,-1);continue;}
 var k=i%groups,c=ring(k,groups,0.8),rr=0.19*Math.cbrt(R()),u=R()*2-1,b=R()*TAU,q=Math.sqrt(1-u*u);set(i,c[0]+q*Math.cos(b)*rr,c[1]+u*rr,q*Math.sin(b)*rr,R()<0.75?0:1,k);}}},
 own:{cx:0.74,cy:0.5,s:0.3,spin:0,tilt:0,links:0,build:function(){for(var i=0;i<N;i++){if(i%4===3){set(i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1,-1);continue;}
 var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;set(i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,3+(k%5),k);}}},
@@ -904,9 +904,9 @@ function CoverSlide() {
         <div class="slide-main">
           <p class="kicker">Custom software and process consulting</p>
           <h1>
-            <Words text="Tech, handled." />
+            <Words text="The software your business runs on" />
           </h1>
-          <p class="lead">We build the software your business runs on, and you own it.</p>
+          <p class="lead">We design and build it around how your team works, and it's yours to keep.</p>
           <div class="hero-actions">
             <a href="/start" class="btn">
               Start a project
@@ -928,7 +928,7 @@ const FEATURED = PLAYS.filter((p) => p.featured);
 /** Slide 2: six of the problems we solve. */
 function ProblemsSlide() {
   return (
-    <Slide id="problems">
+    <Slide id="problems" class="slide-problems">
       <div class="wrap slide-body">
         <div class="slide-main">
           <Kicker id="problems" />
