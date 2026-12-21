@@ -327,10 +327,37 @@ try {
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   await pub.goto(BASE + "/");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
+  const field = JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field"));
+  const built = field.work.filter((w) => !w.href);
   check(
-    (await pub.locator(".show-canvas").isVisible()) && JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field")).nodes.length === 12,
-    "the page scrolls over a live scene of one platform across twelve parts of the business",
+    (await pub.locator(".show-canvas").isVisible()) &&
+      built.length === (await pub.locator("#proof .hs-app").count()) &&
+      field.work.length - built.length >= 3 &&
+      (await pub.locator(".field-app").count()) === field.work.length,
+    "the cover globe holds every app we've built, plus ideas for apps we could build",
   );
+  check(
+    (await pub.evaluate((work) => work.every((w) => !w.name && w.tagline && (w.shot || document.getElementById("mock-" + w.slug))), field.work)),
+    "every app on the globe shows its inside and says what it does, not its name",
+  );
+  await pub.mouse.move(200, 300);
+  await pub.waitForTimeout(2500);
+  const onGlobe = await pub.evaluate(() => {
+    const textR = document.querySelector(".slide-cover .slide-main").getBoundingClientRect().right;
+    let best = null, top = 0;
+    document.querySelectorAll(".field-app:not(.is-idea)").forEach((el) => {
+      const o = +el.style.opacity, r = el.getBoundingClientRect();
+      if (o > top && r.left > textR + 10) [top, best] = [o, { x: r.left + r.width / 2, y: r.top + r.height / 2 }];
+    });
+    return best;
+  });
+  await pub.mouse.move(onGlobe.x, onGlobe.y, { steps: 6 });
+  await pub.waitForFunction(() => document.querySelector(".field-card.is-on"), null, { timeout: 4000 }).catch(() => {});
+  check((await pub.locator(".field-card.is-on .field-card-shot > *").count()) > 0, "pointing at an app on the globe shows a card with the inside of the app");
+  await pub.mouse.click(onGlobe.x, onGlobe.y);
+  check(await pub.locator("#app-sheet").evaluate((d) => d.open), "clicking an app on the globe opens its preview");
+  await pub.keyboard.press("Escape");
+  await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems come from six parts of the business");
   check(
     (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").textContent()),

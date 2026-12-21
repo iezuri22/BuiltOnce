@@ -10,6 +10,7 @@ import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../l
 import { isProjectType } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
+import { CONCEPTS, MockTemplates, hasMock } from "../views/mockups";
 import { ProjectFields, formValues } from "../views/project-form";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 
@@ -94,22 +95,6 @@ function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }
     </li>
   );
 }
-
-/** The parts of a business named on the opening scene, each with a live reading: [name, reading]. */
-const SCENE_NODES = [
-  ["CRM", "248 contacts"],
-  ["Client portal", "4 signed in"],
-  ["Invoicing", "QuickBooks synced"],
-  ["Scheduling", "0 open shifts"],
-  ["Payroll", "Runs Friday"],
-  ["Reports", "Live"],
-  ["Inventory", "1,240 items"],
-  ["Hiring", "3 in review"],
-  ["Training", "92% complete"],
-  ["Bookings", "18 today"],
-  ["Approvals", "2 waiting"],
-  ["Timesheets", "All in"],
-];
 
 const PROCESS = [
   ["Discovery call", "We talk through what you need, then turn the conversation into a clear requirements brief you can review and correct."],
@@ -264,35 +249,41 @@ function AppPreview({ item: p }: { item: (typeof PORTFOLIO)[number] }) {
 /*
  * The home screen's clock, and apps that open: a tapped icon grows into a card
  * (and shrinks back on close). Without JavaScript, or with a modifier key, the
- * icon is a plain link to the case study.
+ * icon is a plain link to the case study. The globe on the cover opens the same
+ * card through the dialog's openApp(slug, icon, focus-back element).
  */
 const HOME_SCREEN_JS = `(function(){
 var el=document.querySelector("[data-clock]");
 if(el){var t=function(){el.textContent=new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\\s?[AP]M$/i,"");};t();setInterval(t,30000);}
 var d=document.getElementById("app-sheet");
 if(!d||typeof d.showModal!=="function")return;
-var body=d.querySelector("[data-sheet-body]"),still=matchMedia("(prefers-reduced-motion: reduce)"),from=null,busy=false;
+var body=d.querySelector("[data-sheet-body]"),still=matchMedia("(prefers-reduced-motion: reduce)"),from=null,back=null,busy=false;
 function zoom(a){var r=a.getBoundingClientRect(),b=d.getBoundingClientRect();return "translate("+(r.left+r.width/2-b.left-b.width/2)+"px,"+(r.top+r.height/2-b.top-b.height/2)+"px) scale("+(r.width/b.width)+")";}
+function open(slug,img,el){
+var tpl=document.getElementById("app-"+slug);if(!tpl)return false;
+from=img||null;back=el||null;
+body.replaceChildren(tpl.content.cloneNode(true));
+d.showModal();d.scrollTop=0;
+if(!still.matches&&from&&d.animate)d.animate([{transform:zoom(from),opacity:0},{transform:"none",opacity:1}],{duration:360,easing:"cubic-bezier(.2,.9,.25,1)"});
+return true;
+}
+d.openApp=open;
 document.querySelectorAll(".hs-app[data-app]").forEach(function(a){
 a.addEventListener("click",function(e){
 if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
-var tpl=document.getElementById("app-"+a.getAttribute("data-app"));if(!tpl)return;
-e.preventDefault();from=a;
-body.replaceChildren(tpl.content.cloneNode(true));
-d.showModal();d.scrollTop=0;
-if(!still.matches&&d.animate)d.animate([{transform:zoom(a.querySelector("img")),opacity:0},{transform:"none",opacity:1}],{duration:360,easing:"cubic-bezier(.2,.9,.25,1)"});
+if(open(a.getAttribute("data-app"),a.querySelector("img"),a))e.preventDefault();
 });
 });
 function shut(){
 if(!d.open||busy)return;
 if(still.matches||!from||!d.animate){d.close();return;}
 busy=true;
-var an=d.animate([{transform:"none",opacity:1},{transform:zoom(from.querySelector("img")),opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,.9,.5)",fill:"forwards"});
+var an=d.animate([{transform:"none",opacity:1},{transform:zoom(from),opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,.9,.5)",fill:"forwards"});
 an.onfinish=function(){d.close();an.cancel();busy=false;};
 }
 d.addEventListener("cancel",function(e){e.preventDefault();shut();});
 d.addEventListener("click",function(e){if(e.target===d||e.target.closest("[data-close]"))shut();});
-d.addEventListener("close",function(){if(from)from.focus();});
+d.addEventListener("close",function(){if(back)back.focus();});
 })();`;
 
 /** Every project as an app icon on one screen, with a dock for getting in touch. */
@@ -695,7 +686,7 @@ var data={};try{data=JSON.parse(cv.getAttribute("data-field")||"{}");}catch(e){}
 var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var slides=[].slice.call(show.querySelectorAll(".slide")),ids=slides.map(function(s){return s.id;}),NS=ids.length;if(!NS)return;
 var W=0,H=0,dpr=1,small=false,wide=true;
-/* Colours: blue, pale blue, white, then teal, violet, pink, green, sky, deep blue and indigo for the parts of a business. */
+/* Colours: blue, pale blue, white, then teal, violet, pink, green, sky, deep blue and indigo for the apps and clusters. */
 var RGB=[[120,150,255],[200,214,255],[255,255,255],[45,212,191],[167,139,250],[244,114,182],[74,222,128],[56,189,248],[70,110,255],[129,140,248]];
 var PAL=RGB.map(function(c){return "rgba("+c.join(",")+",";}),NP=PAL.length,HUES=[3,4,5,6,7,9],BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
 var N=window.innerWidth<760?1000:2400,NL=N<1200?130:260,NODES=[];
@@ -718,9 +709,9 @@ function put(s,i,x,y,z,c,g){s.x[i]=x;s.y[i]=y;s.z[i]=z;s.c[i]=c;s.g[i]=g;}
 function link(s){var pairs=[];for(var a=0;a<NL;a++){var b1=1e9,b2=1e9,j1=-1,j2=-1,ia=NODES[a];for(var b=0;b<NL;b++){if(b===a)continue;var ib=NODES[b],dx=s.x[ia]-s.x[ib],dy=s.y[ia]-s.y[ib],dz=s.z[ia]-s.z[ib],d=dx*dx+dy*dy+dz*dz;
 if(d<b1){b2=b1;j2=j1;b1=d;j1=b;}else if(d<b2){b2=d;j2=b;}}
 if(j1>a&&b1<0.09)pairs.push(ia,NODES[j1]);if(j2>a&&b2<0.09)pairs.push(ia,NODES[j2]);}s.pairs=pairs;}
-var nodes=data.nodes||[],NH=Math.max(1,nodes.length),groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
-/* The opening globe: a hub for each named part of the business, each with its own colour, joined to its nearest
-   neighbours by arcs that data travels along. */
+var work=data.work||[],NH=Math.max(1,work.length),groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
+/* The opening globe: a hub for each app we've built, each with its own colour, joined to its nearest neighbours by
+   arcs that data travels along. */
 var hubs=[];for(var k=0;k<NH;k++){var hp=sphere(k,NH);hubs.push({x:hp[0],y:hp[1],z:hp[2],c:HUES[k%HUES.length],pulse:0});}
 var arcs=[];hubs.forEach(function(h,a){var near=hubs.map(function(o,b){var dx=h.x-o.x,dy=h.y-o.y,dz=h.z-o.z;return [dx*dx+dy*dy+dz*dz,b];}).sort(function(m,n){return m[0]-n[0];});
 for(var j=1;j<=3&&j<near.length;j++){var b=near[j][1],dup=false;arcs.forEach(function(r2){if((r2.a===a&&r2.b===b)||(r2.a===b&&r2.b===a))dup=true;});if(!dup)arcs.push({a:a,b:b});}});
@@ -767,7 +758,9 @@ function placeAt(j){var id=ids[j];if(id==="own"&&ownMix>0)return mixo(place(j,"o
 function fit(){slots=[];if(!small)return;var hd=document.querySelector(".site-header"),top0=hd?hd.offsetHeight:64;
 slides.forEach(function(s,j){var m=s.querySelector(".slide-main"),top=0,el=m;while(el&&el!==s){top+=el.offsetTop;el=el.offsetParent;}var free=top-top0;
 slots[j]=free>=140?{cx:0.5,cy:(top0+top)/2/H,s:Math.min(0.36*W,free*0.42)/Math.min(W,H),dim:1}:{cx:0.5,cy:0.26,s:0.3,dim:0.4};});}
-function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth||window.innerWidth;H=cv.clientHeight||window.innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);small=W<760;wide=W>=1080;fit();}
+function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth||window.innerWidth;H=cv.clientHeight||window.innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);small=W<760;wide=W>=1080;fit();
+IS=wide?46:small?26:36;cardW=W>=1360?320:280;hdr=hdEl?hdEl.offsetHeight:64;textR=mainEl&&!small?mainEl.getBoundingClientRect().right:0;card.style.width=cardW+"px";cardH=0;
+appEls.forEach(function(el){el.style.width=el.style.height=IS+"px";});}
 /* A point's place in section j's shape; the own section turns from five apps into one platform after a while. */
 function pf(z){return clamp(1.15-(z+0.65)/1.3)*1.1;}
 function pt(j,i,q){var id=ids[j],s=T[id]||T.intro;
@@ -780,7 +773,7 @@ function clearTags(){tags.forEach(function(t){var el=t.el;el.style.opacity="0";s
 /* Names on the scene. Each is tied to a point and drawn where that point lands: pinned with a short line beside a
    moving point, or as a caption under a cluster (off, in shares of the scene's radius). */
 function makeTags(id,merged){clearTags();if(!wide)return;var list=[];
-if(id==="intro"){hubs.forEach(function(h,k){var nd=nodes[k]||[];if(nd[0])list.push({x:h.x,y:h.y,z:h.z,name:nd[0],sub:nd[1],c:h.c,hub:k});});if(data.globe)list.push({x:0,y:0,z:0,off:1.2,name:data.globe,sub:data.globeSub});}
+if(id==="intro"&&data.globe)list.push({x:0,y:0,z:0,off:1.2,name:data.globe,sub:data.globeSub});
 if(id==="problems")(data.groups||[]).forEach(function(g,k){var c=ring(k,groups,0.8);list.push({x:c[0],y:c[1],z:0,off:0.27,name:g,k:k,c:HUES[k%HUES.length]});});
 if(id==="own"&&!merged)apps.forEach(function(n,k){var c=ring(k,napps,0.76);list.push({x:c[0],y:c[1],z:0,off:0.23,name:n,sub:data.seat,c:HUES[k%HUES.length]});});
 if(id==="own"&&merged)list.push({x:0,y:0,z:0,off:0.86,name:data.platform,sub:data.platformSub});
@@ -795,6 +788,53 @@ function proj(x,y,z,o){var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx
 var sprites=RGB.map(function(c){var s=document.createElement("canvas");s.width=s.height=32;var g=s.getContext("2d"),gr=g.createRadialGradient(16,16,0,16,16,16),m=c.join(",");
 gr.addColorStop(0,"rgba(255,255,255,0.9)");gr.addColorStop(0.22,"rgba("+m+",0.55)");gr.addColorStop(1,"rgba("+m+",0)");g.fillStyle=gr;g.fillRect(0,0,32,32);return s;});
 var bins=[];for(var b0=0;b0<NP*BINS;b0++)bins.push([]);
+/* The apps on the globe. Each icon sits on its hub, turning with the globe and fading round the back. One at a time is
+   spotlit with a card beside it; pointing at an icon spotlights it and stops the globe, and a click opens its preview. */
+var root=document.documentElement,NS2="http://www.w3.org/2000/svg",appEls=work.map(function(w,k){var el=document.createElement("span");el.className="field-app"+(w.glyph?" is-idea":"");el.style.setProperty("--c","rgb("+RGB[hubs[k].c].join(",")+")");
+if(w.glyph){var sv=document.createElementNS(NS2,"svg"),pa=document.createElementNS(NS2,"path");sv.setAttribute("viewBox","0 0 24 24");pa.setAttribute("d",w.glyph);sv.appendChild(pa);el.appendChild(sv);}
+else{var im=document.createElement("img");im.src=w.icon;im.alt="";im.decoding="async";el.appendChild(im);}labels.appendChild(el);return el;});
+function mk(tag,cls,parent){var el=document.createElement(tag);if(cls)el.className=cls;parent.appendChild(el);return el;}
+var card=mk("div","field-card",labels),cShot=mk("div","field-card-shot",card),cFlag=mk("span","field-card-flag",card),cBody=mk("div","field-card-body",card),cCat=mk("span","field-card-cat",cBody),cName=mk("b","",cBody),cGo=mk("span","field-card-go",cBody),flags=data.flags||[];
+var ax=new Float32Array(NH),ay=new Float32Array(NH),ar2=new Float32Array(NH),af=new Float32Array(NH),seen=new Float64Array(NH);
+var spot=-1,spotAt=0,hov=-1,lastHov=-1,hold=1,live=false,cardK=-1,cardH=0,cardX=0,cardY=0,cardW=300,cardOn=false,swapAt=0,textR=0,hdr=64,IS=46,ptrT=null;
+var mainEl=document.querySelector(".slide-cover .slide-main"),hdEl=document.querySelector(".site-header");
+/* The card shows the inside of the app: a real screenshot where we can publish one, otherwise a drawn screen. */
+function fill(k){var w=work[k]||{};cardK=k;card.style.setProperty("--c","rgb("+RGB[hubs[k].c].join(",")+")");cCat.textContent=w.cat||"";cName.textContent=w.tagline||"";cGo.textContent=(w.href?data.idea:data.open)||"";
+cShot.className="field-card-shot";cShot.textContent="";
+if(w.shot){var im=document.createElement("img");im.alt="";im.decoding="async";im.src=w.shot;cShot.appendChild(im);cShot.classList.add(w.frame==="phone"?"is-phone":"is-browser");cFlag.textContent=flags[0]||"";}
+else{var tp=document.getElementById("mock-"+w.slug);if(tp&&tp.content)cShot.appendChild(tp.content.cloneNode(true));cFlag.textContent=(w.href?flags[2]:flags[1])||"";}
+cardH=0;}
+/* Where the card goes: beside the app, on the side away from the text, or above or below it when the app is
+   pointed at and there is no room beside it. [left, top, side], side 1 right, -1 left, 0 above or below. */
+var cpos=[0,0,0];
+function cardAt(k,any){var gap=ar2[k]+22,X=ax[k],Y=ay[k],lo=textR+16,hi=W-16-cardW,ch=cardH||330,l=-1,sd=0,R1=X+gap,L1=X-gap-cardW;
+if(X>=CX){if(L1>=lo){l=L1;sd=-1;}else if(R1<=hi){l=R1;sd=1;}}else{if(R1<=hi){l=R1;sd=1;}else if(L1>=lo){l=L1;sd=-1;}}
+var top;if(sd)top=Math.max(hdr+12,Math.min(Math.min(H-16,CY+Rp*1.1)-ch,Y-ch/2));
+else{if(!any||hi<lo)return null;l=Math.max(lo,Math.min(hi,X-cardW/2));top=Y-gap-ch;if(top<hdr+12){top=Y+gap;if(top+ch>H-8)return null;}}
+cpos[0]=l;cpos[1]=top;cpos[2]=sd;return cpos;}
+function nextSpot(){var best=-1,bs=1e18;for(var k=0;k<NH;k++){if(af[k]<0.85||k===spot||(wide&&!cardAt(k,false)))continue;if(seen[k]<bs){bs=seen[k];best=k;}}return best;}
+function near(k,x,y,pad){var dx=x-ax[k],dy=y-ay[k],rr=ar2[k]+pad;return af[k]>=0.3&&dx*dx+dy*dy<=rr*rr;}
+function hit(x,y){if(hov>=0&&near(hov,x,y,20))return hov;var best=-1,bz=-1;for(var k=0;k<NH;k++){if(af[k]<0.4||!near(k,x,y,10))continue;if(af[k]>bz){bz=af[k];best=k;}}
+if(best<0&&cardOn&&x>=cardX&&x<=cardX+cardW&&y>=cardY&&y<=cardY+cardH)best=cardK;return best;}
+function interactive(el){return !!(el&&el.closest&&el.closest("a,button,input,select,textarea,label,summary,dialog,[tabindex]"));}
+function showApps(dt,wI){var on=wI>0.02;
+for(var k=0;k<appEls.length;k++){var el=appEls[k];if(!on){af[k]=0;if(el.style.opacity!=="0")el.style.opacity="0";continue;}
+var h=hubs[k];proj(h.x,h.y,h.z,pr);var front=clamp((0.3-pr[2])/0.8),sc=pr[3]*(0.62+0.38*front)*(live&&k===spot?1.22:1)*(k===hov?1.08:1);
+ax[k]=pr[0];ay[k]=pr[1];ar2[k]=IS*sc/2;af[k]=front*wI;
+el.style.transform="translate3d("+(pr[0]-IS/2).toFixed(1)+"px,"+(pr[1]-IS/2).toFixed(1)+"px,0) scale("+sc.toFixed(3)+")";el.style.opacity=((0.1+0.9*front)*wI).toFixed(3);el.style.zIndex=String(10+Math.round(front*80));el.classList.toggle("is-spot",live&&k===spot);}
+hov=live&&ptrX>-999&&!small&&!interactive(ptrT)&&ptrX>textR?hit(ptrX,ptrY):-1;
+if(hov!==lastHov){root.style.cursor=hov>=0?"pointer":"";lastHov=hov;}
+hold+=((hov>=0?0:1)-hold)*(reduce?1:1-Math.exp(-dt*(hov>=0?0.02:0.004)));
+if(live){if(hov>=0){if(spot!==hov){spot=hov;spotAt=now;seen[spot]=now;}}else if(spot<0||(!reduce&&now-spotAt>3800)||af[spot]<0.5){var nk=nextSpot();if(nk>=0){spot=nk;spotAt=now;seen[nk]=now;}}}
+var want=live&&wide&&spot>=0&&af[spot]>(spot===hov?0.25:0.5);
+if(want&&cardK!==spot){if(cardOn){cardOn=false;card.classList.remove("is-on");swapAt=now+(reduce?0:300);}if(now>=swapAt)fill(spot);}
+if(want&&cardK===spot){if(!cardH)cardH=card.offsetHeight;var cp=cardAt(spot,spot===hov);if(!cp)want=false;else{var X=ax[spot],Y=ay[spot],l=cp[0],top=cp[1],sd=cp[2];cardX=l;cardY=top;
+card.style.transform="translate3d("+l.toFixed(1)+"px,"+top.toFixed(1)+"px,0)";
+if(cardOn){var x0,y0,lx,ly;if(sd){lx=sd>0?l:l+cardW;ly=Math.max(top+18,Math.min(top+cardH-18,Y));x0=X+sd*ar2[spot];y0=Y;}
+else{lx=Math.max(l+18,Math.min(l+cardW-18,X));ly=top>Y?top:top+cardH;x0=X;y0=Y+(top>Y?ar2[spot]:-ar2[spot]);}
+ctx.strokeStyle=PAL[hubs[spot].c]+"0.75)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(lx,ly);ctx.stroke();
+ctx.fillStyle=PAL[hubs[spot].c]+"1)";ctx.beginPath();ctx.arc(lx,ly,2.5,0,TAU);ctx.fill();}}}else want=false;
+if(want!==cardOn){cardOn=want;card.classList.toggle("is-on",want);}}
 function draw(dt){var t=now,pos=+show.scenePos||0;if(reduce)pos=Math.round(pos);pos=Math.max(0,Math.min(NS-1,pos));
 var j0=Math.max(0,Math.min(NS-2,Math.floor(pos))),j1=Math.min(NS-1,j0+1),f=NS<2?0:pos-j0,E=ease(f),d=f<0.5?j0:j1,did=ids[d],settle=clamp(1-Math.abs(f-Math.round(f))*4);
 if(d!==dom){dom=d;focus=-1;auto=-1;autoAt=now+1200;mark(-1);}
@@ -802,10 +842,10 @@ if(ids[j0]!=="own"&&ids[j1]!=="own"){ownMix=0;ownT=0;}else if(did==="own"&&settl
 var merged=did==="own"&&ownMix>=0.5,key=did+(merged?"+":"");if(key!==tagKey){tagKey=key;linkAt=now;makeTags(did,merged);}
 if(ids[j0]==="proof"||ids[j1]==="proof")wave(t);if(ids[j0]==="team"||ids[j1]==="team")orbits(t);
 var tv=mixo(placeAt(j0),placeAt(j1),E);if(!view)view=tv;var kv=reduce?1:1-Math.exp(-dt*0.008);for(var vk in tv)view[vk]+=(tv[vk]-view[vk])*kv;
-ry+=view.spin*dt*0.001;var hw=clamp(1-tv.spin/0.06);if(hw>0){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*(reduce?1:1-Math.exp(-dt*0.0025*hw));}
-smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));
+ry+=view.spin*dt*0.001*hold;var hw=clamp(1-tv.spin/0.06);if(hw>0){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*(reduce?1:1-Math.exp(-dt*0.0025*hw));}
+if(!live||ptrX<=textR){smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));}
 if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%groups;autoAt=now+2400;mark(auto);}
-var ay=ry+smx*(did==="proof"?0.12:0.35),ax=view.tilt+smy*0.16;cy1=Math.cos(ay);sy1=Math.sin(ay);cx1=Math.cos(ax);sx1=Math.sin(ax);
+var rotY=ry+smx*(did==="proof"?0.12:0.35),rotX=view.tilt+smy*0.16;cy1=Math.cos(rotY);sy1=Math.sin(rotY);cx1=Math.cos(rotX);sx1=Math.sin(rotX);
 Rp=view.s*Math.min(W,H);CX=view.cx*W;CY=view.cy*H;
 var hl=did==="problems"&&settle>0.5?(focus>=0?focus:auto):-1,dim=view.dim;
 ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
@@ -842,9 +882,10 @@ if(!reduce)for(var pi=0;pi<packets.length;pi++){var pk=packets[pi],pu=(now-pk.t0
 var dest=pk.dir>0?ar.b:ar.a;if(pu>=1){hubs[dest].pulse=1;spawn(pk,now);continue;}
 for(var tr=3;tr>=0;tr--){var uu=pu-tr*0.035;if(uu<0)continue;arcAt(ar,pk.dir>0?uu:1-uu,qp);proj(qp[0],qp[1],qp[2],pr);var pv=clamp((0.6-pr[2])/1.1)*wI*dim;if(pv<0.03)continue;
 if(tr){ctx.globalAlpha=pv*(0.5-tr*0.12);ctx.fillStyle=PAL[hubs[dest].c]+"1)";ctx.fillRect(pr[0]-1,pr[1]-1,2,2);}else{var ps=14*pr[3];ctx.globalAlpha=pv;ctx.drawImage(sprites[hubs[dest].c],pr[0]-ps/2,pr[1]-ps/2,ps,ps);}}}
-for(var hi=0;hi<NH;hi++){var hb=hubs[hi];proj(hb.x,hb.y,hb.z,pr);var hv=(0.25+0.75*clamp((0.5-pr[2])/1.1))*wI*dim,hs=(26+30*hb.pulse)*pr[3];ctx.globalAlpha=clamp(hv);ctx.drawImage(sprites[hb.c],pr[0]-hs/2,pr[1]-hs/2,hs,hs);
+for(var hi=0;hi<NH;hi++){var hb=hubs[hi];proj(hb.x,hb.y,hb.z,pr);var hv=(0.25+0.75*clamp((0.5-pr[2])/1.1))*wI*dim,hs=IS*1.9*(1+0.35*hb.pulse+(hi===spot&&live?0.4:0))*pr[3];ctx.globalAlpha=clamp(hv);ctx.drawImage(sprites[hb.c],pr[0]-hs/2,pr[1]-hs/2,hs,hs);
 hb.pulse*=reduce?0:Math.exp(-dt*0.004);}}
 ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+live=did==="intro"&&settle>0.6&&wI>0.5;showApps(dt,wI);
 for(var q=0;q<tags.length;q++){var tg=tags[q],x=tg.x,y=tg.y,z=tg.z;if(tg.orbit!=null){var o=orbitAt(tg.orbit,tg.at+t*speed(tg.orbit));x=o[0];y=o[1];z=o[2];}
 proj(x,y,z,pr);var X=pr[0],Y=pr[1],vis=1;
 if(tg.off)Y+=tg.off*Rp;else vis=clamp((0.12-pr[2])*3)*clamp((X-(CX-1.02*Rp))/(0.3*Rp));
@@ -862,7 +903,12 @@ rows.forEach(function(r,j){r.style.setProperty("--c","rgb("+RGB[HUES[j%HUES.leng
 function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});}
 rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+2400;}
 r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
-window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;},{passive:true});
+/* Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it. */
+window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;ptrT=e.target;if(reduce&&!raf)raf=requestAnimationFrame(function(){raf=0;paint();});},{passive:true});
+document.addEventListener("click",function(e){if(e.defaultPrevented||e.button||!live||document.querySelector("dialog[open]")||interactive(e.target))return;var k=hit(e.clientX,e.clientY),w=work[k];if(!w)return;
+if(w.href){location.href=w.href;return;}var d=document.getElementById("app-sheet");if(d&&d.openApp&&d.openApp(w.slug,appEls[k].querySelector("img")))return;location.href="/work/"+w.slug;});
+/* The screenshots load once the page has, so a card never opens on an empty frame. */
+window.addEventListener("load",function(){if(!wide)return;work.forEach(function(w){if(w.shot){var im=new Image();im.decoding="async";im.src=w.shot;}});});
 window.addEventListener("mouseout",function(e){if(!e.relatedTarget){ptrX=ptrY=-9999;mx=my=0;}});
 function refit(){size();tagKey="";if(reduce)paint();}
 window.addEventListener("resize",refit);window.addEventListener("load",refit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);
@@ -1096,14 +1142,29 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
   );
 }
 
-/** What the scene names: the parts of a business, the six problem groups, the rented apps and the team's roles. */
+/**
+ * The apps on the opening globe: everything we've built that has an icon, with an idea for a business after every
+ * third one. Each card says what the app does, not its name, over a screenshot where we can publish one and a drawn
+ * screen from views/mockups where we can't.
+ */
+const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).flatMap((p, i) => {
+  const shot = p.shots?.[0];
+  const real = { slug: p.slug, cat: p.category, tagline: p.tagline, icon: p.icon, shot: shot?.src, frame: shot?.frame };
+  const idea = i % 3 === 2 ? CONCEPTS[(i - 2) / 3] : undefined;
+  return idea ? [real, { slug: idea.slug, cat: idea.cat, tagline: idea.tagline, glyph: idea.glyph, href: `/start?type=${idea.type}` }] : [real];
+});
+
+/** What the scene names: the apps on the globe, the six problem groups, the rented apps and the team's roles. */
 const FIELD_DATA = JSON.stringify({
-  nodes: SCENE_NODES,
+  work: GLOBE_WORK,
+  open: "Click to see the problem it solved",
+  idea: "Click to start one like it",
+  flags: ["Screenshot", "Mockup", "Idea"],
   groups: FEATURED.map((p) => PLAY_GROUPS.find((g) => g.key === p.group)?.name ?? ""),
   apps: RENTED.map((app) => app.name),
   seat: "12 seats, billed monthly",
-  globe: "Your business on one platform",
-  globeSub: "Every team and tool, connected",
+  globe: "Apps we've built and ideas for yours",
+  globeSub: "Point at any app to look inside",
   platform: "Your platform",
   platformSub: "One login, one database",
   roles: ["Strategy", "Design", "Build", "Testing"],
@@ -1121,6 +1182,7 @@ publicRoutes.get("/", (c) => {
         <TeamSlide />
         <CloseSlide email={s.contact_email} business={s.business_name} owner={s.owner_name} />
         <canvas class="show-canvas" aria-hidden="true" data-field={FIELD_DATA} />
+        <MockTemplates />
       </div>
       <script>{raw(SHOW_JS)}</script>
       <script>{raw(FIELD_JS)}</script>
