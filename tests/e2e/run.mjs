@@ -328,8 +328,8 @@ try {
   await pub.goto(BASE + "/");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
   check(
-    (await pub.locator(".sys-node").count()) === 6 && (await pub.locator(".sys-hub").isVisible()) && /tests passed/.test(await pub.locator(".sys-term").innerText()),
-    "the hero maps one platform wired to six parts of the business, tested and deployed",
+    (await pub.locator(".show-canvas").isVisible()) && JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field")).nodes.length === 6,
+    "the slides play over a live scene of one platform across six parts of the business",
   );
   check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems come from six parts of the business");
   check(
@@ -337,7 +337,7 @@ try {
     "home problems each link to a start and name no past client",
   );
   check(
-    (await pub.locator("#own .own-bill-lines li").count()) > 0 && (await pub.locator("#own .own-link").getAttribute("href")) === "/start?type=web_app",
+    (await pub.locator("#own .own-vs li").count()) === 6 && (await pub.locator("#own .own-link").getAttribute("href")) === "/start?type=web_app",
     "home shows owning a platform against renting per-seat apps",
   );
   check((await pub.locator("#proof .hs-app").count()) > 0, "the apps sit under the problems as proof");
@@ -360,8 +360,13 @@ try {
   await pub.keyboard.press("ArrowRight");
   check((await activeSlide()) === "problems" && pub.url().endsWith("/#problems"), "the right arrow moves to the next slide and the address follows");
   check(!(await pub.locator(".show-nav").evaluate((el) => el.classList.contains("is-playing"))), "the show stops playing once the visitor takes over");
+  await pub.hover("#problems .problem:nth-child(3) .problem-link");
+  check(await pub.locator("#problems .problem:nth-child(3)").evaluate((el) => el.classList.contains("is-lit")), "pointing at a problem lights it up with its cluster");
   await pub.click(".show-next");
   check((await activeSlide()) === "own", "the next button moves on a slide");
+  await pub.click(".show-next");
+  await pub.waitForTimeout(2400);
+  check((await pub.locator("#proof .proof strong").allTextContents()).includes("4,200+"), "the work's figures count up to their real values");
   await pub.click(".show-tabs a[href='#talk']");
   check((await activeSlide()) === "talk" && (await pub.locator(".show-next").isDisabled()), "a tab jumps straight to its slide");
   await pub.goto(BASE + "/#team");

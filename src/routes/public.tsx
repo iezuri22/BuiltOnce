@@ -95,126 +95,15 @@ function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }
   );
 }
 
-/** The hero's system map: one platform in the middle with the parts of a business wired into it, then tested and
- *  shipped. Positions are in the map's own units: 560×440 on wide screens (`d`), 340×480 stacked on narrow ones (`m`). */
-const SYS_NODES = [
-  { name: "CRM", metric: "248 contacts", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0", d: [80, 50], m: [85, 160] },
-  { name: "Client portal", metric: "4 signed in", glyph: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3", d: [80, 160], m: [255, 160] },
-  { name: "Invoicing", metric: "QuickBooks ✓", glyph: "M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", d: [80, 270], m: [85, 232] },
-  { name: "Scheduling", metric: "0 open shifts", glyph: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4", d: [480, 50], m: [255, 232] },
-  { name: "Payroll", metric: "Runs Friday", glyph: "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 12h.01M17.5 12h.01", d: [480, 160], m: [85, 304] },
-  { name: "Reports", metric: "Live", glyph: "M5 20v-6M10.5 20V5M16 20v-9M3 20h18", d: [480, 270], m: [255, 304], spark: true },
+/** The parts of a business named on the opening scene, each with a live reading: [name, reading]. */
+const SCENE_NODES = [
+  ["CRM", "248 contacts"],
+  ["Client portal", "4 signed in"],
+  ["Invoicing", "QuickBooks synced"],
+  ["Scheduling", "0 open shifts"],
+  ["Payroll", "Runs Friday"],
+  ["Reports", "Live"],
 ];
-
-/** Wires into the hub on wide screens: three from each side, then down to the deploy log. */
-const SYS_WIRES_WIDE = [
-  "M155 50H168Q174 50 174 56V126Q174 132 180 132H190",
-  "M155 160H190",
-  "M155 270H168Q174 270 174 264V194Q174 188 180 188H190",
-  "M405 50H392Q386 50 386 56V126Q386 132 380 132H370",
-  "M405 160H370",
-  "M405 270H392Q386 270 386 264V194Q386 188 380 188H370",
-  "M280 216V328",
-];
-const SYS_PORTS_WIDE = [[190, 132], [190, 160], [190, 188], [370, 132], [370, 160], [370, 188], [280, 216], [280, 328]];
-
-/** Narrow screens: one spine from the hub to the deploy log, with each module tapped onto it. */
-const SYS_WIRES_NARROW = ["M170 110V372", "M160 160H170", "M180 160H170", "M160 232H170", "M180 232H170", "M160 304H170", "M180 304H170"];
-const SYS_PORTS_NARROW = [[170, 110], [170, 160], [170, 232], [170, 304], [170, 372]];
-
-function SysWires({ id, view, wires, ports, packets }: { id: string; view: string; wires: string[]; ports: number[][]; packets: number[] }) {
-  return (
-    <svg class={`sys-wires sys-wires-${id}`} viewBox={view} aria-hidden="true">
-      {wires.map((d, i) => (
-        <path id={`sys-${id}-${i}`} class="sys-line" pathLength="1" d={d} style={`--i:${i}`} />
-      ))}
-      {ports.map(([x, y]) => (
-        <circle class="sys-port" cx={x} cy={y} r="3.5" />
-      ))}
-      {packets.map((wire, i) => {
-        const begin = 1.5 + i * 0.4;
-        return (
-          <circle class="sys-packet" r="3.2" style={`--d:${begin}s`}>
-            <animateMotion
-              dur="2.6s"
-              begin={`${begin}s`}
-              repeatCount="indefinite"
-              calcMode="linear"
-              keyTimes="0;1"
-              keyPoints={i % 2 ? "1;0" : "0;1"}
-            >
-              <mpath href={`#sys-${id}-${wire}`} />
-            </animateMotion>
-          </circle>
-        );
-      })}
-    </svg>
-  );
-}
-
-function SystemMap() {
-  return (
-    <div
-      class="sys-wrap"
-      role="img"
-      aria-label="A custom platform at the centre, wired to CRM, a client portal, invoicing, scheduling, payroll and reports, then tested and deployed."
-    >
-      <div class="sys">
-        <SysWires id="wide" view="0 0 560 440" wires={SYS_WIRES_WIDE} ports={SYS_PORTS_WIDE} packets={[0, 3, 1, 4, 2, 5, 6]} />
-        <SysWires id="narrow" view="0 0 340 480" wires={SYS_WIRES_NARROW} ports={SYS_PORTS_NARROW} packets={[0, 0]} />
-        {SYS_NODES.map((n, i) => (
-          <div class="sys-box sys-node" style={`--dx:${n.d[0]};--dy:${n.d[1]};--mx:${n.m[0]};--my:${n.m[1]};--i:${i}`}>
-            <span class="sys-icon">
-              <AppGlyph glyph={n.glyph} />
-            </span>
-            <span class="sys-text">
-              <b>{n.name}</b>
-              <small>{n.metric}</small>
-            </span>
-            {n.spark && (
-              <svg class="sys-spark" viewBox="0 0 40 16" aria-hidden="true">
-                <polyline points="1,13 8,10 14,11 21,7 28,8 34,4 39,3" />
-              </svg>
-            )}
-          </div>
-        ))}
-        <div class="sys-box sys-hub" style="--dx:280;--dy:160;--mx:170;--my:58;--i:6">
-          <p class="sys-hub-top">
-            <span class="sys-live">Live</span>
-            <span>v2.4</span>
-          </p>
-          <p class="sys-hub-name">Your platform</p>
-          <p class="sys-hub-sub">One login · one database</p>
-          <span class="sys-uptime">
-            {Array.from({ length: 28 }, () => (
-              <i />
-            ))}
-          </span>
-        </div>
-        <div class="sys-box sys-term" style="--dx:280;--dy:384;--mx:170;--my:424;--i:7">
-          <p class="sys-term-head">
-            <span>deploy.log</span>
-            <span>main</span>
-          </p>
-          <code>
-            <span style="--t:1.6s">
-              <b>$</b> deploy --production
-            </span>
-            <span style="--t:2.2s">
-              <i>✓</i> 182 tests passed
-            </span>
-            <span style="--t:2.8s">
-              <i>✓</i> data migrated
-            </span>
-            <span style="--t:3.4s">
-              <i>✓</i> live at yourbusiness.com<u class="sys-cursor" />
-            </span>
-          </code>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const PROCESS = [
   ["Discovery call", "We talk through what you need, then turn the conversation into a clear requirements brief you can review and correct."],
@@ -699,36 +588,34 @@ function CtaBand({ email }: { email: string }) {
   );
 }
 
-/** The home page is a slideshow: one full-screen slide at a time. [id, tab label, background tone] */
+/** The home page is a slideshow over one live scene: one full-screen slide at a time. [id, tab label] */
 const SLIDES = [
-  ["intro", "Overview", "dark"],
-  ["problems", "Problems we solve", "light"],
-  ["own", "Own your software", "soft"],
-  ["proof", "Our work", "dark"],
-  ["team", "Working with us", "light"],
-  ["talk", "Start a project", "dark"],
+  ["intro", "Overview"],
+  ["problems", "Problems we solve"],
+  ["own", "Own your software"],
+  ["proof", "Our work"],
+  ["team", "Working with us"],
+  ["talk", "Start a project"],
 ] as const;
 
 type SlideId = (typeof SLIDES)[number][0];
 
 function Slide({ id, class: cls, children }: { id: SlideId; class?: string; children: any }) {
   const i = SLIDES.findIndex(([key]) => key === id);
-  const [, label, tone] = SLIDES[i];
   return (
     <section
-      class={`slide slide-${tone}${cls ? ` ${cls}` : ""}`}
+      class={`slide${cls ? ` ${cls}` : ""}`}
       id={id}
-      data-tone={tone}
       role="group"
       aria-roledescription="slide"
-      aria-label={`${i + 1} of ${SLIDES.length}: ${label}`}
+      aria-label={`${i + 1} of ${SLIDES.length}: ${SLIDES[i][1]}`}
     >
       <div class="slide-inner">{children}</div>
     </section>
   );
 }
 
-/** The small label over each slide's title, numbered like the pages of a deck. */
+/** The small label over each title, numbered like the pages of a deck. */
 function Kicker({ id, children }: { id: SlideId; children?: any }) {
   const i = SLIDES.findIndex(([key]) => key === id);
   return (
@@ -739,13 +626,29 @@ function Kicker({ id, children }: { id: SlideId; children?: any }) {
   );
 }
 
+/** A heading's words, each in a clipped span so they can rise into place one after another. */
+function Words({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(" ").map((word, i) => (
+        <>
+          {i > 0 && " "}
+          <span class="w">
+            <span style={`--i:${i}`}>{word}</span>
+          </span>
+        </>
+      ))}
+    </>
+  );
+}
+
 const ARROW_LEFT = "M15 5l-7 7 7 7";
 const ARROW_RIGHT = "M9 5l7 7-7 7";
 
 /** The deck's footer: a tab per slide (its line fills while the show plays), a counter, and previous, next and pause. */
 function ShowNav() {
   return (
-    <nav class="show-nav" aria-label="Slides" data-tone={SLIDES[0][2]}>
+    <nav class="show-nav" aria-label="Slides">
       <div class="wrap show-nav-inner">
         <ol class="show-tabs">
           {SLIDES.map(([id, label], i) => (
@@ -792,7 +695,8 @@ function ShowNav() {
  *  One slide shows at a time. Tabs, the arrow buttons, the arrow keys, Page Up/Down, space, the scroll wheel and a
  *  swipe move between them; a slide taller than the screen scrolls first. The show plays on its own (the current
  *  tab's line fills, then it moves on) until the visitor does anything, and stops on the last slide. The address
- *  follows the slide (/#own opens on it), and reduced motion turns the autoplay and the movement off. */
+ *  follows the slide (/#own opens on it), each change is announced to the scene as a "slidechange" event, figures
+ *  marked data-count count up as their slide arrives, and reduced motion turns the autoplay and the movement off. */
 const SHOW_JS = `(function(){
 var show=document.getElementById("show"),nav=document.querySelector(".show-nav");if(!show||!nav)return;
 var root=document.documentElement,slides=[].slice.call(show.querySelectorAll(".slide")),n=slides.length;
@@ -803,14 +707,18 @@ root.classList.add("show-on");
 try{
 function size(){root.style.setProperty("--header-h",(header?header.offsetHeight:0)+"px");root.style.setProperty("--nav-h",nav.offsetHeight+"px");}
 size();window.addEventListener("resize",size);
+function countUp(s){if(reduce)return;[].forEach.call(s.querySelectorAll("[data-count]"),function(el){var end=+el.getAttribute("data-count"),fin=el.getAttribute("data-text")||el.textContent,suf=fin.replace(/[0-9,.]/g,""),t0=0,run=el.run=(el.run||0)+1;el.textContent="0"+suf;
+function step(ts){if(el.run!==run)return;if(!t0)t0=ts;var p=Math.min(1,(ts-t0)/1500),v=1-Math.pow(2,-10*p);el.textContent=p<1?Math.round(end*v).toLocaleString("en-US")+suf:fin;if(p<1)requestAnimationFrame(step);}
+setTimeout(function(){requestAnimationFrame(step);},450);});}
 function index(id){for(var j=0;j<n;j++)if(slides[j].id===id)return j;return -1;}
 function setPlay(on){playing=on;nav.classList.toggle("is-playing",on);play.setAttribute("aria-label",on?"Pause slideshow":"Play slideshow");play.classList.toggle("is-stopped",!on);}
 function go(i,user){i=Math.max(0,Math.min(n-1,i));if(i===cur)return;
 slides.forEach(function(s,j){var on=j===i;s.classList.toggle("is-active",on);s.classList.toggle("is-before",j<i);
 if(on){s.removeAttribute("inert");s.removeAttribute("aria-hidden");}else{s.setAttribute("inert","");s.setAttribute("aria-hidden","true");}});
 tabs.forEach(function(a,j){if(j===i)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");a.classList.toggle("is-past",j<i);});
-nav.setAttribute("data-tone",slides[i].getAttribute("data-tone"));count.textContent=(i<9?"0":"")+(i+1);prev.disabled=i===0;next.disabled=i===n-1;
-slides[i].scrollTop=0;cur=i;show.classList.add("has-active");
+count.textContent=(i<9?"0":"")+(i+1);prev.disabled=i===0;next.disabled=i===n-1;
+slides[i].scrollTop=0;cur=i;show.classList.add("has-active");countUp(slides[i]);
+try{show.dispatchEvent(new CustomEvent("slidechange",{detail:slides[i].id}));}catch(e){}
 try{history.replaceState(null,"",i?"#"+slides[i].id:location.pathname+location.search);}catch(e){}
 if(user){setPlay(false);if(status)status.textContent="Slide "+(i+1)+" of "+n+": "+tabs[i].querySelector(".show-label").textContent;}
 if(i===n-1)setPlay(false);}
@@ -846,18 +754,158 @@ show.addEventListener("touchend",function(e){if(!touching)return;touching=false;
 if(ax>50&&ax>ay*1.3){go(cur+(dx<0?1:-1),true);return;}
 if(ay>70&&ay>ax*1.3){if(dy<0&&bot0&&s.scrollTop>=room(s)-1)go(cur+1,true);else if(dy>0&&top0&&s.scrollTop<=1)go(cur-1,true);}},{passive:true});
 var start=index(location.hash.slice(1));go(start<0?0:start);
-if(!reduce&&start<0)setPlay(true);
+setPlay(!reduce&&start<0);
 }catch(err){root.classList.remove("show-on");}
 })();`;
 
-/** Slide 1: what we do, beside the map of a platform wired into the rest of the business. */
+/** The live scene behind the slides: about two thousand points drawn on a canvas, which flow into a new shape for
+ *  each slide. A turning sphere of the parts of a business, six clusters that light up with the problem beside them,
+ *  five rented apps that merge into one platform, a wave under the work, three orbits round one team, and a spiral
+ *  for the close. It tilts with the mouse and the points move out of the pointer's way. The names it shows come from
+ *  the canvas's data-field. Reduced motion draws each shape still; a hidden tab stops drawing. */
+const FIELD_JS = `(function(){
+var cv=document.querySelector(".show-canvas"),show=document.getElementById("show");if(!cv||!show||!cv.getContext)return;
+var ctx=cv.getContext("2d");if(!ctx)return;
+var data={};try{data=JSON.parse(cv.getAttribute("data-field")||"{}");}catch(e){}
+var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var W=0,H=0,dpr=1,small=false,wide=true;
+var PAL=["rgba(120,150,255,","rgba(200,214,255,","rgba(255,255,255,","rgba(45,212,191,","rgba(167,139,250,","rgba(244,114,182,","rgba(74,222,128,","rgba(96,165,250,","rgba(70,110,255,"];
+var NP=PAL.length,BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
+var N=window.innerWidth<760?900:1900,NL=N<1000?120:220,NODES=[];
+var px=new Float32Array(N),py=new Float32Array(N),pz=new Float32Array(N),tx=new Float32Array(N),ty=new Float32Array(N),tz=new Float32Array(N);
+var rate=new Float32Array(N),ph=new Float32Array(N),sz=new Float32Array(N),col=new Uint8Array(N),ncol=new Uint8Array(N),cat=new Float64Array(N),grp=new Int8Array(N),lit=new Float32Array(N);
+var sx=new Float32Array(N),sy=new Float32Array(N),sa=new Float32Array(N);
+var now=performance.now(),state=null,stateAt=0,phase=0;
+for(var i=0;i<N;i++){var u=R()*2-1,a=R()*TAU,r=2.4+R()*1.8,q=Math.sqrt(1-u*u);px[i]=q*Math.cos(a)*r;py[i]=u*r;pz[i]=q*Math.sin(a)*r;
+rate[i]=1.1+R()*2.6;ph[i]=R()*TAU;sz[i]=R()<0.08?2.4:(R()<0.5?1.6:1.15);col[i]=ncol[i]=R()<0.7?0:1;grp[i]=-1;}
+while(NODES.length<NL){var pick=(R()*N)|0;if(NODES.indexOf(pick)<0)NODES.push(pick);}
+function gauss(){return (R()+R()+R()-1.5)/1.5;}
+function clamp(v){return v<0?0:v>1?1:v;}
+function sphere(k,n){var y=1-(k+0.5)/n*2,rr=Math.sqrt(1-y*y),th=k*2.399963;return [Math.cos(th)*rr,y,Math.sin(th)*rr];}
+function set(i,x,y,z,c,g){tx[i]=x;ty[i]=y;tz[i]=z;ncol[i]=c;cat[i]=now+180+R()*900;grp[i]=g;}
+function stagger(){for(var i=0;i<N;i++){cat[i]=now+180+R()*900;grp[i]=-1;}}
+function ring(k,n,rad){var a=k/n*TAU-PI/2;return [Math.cos(a)*rad,Math.sin(a)*rad];}
+var groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
+/* Each scene: where it sits (cx and cy as a share of the screen, s as a share of its shorter side), how it turns
+   (spin, tilt), whether its brightest points are joined up, and build(), which gives every point a place and a colour. */
+var S={
+intro:{cx:0.74,cy:0.5,s:0.3,spin:0.14,tilt:0.3,links:1,build:function(){for(var i=0;i<N;i++){var p=sphere(i,N),j=1+gauss()*0.012;set(i,p[0]*j,p[1]*j,p[2]*j,R()<0.82?0:(R()<0.5?1:8),-1);}}},
+problems:{cx:0.74,cy:0.5,s:0.3,spin:0,tilt:0,links:1,build:function(){for(var i=0;i<N;i++){if(i%9===4){set(i,gauss()*1.5,gauss()*1.2,gauss()*0.6,1,-1);continue;}
+var k=i%groups,c=ring(k,groups,0.8),rr=0.19*Math.cbrt(R()),u=R()*2-1,b=R()*TAU,q=Math.sqrt(1-u*u);set(i,c[0]+q*Math.cos(b)*rr,c[1]+u*rr,q*Math.sin(b)*rr,R()<0.75?0:1,k);}}},
+own:{cx:0.74,cy:0.5,s:0.3,spin:0,tilt:0,links:0,build:function(){for(var i=0;i<N;i++){if(i%4===3){set(i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1,-1);continue;}
+var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;set(i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,3+(k%5),k);}}},
+platform:{cx:0.74,cy:0.5,s:0.3,spin:0.22,tilt:1.05,links:1,build:function(){for(var i=0;i<N;i++){if(i%7===3){var p=sphere(i,N);set(i,p[0]*0.2,p[1]*0.2,p[2]*0.2,2,-1);continue;}
+var a=R()*TAU,b=R()*TAU,rr=0.66+0.16*Math.cos(b);set(i,Math.cos(a)*rr,Math.sin(b)*0.16,Math.sin(a)*rr,R()<0.7?0:(R()<0.6?1:8),-1);}}},
+proof:{cx:0.5,cy:0.86,s:0.5,spin:0,tilt:0.42,links:0,build:stagger},
+team:{cx:0.74,cy:0.5,s:0.29,spin:0.05,tilt:0.15,links:0,build:stagger},
+talk:{cx:0.78,cy:0.52,s:0.42,spin:0.1,tilt:1.08,links:0,build:function(){for(var i=0;i<N;i++){if(i%6===0){set(i,gauss()*0.12,gauss()*0.05,gauss()*0.12,2,-1);continue;}
+var arm=i%3,d=Math.pow(R(),0.75),a=arm/3*TAU+d*4.2+gauss()*0.28*(1-d*0.5),rr=0.08+d*0.95;set(i,Math.cos(a)*rr,gauss()*0.035,Math.sin(a)*rr,d<0.35?1:(R()<0.75?0:8),-1);}}}};
+function scene(){return S[state==="own"&&phase===1?"platform":state]||S.intro;}
+var view={cx:0.74,cy:0.5,s:0.3,tilt:0.3,spin:0.14,links:0},ry=0,mx=0,my=0,smx=0,smy=0,ptrX=-9999,ptrY=-9999,focus=-1,auto=-1,autoAt=0,last=0,raf=0,running=false;
+/* Links: a few hundred of the points are each joined to their two nearest neighbours in the shape they settle into. */
+var pairs=[];
+function link(){pairs=[];for(var a=0;a<NL;a++){var b1=1e9,b2=1e9,j1=-1,j2=-1,ia=NODES[a];for(var b=0;b<NL;b++){if(b===a)continue;var ib=NODES[b],dx=tx[ia]-tx[ib],dy=ty[ia]-ty[ib],dz=tz[ia]-tz[ib],d=dx*dx+dy*dy+dz*dz;
+if(d<b1){b2=b1;j2=j1;b1=d;j1=b;}else if(d<b2){b2=d;j2=b;}}
+if(j1>a&&b1<0.09)pairs.push(ia,NODES[j1]);if(j2>a&&b2<0.09)pairs.push(ia,NODES[j2]);}}
+var labels=document.createElement("div");labels.className="field-labels";labels.setAttribute("aria-hidden","true");show.insertBefore(labels,cv.nextSibling);
+var tags=[];
+function clearTags(){tags.forEach(function(t){var el=t.el;el.style.opacity="0";setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},450);});tags=[];}
+/* Names on the scene. Each is tied to a point in it and drawn where that point lands: pinned with a short line beside
+   a moving point, or as a caption under a cluster (off, in shares of the scene's radius). */
+function makeTags(){clearTags();if(!wide)return;var list=[];
+if(state==="intro")(data.nodes||[]).forEach(function(n,k){var y=[0.55,-0.3,0.12,-0.62,0.38,-0.08][k%6],q=Math.sqrt(1-y*y),a=k*TAU/6+0.5;list.push({x:Math.cos(a)*q,y:-y,z:Math.sin(a)*q,name:n[0],sub:n[1]});});
+if(state==="problems")(data.groups||[]).forEach(function(g,k){var c=ring(k,groups,0.8);list.push({x:c[0],y:c[1],z:0,off:0.27,name:g,k:k});});
+if(state==="own"&&phase===0)apps.forEach(function(n,k){var c=ring(k,napps,0.76);list.push({x:c[0],y:c[1],z:0,off:0.23,name:n,sub:data.seat});});
+if(state==="own"&&phase===1)list.push({x:0,y:0,z:0,off:0.86,name:data.platform,sub:data.platformSub});
+if(state==="team")(data.roles||[]).forEach(function(n,k){list.push({orbit:[0,1,2,0][k%4],at:[0.3,2.2,4.3,3.5][k%4],name:n});});
+list.forEach(function(t,k){var el=document.createElement("span");el.className="field-tag"+(t.off?" is-cap":"");var b=document.createElement("b");b.textContent=t.name||"";el.appendChild(b);
+if(t.sub){var s=document.createElement("small");s.textContent=t.sub;el.appendChild(s);}labels.appendChild(el);t.el=el;t.at0=reduce?0:now+(phase===1?400:1000)+k*110;tags.push(t);});}
+var slot={cx:0.5,cy:0.25,s:0.3,dim:0.4};
+function fit(){if(!small)return;var m=show.querySelector(".slide.is-active .slide-main"),hd=document.querySelector(".site-header"),top0=hd?hd.offsetHeight:64,top=m?m.getBoundingClientRect().top:0,free=top-top0;
+slot=free>=140?{cx:0.5,cy:(top0+top)/2/H,s:Math.min(0.36*W,free*0.42)/Math.min(W,H),dim:1}:{cx:0.5,cy:0.26,s:0.3,dim:0.4};}
+function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=show.clientWidth;H=show.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);small=W<760;wide=W>=1080;fit();}
+function target(){var st=scene(),c={cx:st.cx,cy:st.cy,s:st.s};
+if(state==="proof")c={cx:0.5,cy:small?0.9:0.82,s:0.52*Math.max(W,H)/Math.min(W,H)};
+else if(small)c=slot;else if(!wide)c={cx:Math.max(st.cx,0.8),cy:st.cy,s:st.s*0.85};
+return {cx:c.cx,cy:c.cy,s:c.s,tilt:st.tilt,spin:st.spin,links:st.links};}
+function go(id){if(id===state||!S[id])return;state=id;stateAt=now;phase=0;focus=-1;auto=-1;autoAt=now+1500;mark(-1);S[id].build();if(S[id].links)link();makeTags();fit();if(reduce)paint();}
+/* The two scenes that move as well as turn: the wave under the work, and the team's three orbits round one centre. */
+function orbit(k,x,y){var tl=1.22,turn=k*PI/3+0.35,y2=y*Math.cos(tl),z2=y*Math.sin(tl),c=Math.cos(turn),s=Math.sin(turn);return [x*c-y2*s,x*s+y2*c,z2];}
+function orbitAt(k,a){return orbit(k,Math.cos(a)*0.92,Math.sin(a)*0.92);}
+function speed(k){return 0.00032*(k===1?-1:1)*(0.8+k*0.15);}
+function live(t){if(state==="proof"){var cols=small?36:64,rows=Math.ceil(N/cols);for(var i=0;i<N;i++){var c=i%cols,r=(i/cols)|0,x=(c/(cols-1)-0.5)*2.4,z=(r/(rows-1)-0.5)*1.3;
+tx[i]=x;tz[i]=z;ty[i]=Math.sin(x*3.1+t*0.0009)*0.06+Math.cos(z*5.2+x*1.3+t*0.0012)*0.05;ncol[i]=(c*7+r*3)%23===0?1:0;}return;}
+if(state==="team")for(var j=0;j<N;j++){if(j%8===0){var p=sphere(j,N);tx[j]=p[0]*0.13;ty[j]=p[1]*0.13;tz[j]=p[2]*0.13;ncol[j]=2;continue;}
+var k=j%3,o=orbit(k,Math.cos(ph[j]+t*speed(k))*(0.92+Math.sin(j*12.99)*0.016),Math.sin(ph[j]+t*speed(k))*(0.92+Math.sin(j*12.99)*0.016));tx[j]=o[0];ty[j]=o[1];tz[j]=o[2];ncol[j]=k===1?1:0;}}
+var spr=document.createElement("canvas");spr.width=spr.height=32;(function(){var g=spr.getContext("2d"),gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,"rgba(200,215,255,0.9)");gr.addColorStop(0.25,"rgba(120,150,255,0.32)");gr.addColorStop(1,"rgba(80,110,255,0)");g.fillStyle=gr;g.fillRect(0,0,32,32);})();
+var bins=[];for(var b0=0;b0<NP*BINS;b0++)bins.push([]);
+function draw(dt){var t=now,k=reduce?1:1-Math.exp(-dt*0.0025),tg=target();
+view.cx+=(tg.cx-view.cx)*k;view.cy+=(tg.cy-view.cy)*k;view.s+=(tg.s-view.s)*k;view.tilt+=(tg.tilt-view.tilt)*k;view.spin+=(tg.spin-view.spin)*k;
+var lk=tg.links&&(reduce||now-stateAt>1300)?1:0;view.links+=(lk-view.links)*(reduce?1:1-Math.exp(-dt*0.004));
+if(tg.spin<0.01){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*k;}else ry+=view.spin*dt*0.001;
+smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));
+if(state==="own"&&phase===0&&now-stateAt>4200&&!reduce){phase=1;stateAt=now;S.platform.build();link();makeTags();}
+if(state==="problems"&&focus<0&&now>autoAt){auto=(auto+1)%groups;autoAt=now+2400;mark(auto);}
+live(t);
+var ay=ry+smx*(state==="proof"?0.12:0.35),ax=view.tilt+smy*0.16,cy1=Math.cos(ay),sy1=Math.sin(ay),cx1=Math.cos(ax),sx1=Math.sin(ax);
+var Rp=view.s*Math.min(W,H),CX=view.cx*W,CY=view.cy*H,hl=state==="problems"?(focus>=0?focus:auto):-1,dim=small?slot.dim:(wide?1:0.65);
+ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+if(ptrX>-999&&!small){var gl=ctx.createRadialGradient(ptrX,ptrY,0,ptrX,ptrY,260);gl.addColorStop(0,"rgba(70,110,255,0.09)");gl.addColorStop(1,"rgba(70,110,255,0)");ctx.fillStyle=gl;ctx.fillRect(ptrX-260,ptrY-260,520,520);}
+ctx.globalCompositeOperation="lighter";
+for(var b=0;b<bins.length;b++)bins[b].length=0;
+var glow=[];
+for(var i=0;i<N;i++){var e=reduce?1:1-Math.exp(-dt*0.001*rate[i]);px[i]+=(tx[i]-px[i])*e;py[i]+=(ty[i]-py[i])*e;pz[i]+=(tz[i]-pz[i])*e;if(now>=cat[i])col[i]=ncol[i];
+var w=reduce?0:0.006,x=px[i]+Math.sin(t*0.0011+ph[i])*w,y=py[i]+Math.cos(t*0.0013+ph[i]*1.7)*w,z=pz[i];
+var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx1+z1*cx1,p=F/(F+z2),X=CX+x1*Rp*p,Y=CY+y1*Rp*p;
+var dx=X-ptrX,dy=Y-ptrY,d2=dx*dx+dy*dy;if(d2<12100){var dd=Math.sqrt(d2)||1,f=1-dd/110;f=f*f*34;X+=dx/dd*f;Y+=dy/dd*f;}
+var al=0.18+0.82*clamp((1.2-z2)/2.4);
+if(hl>=0){lit[i]+=((grp[i]===hl?1:0)-lit[i])*(reduce?1:1-Math.exp(-dt*0.006));al*=0.4+lit[i]*0.95;}else lit[i]=0;
+if(state==="proof")al*=clamp(1.15-(z+0.65)/1.3)*1.1;
+al*=dim;sx[i]=X;sy[i]=Y;sa[i]=al;
+if(al<0.03||X<-20||X>W+20||Y<-20||Y>H+20)continue;
+if(sz[i]>2&&al>0.5&&state!=="proof")glow.push(i);
+bins[col[i]*BINS+Math.min(BINS-1,(al*BINS)|0)].push(i);}
+if(view.links>0.02&&pairs.length){ctx.lineWidth=0.6;ctx.strokeStyle="rgba(130,160,255,"+(0.24*view.links*dim).toFixed(3)+")";ctx.beginPath();
+var far=Rp*Rp*0.16;for(var l=0;l<pairs.length;l+=2){var a1=pairs[l],a2=pairs[l+1],lx=sx[a1]-sx[a2],ly=sy[a1]-sy[a2];if(sa[a1]<0.35*dim||sa[a2]<0.35*dim||lx*lx+ly*ly>far)continue;ctx.moveTo(sx[a1],sy[a1]);ctx.lineTo(sx[a2],sy[a2]);}ctx.stroke();}
+for(var c=0;c<NP;c++)for(var bb=0;bb<BINS;bb++){var list=bins[c*BINS+bb];if(!list.length)continue;ctx.fillStyle=PAL[c]+((bb+0.6)/BINS).toFixed(2)+")";
+for(var m=0;m<list.length;m++){var n=list[m],s2=sz[n]*(small?0.9:1);ctx.fillRect(sx[n]-s2/2,sy[n]-s2/2,s2,s2);}}
+for(var g=0;g<glow.length;g++){var gi=glow[g],gs=16*sa[gi];ctx.globalAlpha=clamp(sa[gi]);ctx.drawImage(spr,sx[gi]-gs/2,sy[gi]-gs/2,gs,gs);}
+ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+for(var q=0;q<tags.length;q++){var tg2=tags[q],x=tg2.x,y=tg2.y,z=tg2.z;if(tg2.orbit!=null){var o=orbitAt(tg2.orbit,tg2.at+t*speed(tg2.orbit));x=o[0];y=o[1];z=o[2];}
+var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx1+z1*cx1,p=F/(F+z2),X=CX+x1*Rp*p,Y=CY+y1*Rp*p,vis=1;
+if(tg2.off)Y+=tg2.off*Rp;else vis=clamp((0.05-z2)*3)*clamp((X-(CX-0.75*Rp))/(0.45*Rp));
+var on=now>=tg2.at0&&vis>0.04,left=!tg2.off&&X+200>W-24;
+tg2.el.classList.toggle("is-left",left);tg2.el.classList.toggle("is-lit",hl>=0&&tg2.k===hl);
+tg2.el.style.transform="translate3d("+X.toFixed(1)+"px,"+Y.toFixed(1)+"px,0)";tg2.el.style.opacity=on?(0.3+0.7*vis).toFixed(2):"0";
+if(on&&!tg2.off){ctx.strokeStyle="rgba(210,222,255,"+(0.8*vis).toFixed(2)+")";ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,3,0,TAU);ctx.stroke();}}}
+function paint(){draw(0);}
+function loop(ts){raf=0;if(!running)return;var dt=last?Math.min(64,ts-last):16;last=ts;now=ts;draw(dt);raf=requestAnimationFrame(loop);}
+function start(){if(running||reduce||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(loop);}
+function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
+/* The problems: each line and its cluster light up together, in turn, until the visitor points at one. */
+var rows=[].slice.call(document.querySelectorAll("#problems .problem"));
+function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});}
+rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+2400;}
+r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
+window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;},{passive:true});
+window.addEventListener("mouseout",function(e){if(!e.relatedTarget){ptrX=ptrY=-9999;mx=my=0;}});
+window.addEventListener("resize",function(){size();makeTags();if(reduce)paint();});
+document.addEventListener("visibilitychange",function(){if(document.hidden)stop();else start();});
+show.addEventListener("slidechange",function(e){go(e.detail);});
+size();var first=show.querySelector(".slide.is-active");go(first?first.id:"intro");
+if(reduce)paint();else start();
+})();`;
+
+/** Slide 1: what we do, over a turning sphere of the parts of a business. */
 function CoverSlide() {
   return (
-    <Slide id="intro" class="hero slide-cover">
-      <div class="wrap slide-body hero-grid">
-        <div class="slide-head hero-copy">
+    <Slide id="intro" class="slide-cover">
+      <div class="wrap slide-body">
+        <div class="slide-main">
           <p class="kicker">Custom software and process consulting</p>
-          <h1>Tech, handled.</h1>
+          <h1>
+            <Words text="Tech, handled." />
+          </h1>
           <p class="lead">We build the software your business runs on, and you own it.</p>
           <div class="hero-actions">
             <a href="/start" class="btn">
@@ -869,71 +917,95 @@ function CoverSlide() {
           </div>
           <p class="cover-note">Built for a home care agency, a public agency, a consulting firm and more.</p>
         </div>
-        <SystemMap />
       </div>
     </Slide>
   );
 }
 
-/** Slide 2: six of the problems we solve, one from each part of the business. */
+/** The six featured problems, one from each of six parts of the business; the scene shows a cluster for each. */
+const FEATURED = PLAYS.filter((p) => p.featured);
+
+/** Slide 2: six of the problems we solve. */
 function ProblemsSlide() {
   return (
     <Slide id="problems">
-      <div class="wrap slide-body slide-split">
-        <div class="slide-head">
+      <div class="wrap slide-body">
+        <div class="slide-main">
           <Kicker id="problems" />
-          <h2>Every part of the business</h2>
-          <p class="lead">Each one built around how your team works.</p>
+          <h2>
+            <Words text="Every part of the business" />
+          </h2>
+          <ul class="problems problems-lines">
+            {FEATURED.map((p) => (
+              <ProblemCard play={p} label />
+            ))}
+          </ul>
           <a class="link-arrow" href="/services#problems">
             All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
           </a>
         </div>
-        <ul class="problems problems-ruled">
-          {PLAYS.filter((p) => p.featured).map((p) => (
-            <ProblemCard play={p} label />
-          ))}
-        </ul>
       </div>
     </Slide>
   );
 }
 
-/** Slide 3: owning one platform against renting a stack of per-seat apps. */
+/** Slide 3: owning one platform against renting a stack of per-seat apps, while the scene merges the apps into one. */
 function OwnSlide() {
   return (
     <Slide id="own">
       <div class="wrap slide-body">
-        <div class="slide-head slide-head-row">
-          <div>
-            <Kicker id="own" />
-            <h2>Stop renting your tools</h2>
-          </div>
+        <div class="slide-main">
+          <Kicker id="own" />
+          <h2>
+            <Words text="Stop renting your tools" />
+          </h2>
           <p class="lead">{OWN_INTRO}</p>
+          <div class="own-vs">
+            <div>
+              <p>Renting</p>
+              <ul>
+                <li>{RENTED.length} apps, each doing part of the job</li>
+                <li>Billed per seat, every month</li>
+                <li>Every hire adds a seat to each</li>
+              </ul>
+            </div>
+            <div class="is-ours">
+              <p>Built once</p>
+              <ul>
+                <li>One platform built around your team</li>
+                <li>No per-seat fees as you grow</li>
+                <li>You keep the code and the data</li>
+              </ul>
+            </div>
+          </div>
+          <a class="link-arrow own-link" href="/start?type=web_app">
+            Plan yours <span aria-hidden="true">→</span>
+          </a>
         </div>
-        <OwnCompare />
       </div>
     </Slide>
   );
 }
 
-/** Slide 4: the work, as numbers and a home screen of the apps. */
+/** Slide 4: the work, as figures that count up and a home screen of the apps. */
 function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }) {
   const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
     <Slide id="proof">
-      <div class="wrap slide-body slide-split proof-grid">
-        <div class="slide-head proof-copy">
+      <div class="wrap slide-body proof-grid">
+        <div class="slide-main">
           <Kicker id="proof" />
-          <h2>Built to fit</h2>
-          <p class="lead">
-            Each of these was designed around the people who use it, from a home care agency and a public agency to apps on the App Store. Tap an app to
-            see the problem it solved.
-          </p>
+          <h2>
+            <Words text="Built to fit" />
+          </h2>
+          <p class="lead">Each one designed around the people who use it. Tap an app to see the problem it solved.</p>
           {proof.length > 0 && (
             <ul class="proof" aria-label="By the numbers">
               {proof.map((p) => (
                 <li>
-                  <strong>{p.value}</strong>
+                  <strong data-count={p.value.replace(/[^0-9]/g, "")} data-text={p.value}>
+                    {p.value}
+                  </strong>
                   <span>{p.label}</span>
                 </li>
               ))}
@@ -949,27 +1021,29 @@ function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }
   );
 }
 
-/** Slide 5: how an engagement runs. */
+/** Slide 5: how an engagement runs, beside three orbits round one centre. */
 function TeamSlide() {
   return (
     <Slide id="team">
-      <div class="wrap slide-body slide-split">
-        <div class="slide-head">
+      <div class="wrap slide-body">
+        <div class="slide-main">
           <Kicker id="team" />
-          <h2>A team on every project</h2>
+          <h2>
+            <Words text="A team on every project" />
+          </h2>
+          <ol class="pillars-list">
+            {PILLARS.map(([title, body], i) => (
+              <li>
+                <span class="pillar-num">{String(i + 1).padStart(2, "0")}</span>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </li>
+            ))}
+          </ol>
           <a class="link-arrow" href="/process">
             How we work <span aria-hidden="true">→</span>
           </a>
         </div>
-        <ol class="pillars-list">
-          {PILLARS.map(([title, body], i) => (
-            <li>
-              <span class="pillar-num">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </li>
-          ))}
-        </ol>
       </div>
     </Slide>
   );
@@ -980,9 +1054,11 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
   return (
     <Slide id="talk" class="slide-close">
       <div class="wrap slide-body">
-        <div class="slide-head close-head">
+        <div class="slide-main close-head">
           <Kicker id="talk" />
-          <h2>What's slowing you down?</h2>
+          <h2>
+            <Words text="What's slowing you down?" />
+          </h2>
           <p class="lead">
             Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two
             business days.
@@ -1012,10 +1088,21 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
   );
 }
 
+/** What the scene names: the parts of a business, the six problem groups, the rented apps and the team's roles. */
+const FIELD_DATA = JSON.stringify({
+  nodes: SCENE_NODES,
+  groups: FEATURED.map((p) => PLAY_GROUPS.find((g) => g.key === p.group)?.name ?? ""),
+  apps: RENTED.map((app) => app.name),
+  seat: "12 seats, billed monthly",
+  platform: "Your platform",
+  platformSub: "One login, one database",
+  roles: ["Strategy", "Design", "Build", "Testing"],
+});
+
 publicRoutes.get("/", (c) => {
   const s = c.get("settings");
   return c.html(
-    <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
+    <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)} htmlClass="home-dark">
       <div class="show" id="show" role="region" aria-roledescription="carousel" aria-label={`${s.business_name} in six slides`}>
         <CoverSlide />
         <ProblemsSlide />
@@ -1023,10 +1110,12 @@ publicRoutes.get("/", (c) => {
         <ProofSlide email={s.contact_email} bookingUrl={s.booking_url} />
         <TeamSlide />
         <CloseSlide email={s.contact_email} business={s.business_name} owner={s.owner_name} />
+        <canvas class="show-canvas" aria-hidden="true" data-field={FIELD_DATA} />
       </div>
       <ShowNav />
       <p class="sr-only" id="show-status" aria-live="polite" />
       <script>{raw(SHOW_JS)}</script>
+      <script>{raw(FIELD_JS)}</script>
     </SiteLayout>,
   );
 });

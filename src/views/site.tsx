@@ -69,7 +69,7 @@ export function Logo() {
   );
 }
 
-export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }) {
+export function SiteLayout({ meta, htmlClass, children }: { meta: SiteMeta; htmlClass?: string; children: any }) {
   const s = meta.settings;
   const year = new Date().getUTCFullYear();
   const nav = [
@@ -81,7 +81,7 @@ export function SiteLayout({ meta, children }: { meta: SiteMeta; children: any }
   return (
     <>
       {raw("<!DOCTYPE html>")}
-      <html lang="en">
+      <html lang="en" class={htmlClass}>
         <Head meta={meta} />
         <body>
           <a class="skip" href="#main">
