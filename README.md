@@ -169,11 +169,25 @@ Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/
 
 ## Home page
 
-The home page plays like a slide deck. Each of its six sections fills the screen below the header and snaps into place: the intro, problems we solve, own your software, our work, working with us and a closing call to start a project. A rail on the right shows where you are and jumps to any slide. A bar under the header fills as you scroll, and the arrow keys, Page Up/Down and space move one slide at a time. Content rises in as each slide arrives. Snapping is strict only on wide screens where every slide fits; elsewhere long slides scroll normally. With reduced motion turned on, nothing animates. The slide list is `SLIDES` and the script is `DECK_JS`, both in `src/routes/public.tsx`; the styles are under "Home deck" in `public/css/site.css`.
+The home page is a slideshow. One slide fills the screen below the header at a time:
+- an overview
+- problems we solve
+- own your software
+- our work
+- working with us
+- a closing call to start a project
+
+A footer bar has a tab for each slide, a counter, and previous, next and pause buttons. Visitors can also move with the arrow keys, Page Up/Down, space, the scroll wheel or a swipe. A slide taller than the screen, which is common on phones, scrolls before the show moves on.
+
+The show plays on its own at first. The current tab's line fills, then the next slide comes in. It stops as soon as the visitor does anything, and on the last slide. The address follows the slide, so `/#own` opens on that slide. With reduced motion turned on, it neither plays nor animates. Without JavaScript the slides stack as an ordinary page.
+
+The slides and their order are `SLIDES` in `src/routes/public.tsx`, next to the components for each slide. The script that runs the show is `SHOW_JS` in the same file. The styles are under "Home slideshow" in `public/css/site.css`.
+
+The public site and client portal are set in Hanken Grotesk. Dark bands and slides are deep navy (`--navy`), with the brand blue for buttons and accents.
 
 ## Problems we solve
 
-The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`, grouped by part of the business (sales, customers, operations, people, money, oversight, growth). Each one has the problem as a client would name it, how it feels now, the fix, the kind of project that fixes it (preselected when someone clicks the card) and, when there is one, a similar past project. The public site never names that project next to a problem, so each fix reads as built for the client; outreach drafts and the Plays tab use it as experience to point to. `featured: true` puts it on the home page: six of them, each from a different group. Services lists them all by group. The same list is the Plays tab in Admin → Marketing. Right after the problems on the home page (and after "What we build" on Services), **Own your software** sets one platform the client owns against a stack of apps billed per seat each month (`RENTED` and `OwnItSection` in `src/routes/public.tsx`); the hero, the platforms service card, the Services pricing list and Claude's business context all carry the same point. It never shows prices.
+The site leads with client problems, not the portfolio. They live in `src/content/efficiency.ts`, grouped by part of the business (sales, customers, operations, people, money, oversight, growth). Each one has the problem as a client would name it, how it feels now, the fix, the kind of project that fixes it (preselected when someone clicks the card) and, when there is one, a similar past project. The public site never names that project next to a problem, so each fix reads as built for the client; outreach drafts and the Plays tab use it as experience to point to. `featured: true` puts it on the home page: six of them, each from a different group. Services lists them all by group. The same list is the Plays tab in Admin → Marketing. On the slide after the problems on the home page (and after "What we build" on Services), **Own your software** sets one platform the client owns against a stack of apps billed per seat each month (`RENTED` and `OwnCompare` in `src/routes/public.tsx`); the opening slide, the platforms service card, the Services pricing list and Claude's business context all carry the same point. It never shows prices.
 
 ## Claude
 

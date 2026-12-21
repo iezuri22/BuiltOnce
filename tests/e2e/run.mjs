@@ -318,21 +318,22 @@ try {
     check(r.status() === 200, `GET ${path} is 200`);
   }
   check((await pub.goto(BASE + "/work/does-not-exist")).status() === 404, "unknown case study is 404");
-  await pub.goto(BASE + "/");
+  await pub.goto(BASE + "/#proof");
   await pub.click(".hs-app[data-app=ringleader]");
   check(await pub.locator("#app-sheet h2", { hasText: "Ringleader" }).isVisible(), "tapping an app opens its preview");
-  check(pub.url() === BASE + "/", "the preview opens in place");
+  check(pub.url() === BASE + "/#proof", "the preview opens in place");
   await pub.keyboard.press("Escape");
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
+  await pub.goto(BASE + "/");
   check((await pub.locator("#problems .problem").count()) === 6, "home leads with six problems we solve");
   check(
     (await pub.locator(".sys-node").count()) === 6 && (await pub.locator(".sys-hub").isVisible()) && /tests passed/.test(await pub.locator(".sys-term").innerText()),
     "the hero maps one platform wired to six parts of the business, tested and deployed",
   );
-  check(new Set(await pub.locator("#problems .problem-group").allInnerTexts()).size === 6, "home problems come from six parts of the business");
+  check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems come from six parts of the business");
   check(
-    (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").innerText()),
+    (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").textContent()),
     "home problems each link to a start and name no past client",
   );
   check(
@@ -346,17 +347,26 @@ try {
   check((await pub.locator(".hp-price").count()) === 0 && !/\$\d/.test(await pub.locator(".hero-card").innerText()), "example proposal shows no prices");
   check((await pub.locator(".site-nav a[aria-current=page]").innerText()) === "Process", "nav marks Process as the current page");
   await pub.goto(BASE + "/");
+  const activeSlide = () => pub.locator(".slide.is-active").getAttribute("id");
   check(
-    (await pub.locator(".deck > section").count()) === 6 && (await pub.locator(".deck-nav a").count()) === 6,
-    "home plays as a deck of six full-screen slides with a side rail",
+    (await pub.locator(".slide").count()) === 6 && (await pub.locator(".show-tabs a").count()) === 6 && (await pub.locator(".slide.is-active").count()) === 1,
+    "home is a slideshow of six slides, one showing at a time, with a tab for each",
   );
-  const slideHeights = await pub.locator(".deck > section").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  const slideBox = await pub.locator(".slide.is-active").boundingBox();
   const room = await pub.evaluate(() => window.innerHeight - document.querySelector(".site-header").offsetHeight);
-  check(slideHeights.every((h) => h >= room - 1), "every slide fills the screen below the header");
-  await pub.keyboard.press("ArrowDown");
-  await pub.waitForFunction(() => document.querySelector(".deck-nav a[aria-current]")?.getAttribute("href") === "#problems", null, { timeout: 4000 }).catch(() => {});
-  check((await pub.locator(".deck-nav a[aria-current]").getAttribute("href")) === "#problems", "the down arrow moves to the next slide and the rail follows");
-  check(await pub.locator("#problems").evaluate((el) => el.classList.contains("is-in")), "a slide reveals its content when it arrives");
+  check((await activeSlide()) === "intro" && Math.abs(slideBox.height - room) <= 1, "the first slide fills the screen below the header");
+  check(await pub.locator(".show-nav").evaluate((el) => el.classList.contains("is-playing")), "the show plays on its own at first");
+  check(!(await pub.locator("#problems").isVisible()), "slides other than the current one are hidden");
+  await pub.keyboard.press("ArrowRight");
+  check((await activeSlide()) === "problems" && pub.url().endsWith("/#problems"), "the right arrow moves to the next slide and the address follows");
+  check(!(await pub.locator(".show-nav").evaluate((el) => el.classList.contains("is-playing"))), "the show stops playing once the visitor takes over");
+  await pub.click(".show-next");
+  check((await activeSlide()) === "own", "the next button moves on a slide");
+  await pub.click(".show-tabs a[href='#talk']");
+  check((await activeSlide()) === "talk" && (await pub.locator(".show-next").isDisabled()), "a tab jumps straight to its slide");
+  await pub.goto(BASE + "/#team");
+  check((await activeSlide()) === "team", "a link to a slide opens on it");
+  await pub.goto(BASE + "/#talk");
   await pub.click("#talk a[href='/start?type=process_audit']");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");

@@ -95,29 +95,6 @@ function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }
   );
 }
 
-/** The home page's problems: the common ones, and what we replace them with. */
-function ProblemsSection() {
-  return (
-    <section class="section" id="problems">
-      <div class="wrap">
-        <SectionHead
-          eyebrow="Problems we solve"
-          title="Every part of the business"
-          intro="Each one built around how your team works."
-        />
-        <ul class="problems problems-swipe">
-          {PLAYS.filter((p) => p.featured).map((p) => (
-            <ProblemCard play={p} label />
-          ))}
-        </ul>
-        <a class="link-arrow more-problems" href="/services#problems">
-          All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
-        </a>
-      </div>
-    </section>
-  );
-}
-
 /** The hero's system map: one platform in the middle with the parts of a business wired into it, then tested and
  *  shipped. Positions are in the map's own units: 560×440 on wide screens (`d`), 340×480 stacked on narrow ones (`m`). */
 const SYS_NODES = [
@@ -344,15 +321,6 @@ function Glyph({ d }: { d: string }) {
   );
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 /** What opens when an app is tapped: kept in a <template>, so its images only load once it opens. */
 function AppPreview({ item: p }: { item: (typeof PORTFOLIO)[number] }) {
   const building = /develop/i.test(p.status);
@@ -505,38 +473,6 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
 
 
 /** Past work under the problems: each one built around one team's way of working. */
-function ProofSection({ email, bookingUrl }: { email: string; bookingUrl: string }) {
-  const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
-  return (
-    <section class="section section-blue" id="proof">
-      <div class="wrap proof-grid">
-        <div class="proof-copy">
-          <p class="eyebrow">Our work</p>
-          <h2>Built to fit</h2>
-          <p class="lead">
-            Each of these was designed around the people who use it, from a home care agency and a public agency to apps on the App Store. Tap an app to
-            see the problem it solved.
-          </p>
-          {proof.length > 0 && (
-            <ul class="proof" aria-label="By the numbers">
-              {proof.map((p) => (
-                <li>
-                  <strong>{p.value}</strong>
-                  <span>{p.label}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <a class="link-arrow" href="/work">
-            See all work <span aria-hidden="true">→</span>
-          </a>
-        </div>
-        <HomeScreen items={PORTFOLIO} email={email} bookingUrl={bookingUrl} />
-      </div>
-    </section>
-  );
-}
-
 /** The kinds of app a team rents today, each from a different vendor (hence the mismatched colours), billed per person every month. */
 const RENTED = [
   { name: "CRM", color: "#0f766e", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
@@ -554,17 +490,25 @@ function AppGlyph({ glyph }: { glyph: string }) {
   );
 }
 
-/** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. On the home page and Services. */
+const OWN_INTRO =
+  "Most teams pay every month, per person, for apps that each do part of the job. We build one platform around how you work, and it's yours.";
+
+/** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. On Services. */
 function OwnItSection() {
   return (
     <section class="section" id="own">
       <div class="wrap">
-        <SectionHead
-          eyebrow="Own your software"
-          title="Stop renting your tools"
-          intro="Most teams pay every month, per person, for apps that each do part of the job. We build one platform around how you work, and it's yours."
-        />
-        <div class="own">
+        <SectionHead eyebrow="Own your software" title="Stop renting your tools" intro={OWN_INTRO} />
+        <OwnCompare />
+      </div>
+    </section>
+  );
+}
+
+/** The bill for a stack of rented apps beside the one platform that replaces them. */
+function OwnCompare() {
+  return (
+    <div class="own">
           <div class="own-rent">
             <p class="own-label">Renting</p>
             <div class="own-bill-wrap">
@@ -617,9 +561,7 @@ function OwnItSection() {
               Plan yours <span aria-hidden="true">→</span>
             </a>
           </div>
-        </div>
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -628,25 +570,6 @@ const PILLARS = [
   ["Learns your business", "We start with how work really moves through your team, then fix the slowest parts first."],
   ["Here after launch", "You own everything we build. When you want a change or a new feature, the team that built it is a message away."],
 ];
-
-function WorkingWithUs() {
-  return (
-    <section class="section" id="team">
-      <div class="wrap">
-        <SectionHead eyebrow="Working with us" title="A team on every project" />
-        <div class="pillars">
-          {PILLARS.map(([title, body], i) => (
-            <div class="pillar">
-              <span class="pillar-num">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 const SERVICE_GLYPHS: Record<string, string> = {
   process_audit: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8",
@@ -776,143 +699,334 @@ function CtaBand({ email }: { email: string }) {
   );
 }
 
-/** The home page is a deck: each section fills the screen and snaps into place. [id, label, tone of its background] */
+/** The home page is a slideshow: one full-screen slide at a time. [id, tab label, background tone] */
 const SLIDES = [
-  ["intro", "Intro", "dark"],
+  ["intro", "Overview", "dark"],
   ["problems", "Problems we solve", "light"],
-  ["own", "Own your software", "light"],
+  ["own", "Own your software", "soft"],
   ["proof", "Our work", "dark"],
   ["team", "Working with us", "light"],
   ["talk", "Start a project", "dark"],
 ] as const;
 
-/** Reveals each slide as it arrives, tracks the current one for the side nav and progress bar, and moves a whole
- *  slide at a time with the arrow keys, Page Up/Down and space (unless the slide is taller than the screen). */
-const DECK_JS = `(function(){
-var slides=[].slice.call(document.querySelectorAll(".deck > section"));if(!slides.length)return;
-var root=document.documentElement;if(!("IntersectionObserver" in window)){slides.forEach(function(s){s.classList.add("is-in");});return;}
-var header=document.querySelector(".site-header"),head=function(){return header?header.offsetHeight:0;};
-function fit(){root.style.setProperty("--header-h",head()+"px");var room=window.innerHeight-head()+1;
-root.classList.toggle("deck-fit",window.innerWidth>=1024&&slides.every(function(s){return s.offsetHeight<=room;}));}
-fit();window.addEventListener("resize",fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
-var nav=document.querySelector(".deck-nav"),links=nav?[].slice.call(nav.querySelectorAll("a")):[],count=nav&&nav.querySelector(".deck-count b"),bar=document.querySelector(".deck-progress"),fill=bar&&bar.firstElementChild;
-var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,current=0;
-var seen=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-in");seen.unobserve(e.target);}});},{threshold:0.18});
-slides.forEach(function(s){seen.observe(s);});
-function setActive(i){current=i;var dark=links[i]&&links[i].getAttribute("data-tone")==="dark";
-links.forEach(function(a,j){if(j===i)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");});
-if(nav)nav.classList.toggle("on-dark",dark);if(bar)bar.classList.toggle("on-dark",dark);if(count)count.textContent=(i<9?"0":"")+(i+1);}
-var mid=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)setActive(slides.indexOf(e.target));});},{rootMargin:"-50% 0px -50% 0px"});
-slides.forEach(function(s){mid.observe(s);});
-var ticking=false;function progress(){ticking=false;if(!fill)return;var h=document.documentElement.scrollHeight-window.innerHeight;fill.style.transform="scaleX("+(h>0?Math.min(1,window.scrollY/h):0)+")";}
-window.addEventListener("scroll",function(){if(!ticking){ticking=true;requestAnimationFrame(progress);}},{passive:true});progress();
+type SlideId = (typeof SLIDES)[number][0];
+
+function Slide({ id, class: cls, children }: { id: SlideId; class?: string; children: any }) {
+  const i = SLIDES.findIndex(([key]) => key === id);
+  const [, label, tone] = SLIDES[i];
+  return (
+    <section
+      class={`slide slide-${tone}${cls ? ` ${cls}` : ""}`}
+      id={id}
+      data-tone={tone}
+      role="group"
+      aria-roledescription="slide"
+      aria-label={`${i + 1} of ${SLIDES.length}: ${label}`}
+    >
+      <div class="slide-inner">{children}</div>
+    </section>
+  );
+}
+
+/** The small label over each slide's title, numbered like the pages of a deck. */
+function Kicker({ id, children }: { id: SlideId; children?: any }) {
+  const i = SLIDES.findIndex(([key]) => key === id);
+  return (
+    <p class="kicker">
+      <span class="kicker-num">{String(i + 1).padStart(2, "0")}</span>
+      {children ?? SLIDES[i][1]}
+    </p>
+  );
+}
+
+const ARROW_LEFT = "M15 5l-7 7 7 7";
+const ARROW_RIGHT = "M9 5l7 7-7 7";
+
+/** The deck's footer: a tab per slide (its line fills while the show plays), a counter, and previous, next and pause. */
+function ShowNav() {
+  return (
+    <nav class="show-nav" aria-label="Slides" data-tone={SLIDES[0][2]}>
+      <div class="wrap show-nav-inner">
+        <ol class="show-tabs">
+          {SLIDES.map(([id, label], i) => (
+            <li>
+              <a href={`#${id}`} aria-current={i === 0 ? "true" : undefined}>
+                <span class="show-bar">
+                  <i />
+                </span>
+                <span class="show-tab-text">
+                  <span class="show-num">{String(i + 1).padStart(2, "0")}</span>
+                  <span class="show-label">{label}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        <div class="show-ctrls">
+          <p class="show-count" aria-hidden="true">
+            <b>01</b> / {String(SLIDES.length).padStart(2, "0")}
+          </p>
+          <button type="button" class="show-btn show-prev" aria-label="Previous slide" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={ARROW_LEFT} />
+            </svg>
+          </button>
+          <button type="button" class="show-btn show-next" aria-label="Next slide">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={ARROW_RIGHT} />
+            </svg>
+          </button>
+          <button type="button" class="show-btn show-play" aria-label="Pause slideshow">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path class="icon-pause" d="M9 6v12M15 6v12" />
+              <path class="icon-play" d="M8 5.5v13l10.5-6.5z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+/** Runs the home slideshow. Without it the slides simply stack as a normal page.
+ *  One slide shows at a time. Tabs, the arrow buttons, the arrow keys, Page Up/Down, space, the scroll wheel and a
+ *  swipe move between them; a slide taller than the screen scrolls first. The show plays on its own (the current
+ *  tab's line fills, then it moves on) until the visitor does anything, and stops on the last slide. The address
+ *  follows the slide (/#own opens on it), and reduced motion turns the autoplay and the movement off. */
+const SHOW_JS = `(function(){
+var show=document.getElementById("show"),nav=document.querySelector(".show-nav");if(!show||!nav)return;
+var root=document.documentElement,slides=[].slice.call(show.querySelectorAll(".slide")),n=slides.length;
+var tabs=[].slice.call(nav.querySelectorAll(".show-tabs a")),count=nav.querySelector(".show-count b"),prev=nav.querySelector(".show-prev"),next=nav.querySelector(".show-next"),play=nav.querySelector(".show-play");
+var status=document.getElementById("show-status"),header=document.querySelector(".site-header");
+var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,cur=-1,playing=false;
+root.classList.add("show-on");
+try{
+function size(){root.style.setProperty("--header-h",(header?header.offsetHeight:0)+"px");root.style.setProperty("--nav-h",nav.offsetHeight+"px");}
+size();window.addEventListener("resize",size);
+function index(id){for(var j=0;j<n;j++)if(slides[j].id===id)return j;return -1;}
+function setPlay(on){playing=on;nav.classList.toggle("is-playing",on);play.setAttribute("aria-label",on?"Pause slideshow":"Play slideshow");play.classList.toggle("is-stopped",!on);}
+function go(i,user){i=Math.max(0,Math.min(n-1,i));if(i===cur)return;
+slides.forEach(function(s,j){var on=j===i;s.classList.toggle("is-active",on);s.classList.toggle("is-before",j<i);
+if(on){s.removeAttribute("inert");s.removeAttribute("aria-hidden");}else{s.setAttribute("inert","");s.setAttribute("aria-hidden","true");}});
+tabs.forEach(function(a,j){if(j===i)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");a.classList.toggle("is-past",j<i);});
+nav.setAttribute("data-tone",slides[i].getAttribute("data-tone"));count.textContent=(i<9?"0":"")+(i+1);prev.disabled=i===0;next.disabled=i===n-1;
+slides[i].scrollTop=0;cur=i;show.classList.add("has-active");
+try{history.replaceState(null,"",i?"#"+slides[i].id:location.pathname+location.search);}catch(e){}
+if(user){setPlay(false);if(status)status.textContent="Slide "+(i+1)+" of "+n+": "+tabs[i].querySelector(".show-label").textContent;}
+if(i===n-1)setPlay(false);}
+nav.addEventListener("animationend",function(e){if(e.animationName==="show-fill"&&playing)go(cur+1);});
+prev.addEventListener("click",function(){go(cur-1,true);});
+next.addEventListener("click",function(){go(cur+1,true);});
+play.addEventListener("click",function(){if(playing){setPlay(false);return;}if(cur===n-1)go(0);setPlay(true);});
+function hold(on){nav.classList.toggle("is-held",on);}
+nav.addEventListener("mouseenter",function(){hold(true);});nav.addEventListener("mouseleave",function(){hold(false);});
+document.addEventListener("visibilitychange",function(){hold(document.hidden);});
+["pointerdown","wheel","touchstart","keydown"].forEach(function(t){window.addEventListener(t,function(e){var el=e.target;if(playing&&!(el&&el.closest&&el.closest(".show-play")))setPlay(false);},{capture:true,passive:true});});
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;var j=index(a.getAttribute("href").slice(1));if(j<0)return;e.preventDefault();go(j,true);});
+window.addEventListener("hashchange",function(){var j=index(location.hash.slice(1));if(j>=0)go(j,true);});
+function room(s){return s.scrollHeight-s.clientHeight;}
+function nudge(dir,page){var s=slides[cur],r=room(s);if(dir>0?s.scrollTop<r-2:s.scrollTop>2){s.scrollBy({top:dir*(page?s.clientHeight*0.85:90),behavior:reduce?"auto":"smooth"});return;}go(cur+dir,true);}
 document.addEventListener("keydown",function(e){if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
-var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY)$/.test(t.tagName)))return;if(document.querySelector("dialog[open]"))return;
-var k=e.key,dir=0;if(k==="ArrowDown"||k==="PageDown"||(k===" "&&!e.shiftKey))dir=1;else if(k==="ArrowUp"||k==="PageUp"||(k===" "&&e.shiftKey))dir=-1;if(!dir)return;
-var r=slides[current].getBoundingClientRect();if(dir>0&&r.bottom>window.innerHeight+4)return;if(dir<0&&r.top<head()-4)return;
-var next=slides[current+dir];if(!next)return;e.preventDefault();next.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});});
+var t=e.target,k=e.key;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector("dialog[open]"))return;
+if(k===" "&&t&&/^(A|BUTTON|SUMMARY)$/.test(t.tagName))return;
+if(k==="ArrowRight"){e.preventDefault();go(cur+1,true);}else if(k==="ArrowLeft"){e.preventDefault();go(cur-1,true);}
+else if(k==="Home"){e.preventDefault();go(0,true);}else if(k==="End"){e.preventDefault();go(n-1,true);}
+else if(k==="ArrowDown"||k==="PageDown"||(k===" "&&!e.shiftKey)){e.preventDefault();nudge(1,k!=="ArrowDown");}
+else if(k==="ArrowUp"||k==="PageUp"||(k===" "&&e.shiftKey)){e.preventDefault();nudge(-1,k!=="ArrowUp");}});
+var lock=0,inner=0,last=0,acc=0;
+window.addEventListener("wheel",function(e){if(e.ctrlKey||document.querySelector("dialog[open]"))return;
+var now=Date.now(),s=slides[cur],ax=Math.abs(e.deltaX),ay=Math.abs(e.deltaY),d=ax>ay?e.deltaX:e.deltaY;
+if(ay>=ax&&show.contains(e.target)){var r=room(s);if((d>0&&s.scrollTop<r-1)||(d<0&&s.scrollTop>1)){inner=now;return;}}
+e.preventDefault();if(now-last>300)acc=0;last=now;
+if(now<lock){lock=Math.max(lock,now+220);return;}if(now-inner<450){inner=now;return;}
+acc+=d;if(Math.abs(acc)<28)return;go(cur+(acc>0?1:-1),true);acc=0;lock=now+900;},{passive:false});
+var tx=0,ty=0,top0=false,bot0=false,touching=false;
+show.addEventListener("touchstart",function(e){if(e.touches.length!==1){touching=false;return;}var p=e.touches[0],s=slides[cur];tx=p.clientX;ty=p.clientY;top0=s.scrollTop<=1;bot0=s.scrollTop>=room(s)-1;touching=true;},{passive:true});
+show.addEventListener("touchend",function(e){if(!touching)return;touching=false;var p=e.changedTouches[0],dx=p.clientX-tx,dy=p.clientY-ty,ax=Math.abs(dx),ay=Math.abs(dy),s=slides[cur];
+if(ax>50&&ax>ay*1.3){go(cur+(dx<0?1:-1),true);return;}
+if(ay>70&&ay>ax*1.3){if(dy<0&&bot0&&s.scrollTop>=room(s)-1)go(cur+1,true);else if(dy>0&&top0&&s.scrollTop<=1)go(cur-1,true);}},{passive:true});
+var start=index(location.hash.slice(1));go(start<0?0:start);
+if(!reduce&&start<0)setPlay(true);
+}catch(err){root.classList.remove("show-on");}
 })();`;
+
+/** Slide 1: what we do, beside the map of a platform wired into the rest of the business. */
+function CoverSlide() {
+  return (
+    <Slide id="intro" class="hero slide-cover">
+      <div class="wrap slide-body hero-grid">
+        <div class="slide-head hero-copy">
+          <p class="kicker">Custom software and process consulting</p>
+          <h1>Tech, handled.</h1>
+          <p class="lead">We build the software your business runs on, and you own it.</p>
+          <div class="hero-actions">
+            <a href="/start" class="btn">
+              Start a project
+            </a>
+            <a href="/start?type=process_audit" class="btn btn-ghost">
+              Book a process review
+            </a>
+          </div>
+          <p class="cover-note">Built for a home care agency, a public agency, a consulting firm and more.</p>
+        </div>
+        <SystemMap />
+      </div>
+    </Slide>
+  );
+}
+
+/** Slide 2: six of the problems we solve, one from each part of the business. */
+function ProblemsSlide() {
+  return (
+    <Slide id="problems">
+      <div class="wrap slide-body slide-split">
+        <div class="slide-head">
+          <Kicker id="problems" />
+          <h2>Every part of the business</h2>
+          <p class="lead">Each one built around how your team works.</p>
+          <a class="link-arrow" href="/services#problems">
+            All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <ul class="problems problems-ruled">
+          {PLAYS.filter((p) => p.featured).map((p) => (
+            <ProblemCard play={p} label />
+          ))}
+        </ul>
+      </div>
+    </Slide>
+  );
+}
+
+/** Slide 3: owning one platform against renting a stack of per-seat apps. */
+function OwnSlide() {
+  return (
+    <Slide id="own">
+      <div class="wrap slide-body">
+        <div class="slide-head slide-head-row">
+          <div>
+            <Kicker id="own" />
+            <h2>Stop renting your tools</h2>
+          </div>
+          <p class="lead">{OWN_INTRO}</p>
+        </div>
+        <OwnCompare />
+      </div>
+    </Slide>
+  );
+}
+
+/** Slide 4: the work, as numbers and a home screen of the apps. */
+function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }) {
+  const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
+  return (
+    <Slide id="proof">
+      <div class="wrap slide-body slide-split proof-grid">
+        <div class="slide-head proof-copy">
+          <Kicker id="proof" />
+          <h2>Built to fit</h2>
+          <p class="lead">
+            Each of these was designed around the people who use it, from a home care agency and a public agency to apps on the App Store. Tap an app to
+            see the problem it solved.
+          </p>
+          {proof.length > 0 && (
+            <ul class="proof" aria-label="By the numbers">
+              {proof.map((p) => (
+                <li>
+                  <strong>{p.value}</strong>
+                  <span>{p.label}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <a class="link-arrow" href="/work">
+            See all work <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <HomeScreen items={PORTFOLIO} email={email} bookingUrl={bookingUrl} />
+      </div>
+    </Slide>
+  );
+}
+
+/** Slide 5: how an engagement runs. */
+function TeamSlide() {
+  return (
+    <Slide id="team">
+      <div class="wrap slide-body slide-split">
+        <div class="slide-head">
+          <Kicker id="team" />
+          <h2>A team on every project</h2>
+          <a class="link-arrow" href="/process">
+            How we work <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <ol class="pillars-list">
+          {PILLARS.map(([title, body], i) => (
+            <li>
+              <span class="pillar-num">{String(i + 1).padStart(2, "0")}</span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </Slide>
+  );
+}
+
+/** Slide 6: the close, with the site's small print (the page footer is hidden while the show runs). */
+function CloseSlide({ email, business, owner }: { email: string; business: string; owner: string }) {
+  return (
+    <Slide id="talk" class="slide-close">
+      <div class="wrap slide-body">
+        <div class="slide-head close-head">
+          <Kicker id="talk" />
+          <h2>What's slowing you down?</h2>
+          <p class="lead">
+            Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two
+            business days.
+          </p>
+          <div class="cta-actions">
+            <a href="/start" class="btn">
+              Start a project →
+            </a>
+            <a href="/start?type=process_audit" class="btn btn-ghost">
+              Book a process review
+            </a>
+            <a class="cta-mail" href={`mailto:${email}`}>
+              {email}
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="wrap">
+        <p class="close-base">
+          <span>
+            © {new Date().getUTCFullYear()} {business} · {owner}
+          </span>
+          <a href="/portal/login">Client portal</a>
+        </p>
+      </div>
+    </Slide>
+  );
+}
 
 publicRoutes.get("/", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)}>
-      <script>{raw(`document.documentElement.classList.add("js","deck-on")`)}</script>
-      <div class="deck">
-      <section class="hero" id="intro">
-        <div class="wrap hero-grid">
-          <div class="hero-copy">
-            <div class="hero-person">
-              <span class="hero-avatar" title="Open to new projects">
-                {s.photo_url ? (
-                  <img src={s.photo_url} alt={s.owner_name} width="56" height="56" />
-                ) : (
-                  <span class="hero-initials" aria-hidden="true">
-                    {initials(s.owner_name)}
-                  </span>
-                )}
-              </span>
-              <p>
-                <strong>{s.owner_name}</strong>
-                <span>
-                  Founder &amp; AI consultant
-                  {s.location ? ` · ${s.location}` : ""}
-                </span>
-              </p>
-            </div>
-            <h1>
-              Tech,{" "}
-              <span class="scribble">
-                handled
-                <svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
-                  <path pathLength="1" d="M5 15C70 6 168 3 295 9" />
-                  <path pathLength="1" d="M34 20C112 14 204 13 268 17" />
-                </svg>
-              </span>
-              .
-            </h1>
-            <p class="lead">
-              We build the software your business runs on, and you own it.
-            </p>
-            <div class="hero-actions">
-              <a href="/start" class="btn">
-                Start a project
-              </a>
-              <a href="/start?type=process_audit" class="btn btn-ghost">
-                Book a process review
-              </a>
-            </div>
-            <p class="hero-for">
-              <span class="availability">Open to new projects</span>
-              Built for a home care agency, a public agency, a consulting firm and more.
-            </p>
-          </div>
-          <SystemMap />
-        </div>
-        <a class="deck-cue" href="#problems">
-          Scroll
-        </a>
-        <div class="wrap hero-titleblock" aria-hidden="true">
-          <span>
-            <small>Project</small>Your business
-          </span>
-          <span>
-            <small>Built by</small>
-            {s.business_name}
-          </span>
-          <span>
-            <small>Owner</small>You
-          </span>
-          <span>
-            <small>Sheet</small>01 / 01
-          </span>
-        </div>
-      </section>
-
-      <ProblemsSection />
-
-      <OwnItSection />
-
-      <ProofSection email={s.contact_email} bookingUrl={s.booking_url} />
-
-      <WorkingWithUs />
-
-      <CtaBand email={s.contact_email} />
+      <div class="show" id="show" role="region" aria-roledescription="carousel" aria-label={`${s.business_name} in six slides`}>
+        <CoverSlide />
+        <ProblemsSlide />
+        <OwnSlide />
+        <ProofSlide email={s.contact_email} bookingUrl={s.booking_url} />
+        <TeamSlide />
+        <CloseSlide email={s.contact_email} business={s.business_name} owner={s.owner_name} />
       </div>
-      <nav class="deck-nav on-dark" aria-label="Sections">
-        <p class="deck-count" aria-hidden="true">
-          <b>01</b> / {String(SLIDES.length).padStart(2, "0")}
-        </p>
-        {SLIDES.map(([id, label, tone], i) => (
-          <a href={`#${id}`} data-tone={tone} aria-current={i === 0 ? "true" : undefined}>
-            <span>{label}</span>
-          </a>
-        ))}
-      </nav>
-      <div class="deck-progress on-dark" aria-hidden="true">
-        <span />
-      </div>
-      <script>{raw(DECK_JS)}</script>
+      <ShowNav />
+      <p class="sr-only" id="show-status" aria-live="polite" />
+      <script>{raw(SHOW_JS)}</script>
     </SiteLayout>,
   );
 });

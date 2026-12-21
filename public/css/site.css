@@ -19,6 +19,8 @@
   --brand: #1238c4;
   --brand-hover: #0d2b9e;
   --brand-tint: #eef2fd;
+  --navy: #0a1633;
+  --soft: var(--bg-2);
   --accent: var(--brand);
   --accent-hover: var(--brand-hover);
   --accent-text: var(--brand);
@@ -32,7 +34,7 @@
   --err-soft: rgba(185, 28, 28, 0.08);
   --input: #ffffff;
   --radius: 16px;
-  --sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: var(--sans);
   --wrap: 1280px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -87,14 +89,14 @@ a:hover {
   outline-offset: 3px;
 }
 
-/* Display type: Figtree, bold and tight. */
+/* Display type: the text face, set semibold and tight. */
 h1,
 h2,
 .display {
   margin: 0 0 0.4em;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.04;
-  letter-spacing: -0.032em;
+  letter-spacing: -0.03em;
   color: var(--text);
   text-wrap: balance;
 }
@@ -196,7 +198,7 @@ strong {
   min-height: 52px;
   padding: 0 24px;
   border: 1px solid var(--accent);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--accent);
   color: #fff;
   font: 600 1rem/1 var(--sans);
@@ -598,17 +600,16 @@ strong {
 
 /* ---------- Home: intro and home screen ---------- */
 
-/* The hero, the inner-page bands and the blue slides are a blueprint: brand blue with a drafting grid,
-   since everything here is drawn up first, then built. */
+/* Dark bands and slides: deep navy under a faint drafting grid, lit by the brand blue from one corner. */
 .hero,
 .page-band,
-.section-blue,
+.slide-dark,
 .cta-band {
-  --grid: rgba(255, 255, 255, 0.07);
-  --grid-major: rgba(255, 255, 255, 0.13);
-  background-color: var(--brand);
+  --grid: rgba(255, 255, 255, 0.03);
+  --grid-major: rgba(255, 255, 255, 0.06);
+  background-color: var(--navy);
   background-image:
-    radial-gradient(90% 80% at 8% 0%, rgba(255, 255, 255, 0.13), transparent 62%),
+    radial-gradient(80% 100% at 100% 0%, rgba(18, 56, 196, 0.5), transparent 62%),
     linear-gradient(var(--grid-major) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
     linear-gradient(var(--grid) 1px, transparent 1px),
@@ -632,90 +633,6 @@ strong {
   isolation: isolate;
   padding: 72px 0 28px;
   color: #fff;
-}
-
-/* Registration marks in the four corners of the sheet. */
-.hero::before {
-  --m: rgba(255, 255, 255, 0.5);
-  content: "";
-  position: absolute;
-  inset: 18px;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--m), var(--m)) top left / 18px 1.5px no-repeat,
-    linear-gradient(var(--m), var(--m)) top left / 1.5px 18px no-repeat,
-    linear-gradient(var(--m), var(--m)) top right / 18px 1.5px no-repeat,
-    linear-gradient(var(--m), var(--m)) top right / 1.5px 18px no-repeat,
-    linear-gradient(var(--m), var(--m)) bottom left / 18px 1.5px no-repeat,
-    linear-gradient(var(--m), var(--m)) bottom left / 1.5px 18px no-repeat,
-    linear-gradient(var(--m), var(--m)) bottom right / 18px 1.5px no-repeat,
-    linear-gradient(var(--m), var(--m)) bottom right / 1.5px 18px no-repeat;
-}
-
-/* A hand-drawn underline that draws itself under "handled". */
-.scribble {
-  position: relative;
-  display: inline-block;
-}
-
-.scribble svg {
-  position: absolute;
-  left: -3%;
-  bottom: -0.17em;
-  width: 106%;
-  height: 0.3em;
-  overflow: visible;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 5;
-  stroke-linecap: round;
-}
-
-.scribble path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: scribble-draw 0.55s ease-out 0.35s forwards;
-}
-
-.scribble path + path {
-  stroke-width: 3.5;
-  opacity: 0.8;
-  animation-delay: 0.8s;
-}
-
-@keyframes scribble-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-/* The sheet's title block, as on an architect's drawing. */
-.hero-titleblock {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 56px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.74rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.hero-titleblock span {
-  display: grid;
-  gap: 3px;
-  padding: 7px 14px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  color: #fff;
-}
-
-.hero-titleblock span + span {
-  border-left: 0;
-}
-
-.hero-titleblock small {
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 0.62rem;
 }
 
 .hero :focus-visible {
@@ -761,85 +678,11 @@ strong {
   align-items: center;
 }
 
-.hero-person {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 30px;
-}
-
-.hero-person p {
-  margin: 0;
-  line-height: 1.35;
-}
-
-.hero-person strong {
-  display: block;
-  font-size: 1.05rem;
-}
-
-.hero-person p span {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.hero-avatar {
-  position: relative;
-  flex: none;
-}
-
-/* The green "available" dot, like a status badge on an avatar. */
-.hero-avatar::after {
-  content: "";
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: 13px;
-  height: 13px;
-  border: 3px solid var(--brand);
-  border-radius: 50%;
-  background: #4ade80;
-}
-
-.hero-avatar img,
-.hero-initials {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.hero-initials {
-  background: #fff;
-  color: var(--brand);
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.hero-for {
-  display: grid;
-  gap: 10px;
-  max-width: 46ch;
-  margin: 36px 0 0;
-  padding-top: 22px;
-  border-top: 1px solid rgba(255, 255, 255, 0.24);
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.92rem;
-}
-
-.hero-for .availability {
-  margin: 0;
-  color: #fff;
-  font-weight: 600;
-}
-
 .hero-copy h1 {
   margin: 0 0 22px;
   font-size: clamp(2.8rem, 5.4vw, 4.8rem);
   line-height: 0.98;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.025em;
 }
 
 .hero-copy .lead {
@@ -853,23 +696,6 @@ strong {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-
-.availability {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 0 10px;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 0.95rem;
-}
-
-.availability::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #4ade80;
 }
 
 
@@ -1213,7 +1039,6 @@ strong {
 
 /* No motion: the map shows finished, with no moving data. */
 @media (prefers-reduced-motion: reduce) {
-  .scribble path,
   .sys-line,
   .sys-box,
   .sys-term code > span {
@@ -3683,37 +3508,6 @@ label.check input {
 
 /* ---------- Working with me: pillars and proof ---------- */
 
-.pillars {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.pillar {
-  padding: 0 32px 4px 0;
-}
-
-.pillar + .pillar {
-  padding-left: 32px;
-  border-left: 1px solid var(--line);
-}
-
-.pillar-num {
-  color: var(--brand);
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.pillar h3 {
-  margin: 12px 0 8px;
-  font-size: 1.3rem;
-}
-
-.pillar p {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--muted);
-}
-
 .proof {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3749,46 +3543,6 @@ label.check input {
 }
 
 @media (max-width: 760px) {
-  .hero {
-    padding-bottom: 24px;
-  }
-
-  .hero::before {
-    inset: 10px;
-  }
-
-  .hero-titleblock {
-    justify-content: flex-start;
-    margin-top: 40px;
-    font-size: 0.66rem;
-  }
-
-  .hero-titleblock span {
-    padding: 6px 10px 7px;
-  }
-
-  .hero-titleblock span:last-child {
-    display: none;
-  }
-
-  .pillars {
-    grid-template-columns: 1fr;
-  }
-
-  .pillar,
-  .pillar + .pillar {
-    padding: 24px 0;
-    border-left: 0;
-  }
-
-  .pillar:first-child {
-    padding-top: 0;
-  }
-
-  .pillar + .pillar {
-    border-top: 1px solid var(--line);
-  }
-
   .proof li {
     padding: 16px 14px;
   }
@@ -5453,406 +5207,710 @@ input:disabled {
   }
 }
 
-/* ---------- Blue slides: the blueprint behind light text ---------- */
+/* ---------- Home slideshow: one full-screen slide at a time ----------
+   Without the script the slides stack as an ordinary page; with it (html.show-on) they sit on top of each other
+   under the header and the deck footer, and only the current one shows. */
 
-.section-blue {
+.slide.hero {
+  padding: 0;
+}
+
+.slide-inner {
+  padding: 96px 0;
+}
+
+.slide-light {
+  background: var(--bg);
+}
+
+.slide-soft {
+  background: var(--soft);
+}
+
+.slide-dark {
   color: #fff;
 }
 
-.section-blue :focus-visible {
+.slide-dark :focus-visible {
   outline-color: #fff;
 }
 
-.section-blue h2,
-.section-blue .eyebrow,
-.section-blue .link-arrow,
-.section-blue .link-arrow:hover {
+.slide-dark h1,
+.slide-dark h2,
+.slide-dark h3,
+.slide-dark .link-arrow,
+.slide-dark .link-arrow:hover {
   color: #fff;
 }
 
-.section-blue .lead {
-  color: rgba(255, 255, 255, 0.86);
-}
-
-.section-blue .proof li {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(2px);
-}
-
-.section-blue .proof strong {
-  color: #fff;
-}
-
-.section-blue .proof span {
+.slide-dark .lead {
   color: rgba(255, 255, 255, 0.78);
 }
 
-/* ---------- Home deck: every section fills the screen and snaps into place like a slide ---------- */
-
-html.deck-on {
-  scroll-snap-type: y proximity;
-  scroll-padding-top: var(--header-h, 73px);
+.slide-dark .btn {
+  background: #fff;
+  border-color: #fff;
+  color: var(--navy);
 }
 
-/* Set by the deck script when every slide fits the screen, so a flick always lands on a whole slide. */
-html.deck-on.deck-fit {
-  scroll-snap-type: y mandatory;
+.slide-dark .btn:hover {
+  background: var(--brand-tint);
+  border-color: var(--brand-tint);
+  color: var(--navy);
 }
 
-.deck {
-  counter-reset: slide;
+.slide-dark .btn.btn-ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
 }
 
-.deck > section {
-  position: relative;
+.slide-dark .btn.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: #fff;
+  color: #fff;
+}
+
+/* The label over each title: page number, a short rule, the section name. */
+.kicker {
+  display: flex;
+  align-items: center;
+  margin: 0 0 22px;
+  color: var(--brand);
+  font: 600 0.74rem/1.2 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.kicker-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.kicker-num::after {
+  content: "";
+  display: inline-block;
+  width: 32px;
+  height: 1px;
+  margin: 0 14px;
+  background: currentColor;
+  vertical-align: middle;
+  opacity: 0.45;
+}
+
+.slide-dark .kicker {
+  color: #a9bcff;
+}
+
+.slide h2 {
+  margin: 0 0 18px;
+  font-size: clamp(2.3rem, 4vw, 3.7rem);
+  line-height: 1.04;
+}
+
+.slide .lead {
+  max-width: 46ch;
+}
+
+.slide-head > .link-arrow {
+  margin-top: 14px;
+}
+
+/* Layouts: title on the left with the content beside it, or the title across the top. */
+.slide-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  gap: 40px 88px;
+  align-items: center;
+}
+
+.slide-head-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 16px 64px;
+  align-items: end;
+  margin-bottom: clamp(20px, 3.6vh, 36px);
+  padding-bottom: clamp(16px, 3vh, 28px);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.slide-head-row h2,
+.slide-head-row .lead {
+  margin: 0;
+}
+
+/* Cover */
+.slide-cover .kicker {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.slide-cover h1 {
+  margin: 0 0 24px;
+  font-size: clamp(3.2rem, 6.6vw, 6.2rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.cover-note {
+  max-width: 46ch;
+  margin: 44px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+}
+
+/* Problems: a ruled two-column list instead of cards. */
+.problems-ruled {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+}
+
+.problems-ruled .problem-link {
+  padding: 20px 36px 24px 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  background: none;
+}
+
+.problems-ruled .problem-link:hover {
+  box-shadow: inset 0 2px 0 var(--brand);
+}
+
+.problems-ruled .problem-group {
+  margin-bottom: 8px;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.problems-ruled .problem-title {
+  margin: 0 0 6px;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.problems-ruled .problem-go {
+  top: 20px;
+  right: 0;
+}
+
+/* Ownership: squarer panels, the built one in navy, the bill laid straight. */
+.own-rent,
+.own-built {
+  border-radius: 8px;
+}
+
+.own-built {
+  background: var(--navy);
+}
+
+.slide .own-bill-wrap {
+  transform: none;
+}
+
+.slide-soft .own-rent {
+  background: var(--surface);
+}
+
+/* Our work: the numbers as ruled figures. */
+.slide-dark .proof {
+  gap: 24px 32px;
+}
+
+.slide-dark .proof li {
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0;
+  background: none;
+}
+
+.slide-dark .proof strong {
+  color: #fff;
+  font-size: clamp(2.1rem, 3vw, 2.8rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.slide-dark .proof span {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+/* Working with us: a ruled list of three. */
+.pillars-list {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line-2);
+  list-style: none;
+}
+
+.pillars-list li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 6px 32px;
+  align-items: baseline;
+  padding: 30px 0;
+  border-top: 1px solid var(--line-2);
+}
+
+.pillars-list .pillar-num {
+  color: var(--brand);
+  font: 600 0.8rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+.pillars-list h3 {
+  margin: 0;
+  font-size: clamp(1.35rem, 1.9vw, 1.65rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pillars-list p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+}
+
+/* The close */
+.close-head {
+  max-width: 900px;
+}
+
+.slide-close h2 {
+  margin-bottom: 26px;
+  font-size: clamp(3rem, 6.4vw, 5.8rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.slide-close .lead {
+  max-width: 52ch;
+  margin-bottom: 36px;
+}
+
+.close-base {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 56px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.82rem;
+}
+
+.close-base a {
+  color: inherit;
+}
+
+/* The deck footer only appears with the show. */
+.show-nav {
+  display: none;
+}
+
+/* ---- The show ---- */
+
+html.show-on,
+html.show-on body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.show-on .site-footer {
+  display: none;
+}
+
+.show-on .show {
+  position: fixed;
+  top: var(--header-h, 73px);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--navy);
+}
+
+/* The leaving slide stays opaque and drifts aside under the arriving one, which slides in and fades up over it. */
+.show-on .slide {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate3d(6%, 0, 0);
+  transition:
+    transform 0.9s cubic-bezier(0.7, 0, 0.2, 1),
+    opacity 0s linear 0.9s,
+    visibility 0s linear 0.9s;
+}
+
+.show-on .slide.is-before {
+  transform: translate3d(-6%, 0, 0);
+}
+
+.show-on .slide.is-active,
+.show-on .show:not(.has-active) > .slide:first-child {
+  z-index: 1;
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.9s cubic-bezier(0.7, 0, 0.2, 1),
+    opacity 0.7s ease,
+    visibility 0s;
+}
+
+.show-on .slide-inner {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: calc(100vh - var(--header-h, 73px));
-  min-height: calc(100svh - var(--header-h, 73px));
-  padding-block: clamp(48px, 7vh, 96px);
-  counter-increment: slide;
-  scroll-snap-align: start;
-  overflow: clip;
+  min-height: 100%;
+  padding: clamp(28px, 6vh, 72px) 0 calc(var(--nav-h, 72px) + clamp(24px, 5vh, 56px));
 }
 
-.deck > section > .wrap {
+.show-on .slide-body {
   width: 100%;
 }
 
-.deck-on .site-footer {
-  scroll-snap-align: end;
+.show-on .slide-close .slide-inner {
+  padding-bottom: calc(var(--nav-h, 72px) + 18px);
 }
 
-.deck > #problems {
-  background: var(--bg-2);
-  border-bottom: 1px solid var(--line);
-}
-
-.deck > #team {
-  border-top: 1px solid var(--line);
-}
-
-/* The hero keeps its sheet: the drawing centred, the title block along the bottom edge. */
-.deck > .hero {
-  padding-block: clamp(32px, 5vh, 64px) 24px;
-}
-
-.deck > .hero > .hero-grid {
+.show-on .slide-close .slide-body {
   margin-block: auto;
 }
 
-.deck > .hero .hero-titleblock {
-  margin-top: 28px;
-}
-
-.deck > .hero h1 {
-  font-size: clamp(2.8rem, 5.6vw, 5.2rem);
-}
-
-/* Slide numbers on each opener, like the corner of a deck. */
-.deck .section-head > .eyebrow::before,
-.deck .proof-copy > .eyebrow::before,
-.deck .cta-inner::before {
-  content: counter(slide, decimal-leading-zero) "\2009\2009/\2009\2009";
-  font: 500 0.82em/1 var(--mono);
-  letter-spacing: 0.04em;
-  opacity: 0.6;
-}
-
-.deck .cta-inner::before {
-  content: counter(slide, decimal-leading-zero) "\2009\2009/\2009\2009Start a project";
-  display: block;
-  margin-bottom: 18px;
-  font-size: 0.78rem;
-  opacity: 0.7;
-}
-
-.deck .section-head h2,
-.deck .proof-copy h2 {
-  font-size: clamp(2.2rem, 4.2vw, 3.6rem);
-}
-
-.deck .cta-band h2 {
-  max-width: 14ch;
-  font-size: clamp(2.8rem, 6.4vw, 5.6rem);
-}
-
-.deck > .cta-band .cta-inner {
-  margin-block: auto;
-}
-
-/* The closing slide sits centred, like the last slide of a talk. */
-.deck > .cta-band .cta-inner {
-  justify-items: center;
-  text-align: center;
-}
-
-.deck > .cta-band p {
-  margin-inline: auto;
-}
-
-.deck > .cta-band .cta-actions {
-  justify-content: center;
-}
-
-/* Working with us: the step numbers drawn large, in outline. */
-.deck .pillar-num {
-  display: block;
-  color: transparent;
-  font-size: clamp(3.4rem, 6.4vw, 6rem);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.05em;
-  -webkit-text-stroke: 1.5px var(--brand);
-}
-
-.deck .pillar h3 {
-  margin-top: 22px;
-  font-size: clamp(1.3rem, 1.8vw, 1.6rem);
-}
-
-.deck .pillar p {
-  max-width: 36ch;
-  font-size: 1.05rem;
-}
-
-/* A scroll cue at the foot of the first slide. */
-.deck-cue {
-  display: none;
-}
-
-@media (min-width: 761px) {
-  .deck > .hero .deck-cue {
-    position: absolute;
-    left: 50%;
-    bottom: 26px;
-    display: grid;
-    justify-items: center;
-    gap: 10px;
-    translate: -50% 0;
-    color: rgba(255, 255, 255, 0.78);
-    font: 500 0.66rem/1 var(--mono);
-    letter-spacing: 0.16em;
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
-  .deck > .hero .deck-cue:hover {
-    color: #fff;
-  }
-
-  .deck > .hero .deck-cue::after {
-    content: "";
-    width: 1px;
-    height: 34px;
-    background:
-      linear-gradient(#fff, #fff) no-repeat 0 -12px / 1px 12px,
-      rgba(255, 255, 255, 0.28);
-    animation: deck-cue 1.9s cubic-bezier(0.6, 0, 0.4, 1) infinite;
-  }
-}
-
-@keyframes deck-cue {
-  to {
-    background-position:
-      0 34px,
-      0 0;
-  }
-}
-
-/* Each slide's content rises into place as it arrives. */
-.js .deck > section:not(.hero) > .wrap > *,
-.js .deck .problems > li,
-.js .deck .own > *,
-.js .deck .pillars > *,
-.js .deck .proof > li {
+/* Each slide's content rises in, in reading order, as the slide arrives. */
+.show-on .slide :is(.slide-head > *, .problems > li, .own > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .sys-wrap) {
   opacity: 0;
-  translate: 0 28px;
+  translate: 0 22px;
   transition:
-    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
-    translate 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: calc(var(--d, 0) * 80ms + 60ms);
+    opacity 0.5s ease,
+    translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.js .deck > .is-in:not(.hero) > .wrap > *,
-.js .deck .is-in .problems > li,
-.js .deck .is-in .own > *,
-.js .deck .is-in .pillars > *,
-.js .deck .is-in .proof > li {
+.show-on .slide.is-active :is(.slide-head > *, .problems > li, .own > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .sys-wrap) {
   opacity: 1;
   translate: none;
+  transition-delay: calc(var(--d, 0) * 70ms + 260ms);
 }
 
-.deck > section > .wrap > :nth-child(2),
-.deck :is(.problems, .own, .pillars, .proof) > :nth-child(1) {
+.slide-head > :nth-child(2) {
+  --d: 1;
+}
+
+.slide-head > :nth-child(3) {
   --d: 2;
 }
 
-.deck > section > .wrap > :nth-child(3),
-.deck :is(.problems, .own, .pillars, .proof) > :nth-child(2) {
+.slide-head > :nth-child(4) {
   --d: 3;
 }
 
-.deck > section > .wrap > :nth-child(n + 4),
-.deck :is(.problems, .own, .pillars, .proof) > :nth-child(3) {
+.slide-head > :nth-child(n + 5) {
   --d: 4;
 }
 
-.deck :is(.problems, .own, .pillars, .proof) > :nth-child(4) {
+.slide-body > .home-screen,
+.slide-body > .sys-wrap,
+:is(.problems, .own, .pillars-list, .proof) > :nth-child(1) {
+  --d: 2;
+}
+
+:is(.problems, .own, .pillars-list, .proof) > :nth-child(2) {
+  --d: 3;
+}
+
+:is(.problems, .own, .pillars-list, .proof) > :nth-child(3) {
+  --d: 4;
+}
+
+:is(.problems, .own, .pillars-list, .proof) > :nth-child(4) {
   --d: 5;
 }
 
-.deck :is(.problems, .own, .pillars, .proof) > :nth-child(5) {
+:is(.problems, .own, .pillars-list, .proof) > :nth-child(n + 5) {
   --d: 6;
 }
 
-.deck :is(.problems, .own, .pillars, .proof) > :nth-child(n + 6) {
-  --d: 7;
-}
-
-/* Side rail: one mark per slide, the current one drawn long, its name on hover. */
-.deck-nav {
-  display: none;
-}
-
-.deck-progress {
+/* The deck footer: a tab per slide whose line fills while the show plays, then the counter and the controls. */
+.show-on .show-nav {
   position: fixed;
-  top: calc(var(--header-h, 73px) - 2px);
-  left: 0;
   right: 0;
-  z-index: 51;
-  height: 2px;
-  pointer-events: none;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: block;
+  background: var(--bg);
+  color: var(--text);
+  transition:
+    background-color 0.6s ease,
+    color 0.6s ease;
 }
 
-.deck-progress span {
+.show-nav[data-tone="soft"] {
+  background: var(--soft);
+}
+
+.show-nav[data-tone="dark"] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.show-nav-inner {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.show-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.show-tabs a {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 22px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.show-bar {
+  position: relative;
   display: block;
-  height: 100%;
-  background: var(--brand);
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.show-bar i {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
   transform: scaleX(0);
   transform-origin: 0 50%;
 }
 
-@media (min-width: 1024px) {
-  .deck-nav {
-    position: fixed;
-    top: 50%;
-    right: 18px;
-    z-index: 40;
-    display: grid;
-    justify-items: end;
-    gap: 2px;
-    translate: 0 -50%;
-    color: var(--text);
-    transition: color 0.3s;
+.show-tabs a.is-past .show-bar i {
+  transform: scaleX(1);
+  opacity: 0.4;
+}
+
+.show-tabs a[aria-current] .show-bar i {
+  transform: scaleX(1);
+}
+
+.show-nav.is-playing .show-tabs a[aria-current] .show-bar i {
+  animation: show-fill 8s linear both;
+}
+
+.show-nav.is-held .show-tabs a[aria-current] .show-bar i {
+  animation-play-state: paused;
+}
+
+@keyframes show-fill {
+  from {
+    transform: scaleX(0);
   }
 
-  .deck-nav.on-dark {
-    color: #fff;
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.show-tab-text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+
+.show-tabs a:hover .show-tab-text,
+.show-tabs a[aria-current] .show-tab-text {
+  opacity: 1;
+}
+
+.show-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.show-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.show-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.show-count {
+  margin: 0 10px 0 0;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.show-count b {
+  font-weight: 700;
+}
+
+.show-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.show-btn:hover:not(:disabled) {
+  border-color: currentColor;
+}
+
+.show-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.show-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.show-play .icon-play {
+  display: none;
+  fill: currentColor;
+  stroke: none;
+}
+
+.show-play.is-stopped .icon-pause {
+  display: none;
+}
+
+.show-play.is-stopped .icon-play {
+  display: inline;
+}
+
+@media (max-width: 1080px) {
+  .slide-split {
+    gap: 40px 56px;
   }
 
-  .deck-count {
-    margin: 0 0 10px;
-    font: 500 0.7rem/1 var(--mono);
-    letter-spacing: 0.06em;
-    opacity: 0.7;
+  .show-nav-inner {
+    gap: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .slide-split,
+  .slide-head-row {
+    grid-template-columns: 1fr;
   }
 
-  .deck-count b {
-    font-weight: 700;
+  .show-tab-text {
+    display: none;
   }
 
-  .deck-nav a {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 5px 0 5px 12px;
-    color: inherit;
-    text-decoration: none;
+  .show-tabs {
+    gap: 0 6px;
   }
 
-  .deck-nav a::after {
-    content: "";
-    width: 3px;
-    height: 12px;
-    border-radius: 2px;
-    background: currentColor;
-    opacity: 0.35;
-    transition:
-      height 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-      opacity 0.2s;
+  .show-tabs a {
+    min-height: 44px;
+    padding: 0;
   }
 
-  .deck-nav a:hover::after {
-    opacity: 0.8;
-  }
-
-  .deck-nav a[aria-current]::after {
-    height: 30px;
-    opacity: 1;
-  }
-
-  .deck-nav a span {
-    padding: 5px 9px;
-    border-radius: 6px;
-    background: var(--text);
-    color: var(--bg);
-    font: 600 0.72rem/1 var(--mono);
-    white-space: nowrap;
-    opacity: 0;
-    translate: 6px 0;
-    pointer-events: none;
-    transition:
-      opacity 0.2s,
-      translate 0.2s;
-  }
-
-  .deck-nav.on-dark a span {
-    background: #fff;
-    color: var(--brand);
-  }
-
-  .deck-nav a:hover span,
-  .deck-nav a:focus-visible span {
-    opacity: 1;
-    translate: none;
-  }
-
-  .deck-nav a:focus-visible {
-    outline-offset: 2px;
+  .show-ctrls {
+    padding: 10px 0 12px;
   }
 }
 
 @media (max-width: 760px) {
-  .deck > section {
-    padding-block: 64px;
+  .slide-inner {
+    padding: 64px 0;
   }
 
-  .deck > .hero {
-    padding-block: 32px 20px;
+  .show-on .slide-inner {
+    padding: 28px 0 calc(var(--nav-h, 64px) + 28px);
+  }
+
+  .problems-ruled {
+    grid-template-columns: 1fr;
+  }
+
+  .problems-ruled .problem-title {
+    font-size: 1.25rem;
+  }
+
+  .pillars-list li {
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 24px 0;
+  }
+
+  .pillars-list p {
+    grid-column: 2;
+  }
+
+  .cover-note {
+    margin-top: 32px;
+  }
+
+  .close-base {
+    margin-top: 40px;
+  }
+
+  .show-count {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .js .deck > section:not(.hero) > .wrap > *,
-  .js .deck .problems > li,
-  .js .deck .own > *,
-  .js .deck .pillars > *,
-  .js .deck .proof > li {
+  .show-on .slide,
+  .show-on .slide.is-active {
+    transform: none;
+    transition: none;
+  }
+
+  .show-on .slide :is(.slide-head > *, .problems > li, .own > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .sys-wrap) {
     opacity: 1;
     translate: none;
     transition: none;
   }
 
-  .deck-nav,
-  .deck-nav a::after,
-  .deck-nav a span {
+  .show-nav {
     transition: none;
-  }
-
-  .deck > .hero .deck-cue::after {
-    animation: none;
   }
 }
