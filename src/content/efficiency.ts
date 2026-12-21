@@ -478,7 +478,6 @@ export interface Help {
   /** What the client gets, as a short phrase. */
   title: string;
   /** How, in a few words. */
-  line: string;
   /** Where they are now. */
   today: string;
   /** What we do about it. */
@@ -493,7 +492,6 @@ export const HELPS: Help[] = [
   {
     key: "audit",
     title: "Stay ready for an audit",
-    line: "Policies, training and renewals kept current and on record",
     today: "Policies, certifications and training records are spread across folders, inboxes and binders.",
     help: "We bring them into one place that sends updates, collects sign-offs and reminds people before anything expires.",
     service: "web_app",
@@ -502,7 +500,6 @@ export const HELPS: Help[] = [
   {
     key: "onboard",
     title: "Bring new people up to speed",
-    line: "Onboarding and training that run without you",
     today: "Every new hire means the same forms, the same questions and weeks of shadowing.",
     help: "We set up onboarding and training for each role, so new people learn how you work without pulling others off theirs.",
     service: "elearning",
@@ -511,7 +508,6 @@ export const HELPS: Help[] = [
   {
     key: "hours",
     title: "Get hours back every week",
-    line: "Less re-typing, chasing and paper",
     today: "Details get typed into several tools, and paperwork gets chased by email.",
     help: "We move your forms online and connect your tools, so information is entered once and goes where it's needed.",
     service: "automation",
@@ -520,7 +516,6 @@ export const HELPS: Help[] = [
   {
     key: "numbers",
     title: "Trust your numbers",
-    line: "Clean records and reports that stay current",
     today: "Reports are rebuilt by hand from lists that don't agree.",
     help: "We clean up your records and build dashboards that keep themselves up to date.",
     service: "dashboard",
@@ -529,7 +524,6 @@ export const HELPS: Help[] = [
   {
     key: "found",
     title: "Be found and described correctly",
-    line: "Your site, listings and AI answers in step",
     today: "Your website, email, listings and AI answers each say something a little different about you.",
     help: "We bring everything onto one domain and keep the details consistent, so search engines and AI assistants get you right.",
     service: "website",
@@ -538,7 +532,6 @@ export const HELPS: Help[] = [
   {
     key: "grow",
     title: "Grow without adding admin",
-    line: "Software that takes on the extra work",
     today: "More customers usually means more admin, more subscriptions and more people to manage it all.",
     help: "We build software around how you already work, so you can take on more without the overhead growing with it.",
     service: "web_app",

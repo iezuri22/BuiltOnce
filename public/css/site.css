@@ -5044,7 +5044,8 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   gap: 3px 20px;
-  padding: clamp(9px, 1.45vh, 13px) 40px clamp(9px, 1.45vh, 13px) 0;
+  align-items: baseline;
+  padding: clamp(14px, 2.2vh, 20px) 40px clamp(14px, 2.2vh, 20px) 0;
   border: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 0;
@@ -5069,8 +5070,7 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
 }
 
 .problems-lines .problem-group {
-  grid-row: span 2;
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--c, #b4c4ff);
   font-size: 0.86rem;
   font-weight: 600;
@@ -5080,28 +5080,34 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
 
 .problems-lines .problem-title {
   margin: 0;
-  color: #fff;
-  font-size: 1.2rem;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: clamp(1.2rem, 1.6vw, 1.4rem);
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
+  transition: color 0.3s ease;
 }
 
-.problems-lines .problem-fix {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 1rem;
-  line-height: 1.4;
+.problems-lines .problem.is-lit .problem-title,
+.problems-lines .problem-link:hover .problem-title {
+  color: #fff;
 }
 
 .problems-lines .problem-go {
   top: 50%;
   right: 6px;
-  color: #b4c4ff;
+  color: rgba(255, 255, 255, 0.4);
   font-size: 1.1rem;
   translate: 0 -50%;
+  transition: color 0.3s ease;
 }
 
-/* Beside how we help: where the client is now and what we do about it, for the line that's lit. */
+.problems-lines .problem.is-lit .problem-go,
+.problems-lines .problem-link:hover .problem-go {
+  color: var(--c, #b4c4ff);
+}
+
+/* Beside how we help: a before and after, drawn, for the line that's lit. */
 .problems-grid {
   display: grid;
   grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
@@ -5113,13 +5119,13 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   display: grid;
   justify-self: end;
   width: 100%;
-  max-width: 460px;
+  max-width: 500px;
 }
 
 .problem-brief {
   grid-area: 1 / 1;
   align-self: center;
-  padding: 30px 32px 32px;
+  padding: 18px;
   border: 1px solid rgba(170, 192, 255, 0.28);
   border-radius: 18px;
   background: linear-gradient(155deg, rgba(58, 84, 170, 0.42), rgba(14, 26, 72, 0.58));
@@ -5140,29 +5146,170 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   translate: none;
 }
 
-.problem-brief-label {
-  margin: 0 0 8px;
-  color: #aebcf0;
+.help-art {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.help-pane {
+  padding: 14px 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(6, 12, 34, 0.45);
+}
+
+.help-pane.is-after {
+  border-color: color-mix(in srgb, var(--c, #9fb4ff) 55%, transparent);
+}
+
+.help-pane-label {
+  display: block;
+  margin-bottom: 10px;
+  color: rgba(255, 255, 255, 0.5);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.problem-brief-today {
-  margin: 0 0 22px;
-  padding-bottom: 22px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 1rem;
-  line-height: 1.55;
+.is-after .help-pane-label {
+  color: var(--c, #9fb4ff);
 }
 
-.problem-brief-help {
-  margin: 0;
-  color: #fff;
-  font-size: 1.12rem;
-  line-height: 1.5;
+.help-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Before is grey outlines; after is white paper with the line's colour. */
+.help-art .sheet {
+  fill: #121d45;
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 1.5;
+}
+
+.help-art .ln {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.help-art .dash {
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.help-art .dot {
+  fill: rgba(255, 255, 255, 0.28);
+}
+
+.help-art .cell {
+  fill: rgba(255, 255, 255, 0.22);
+}
+
+.help-art .hole {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-dasharray: 3 3;
+}
+
+.help-art .glyph {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.is-after .sheet {
+  fill: #fff;
+  stroke: none;
+}
+
+.is-after .sheet + .ln,
+.is-after .sheet ~ .ln {
+  stroke: rgba(18, 17, 16, 0.16);
+}
+
+.is-after .glyph {
+  stroke: var(--c, #9fb4ff);
+  stroke-width: 2;
+}
+
+.help-art .acc {
+  fill: var(--c, #9fb4ff);
+}
+
+.help-art .acc-s {
+  fill: none;
+  stroke: var(--c, #9fb4ff);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.help-art .tick {
+  fill: none;
+  stroke: #0a1633;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.help-art .ring {
+  fill: #121d45;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 2;
+}
+
+/* Each time a line lights up, its after builds: lines draw, bars rise, ticks land one by one. */
+.help-art :is(.pop, .grow) {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.help-art .grow {
+  transform-origin: 50% 100%;
+}
+
+.problem-brief.is-on .pop {
+  animation: help-pop 0.45s var(--ease) both;
+  animation-delay: calc(0.45s + var(--i, 0) * 0.14s);
+}
+
+.problem-brief.is-on .grow {
+  animation: help-grow 0.6s var(--ease) both;
+  animation-delay: calc(0.35s + var(--i, 0) * 0.1s);
+}
+
+.problem-brief.is-on .draw {
+  stroke-dasharray: 1;
+  animation: help-draw 0.8s var(--ease) 0.3s both;
+}
+
+@keyframes help-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes help-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes help-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 @media (max-width: 1080px) {
@@ -5710,6 +5857,10 @@ html.is-scrolled .scroll-cue {
   .problems-lines .problem-link::before,
   .show-on .site-header {
     transition: none;
+  }
+
+  .problem-brief.is-on :is(.pop, .grow, .draw) {
+    animation: none;
   }
 
   .scroll-cue i::after {

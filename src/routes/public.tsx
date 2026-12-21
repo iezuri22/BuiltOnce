@@ -3,6 +3,7 @@ import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
 import { HELPS, PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
+import { HelpArt } from "./help-art";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
@@ -850,7 +851,7 @@ if(ids[j0]==="proof"||ids[j1]==="proof")wave(t);if(ids[j0]==="team"||ids[j1]==="
 var tv=mixo(placeAt(j0),placeAt(j1),E);if(!view)view=tv;var kv=reduce?1:1-Math.exp(-dt*0.008);for(var vk in tv)view[vk]+=(tv[vk]-view[vk])*kv;
 ry+=view.spin*dt*0.001*hold;var hw=clamp(1-tv.spin/0.06);if(hw>0){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*(reduce?1:1-Math.exp(-dt*0.0025*hw));}
 if(!live||ptrX<=textR){smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));}
-if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%Math.max(1,rows.length);autoAt=now+4200;mark(auto);}
+if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%Math.max(1,rows.length);autoAt=now+5200;mark(auto);}
 var rotY=ry+smx*(did==="proof"?0.12:0.35),rotX=view.tilt+smy*0.16;cy1=Math.cos(rotY);sy1=Math.sin(rotY);cx1=Math.cos(rotX);sx1=Math.sin(rotX);
 Rp=view.s*Math.min(W,H);CX=view.cx*W;CY=view.cy*H;
 var hl=did==="problems"&&settle>0.5?(focus>=0?focus:auto):-1,dim=view.dim;
@@ -903,12 +904,12 @@ function paint(){now=performance.now();draw(0);}
 function loop(ts){raf=0;if(!running)return;var dt=last?Math.min(64,ts-last):16;last=ts;now=ts;draw(dt);raf=requestAnimationFrame(loop);}
 function start(){if(running||reduce||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(loop);}
 function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
-/* How we help: each line lights up with its before and after beside it, in turn, until the visitor points at one.
+/* How we help: each line lights up with its before and after drawn beside it, in turn, until the visitor points at one.
    One always shows: the first while no line is lit. */
 var rows=[].slice.call(document.querySelectorAll("#problems .problem")),screens=[].slice.call(document.querySelectorAll("#problems .problem-brief"));
-rows.forEach(function(r,j){r.style.setProperty("--c","rgb("+RGB[HUES[j%HUES.length]].join(",")+")");});
+rows.forEach(function(r,j){var c="rgb("+RGB[HUES[j%HUES.length]].join(",")+")";r.style.setProperty("--c",c);if(screens[j])screens[j].style.setProperty("--c",c);});
 function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});screens.forEach(function(f,j){f.classList.toggle("is-on",j===Math.max(k,0));});}
-rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+4200;}
+rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+5200;}
 r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
 /* Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it. */
 window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;ptrT=e.target;if(reduce&&!raf)raf=requestAnimationFrame(function(){raf=0;paint();});},{passive:true});
@@ -983,7 +984,7 @@ function CoverSlide() {
   );
 }
 
-/** Slide 2: how we help, as the client would put it, with where they are now and what we do about it beside it. */
+/** Slide 2: how we help, as the client would put it, with a before and after drawn beside each. */
 function ProblemsSlide() {
   return (
     <Slide id="problems" class="slide-problems">
@@ -999,7 +1000,6 @@ function ProblemsSlide() {
                 <a class="problem-link" href={`/start?type=${h.service}`}>
                   <span class="problem-group">{String(j + 1).padStart(2, "0")}</span>
                   <h3 class="problem-title">{h.title}</h3>
-                  <span class="problem-fix">{h.line}</span>
                   <span class="problem-go" aria-hidden="true">
                     →
                   </span>
@@ -1014,10 +1014,7 @@ function ProblemsSlide() {
         <div class="problem-briefs">
           {HELPS.map((h, j) => (
             <div class={`problem-brief${j === 0 ? " is-on" : ""}`} data-for={h.key}>
-              <p class="problem-brief-label">Today</p>
-              <p class="problem-brief-today">{h.today}</p>
-              <p class="problem-brief-label">How we help</p>
-              <p class="problem-brief-help">{h.help}</p>
+              <HelpArt k={h.key} label={`${h.today} ${h.help}`} />
             </div>
           ))}
         </div>

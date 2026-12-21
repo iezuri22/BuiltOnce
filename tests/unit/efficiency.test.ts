@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HELPS, PLAY_GROUPS, PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
+import { HELP_ART_KEYS } from "../../src/routes/help-art";
 import { PORTFOLIO } from "../../src/content/portfolio";
 import { templateDraft } from "../../src/lib/marketing";
 import { isProjectType } from "../../src/lib/requirements";
@@ -20,6 +21,7 @@ describe("efficiency plays", () => {
       expect(h.plays.length, h.key).toBeGreaterThan(0);
       for (const k of h.plays) expect(playByKey(k), `${h.key}: ${k}`).toBeDefined();
       expect(h.title.split(" ").length, h.key).toBeLessThanOrEqual(6);
+      expect(HELP_ART_KEYS, `${h.key} has a before and after drawn`).toContain(h.key);
     }
   });
 

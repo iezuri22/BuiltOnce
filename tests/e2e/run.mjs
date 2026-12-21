@@ -375,9 +375,12 @@ try {
   check(
     (await pub.locator("#problems .problem-brief").count()) === 6 &&
       (await pub.locator("#problems .problem-brief.is-on").count()) === 1 &&
-      (await pub.locator("#problems .problem-brief").evaluateAll((els) => els.every((el) => el.querySelectorAll("p").length === 4))) &&
+      (await pub.locator("#problems .problem-brief").evaluateAll((els) =>
+        els.every((el) => el.querySelectorAll(".help-pane svg").length === 2 && (el.querySelector(".help-art")?.getAttribute("aria-label") || "").length > 40),
+      )) &&
+      (await pub.locator("#problems .problem-fix").count()) === 0 &&
       !/VitalTouch|Follow-Up|War Room/.test(await pub.locator("#problems .problem-briefs").textContent()),
-    "each way we help has a before and after, one shown at a time, naming no app",
+    "each way we help has a drawn before and after, one shown at a time, described for screen readers and naming no app",
   );
   check(
     (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").textContent()),
