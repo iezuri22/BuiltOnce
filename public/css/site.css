@@ -5099,6 +5099,106 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   translate: 0 -50%;
 }
 
+/* Beside the problems: a real screen from a past build, for the line that's lit. */
+.problems-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 680px) minmax(0, 1fr);
+  gap: clamp(40px, 5vw, 80px);
+  align-items: center;
+}
+
+.problem-shots {
+  display: grid;
+  justify-self: end;
+  width: 100%;
+  max-width: 520px;
+}
+
+.problem-shot {
+  grid-area: 1 / 1;
+  margin: 0;
+  opacity: 0;
+  translate: 0 10px;
+  transition:
+    opacity 0.5s ease,
+    translate 0.7s var(--ease);
+  pointer-events: none;
+}
+
+.problem-shot.is-on {
+  opacity: 1;
+  translate: none;
+}
+
+.problem-shot-frame {
+  position: relative;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+  border: 1px solid rgba(170, 192, 255, 0.28);
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(58, 84, 170, 0.42), rgba(14, 26, 72, 0.58));
+  box-shadow:
+    0 28px 70px rgba(2, 6, 20, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.problem-shot-frame > img {
+  position: absolute;
+  top: 8%;
+  left: 7%;
+  width: 93%;
+  height: 92%;
+  object-fit: cover;
+  object-position: left top;
+  border-radius: 8px 0 0;
+  box-shadow: 0 14px 40px rgba(2, 6, 20, 0.45);
+}
+
+.problem-shot-frame.is-phone > img {
+  left: 50%;
+  width: 40%;
+  height: auto;
+  border: 5px solid #0b1020;
+  border-radius: 24px;
+  translate: -50% 0;
+}
+
+.problem-shot figcaption {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.problem-shot figcaption span {
+  color: #aebcf0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 1080px) {
+  .problems-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 36px;
+  }
+}
+
+@media (max-width: 900px) {
+  .problems-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .problem-shots {
+    justify-self: start;
+  }
+}
+
 /* Owning against renting, as two short columns. */
 .own-vs {
   display: grid;
@@ -5472,7 +5572,7 @@ html.is-scrolled .scroll-cue {
 }
 
 /* Each section's content rises in, in reading order, as it comes into view; headings rise word by word. */
-.show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
+.show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .problem-shots) {
   opacity: 0;
   translate: 0 18px;
   transition:
@@ -5480,7 +5580,7 @@ html.is-scrolled .scroll-cue {
     translate 0.8s var(--ease);
 }
 
-.show-on .slide.is-seen :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
+.show-on .slide.is-seen :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .problem-shots) {
   opacity: 1;
   translate: none;
   transition-delay: calc(var(--d, 0) * 70ms + 200ms);
@@ -5498,7 +5598,7 @@ html.is-scrolled .scroll-cue {
   --d: 5;
 }
 
-.slide-body > .home-screen,
+.slide-body > :is(.home-screen, .problem-shots),
 :is(.problems, .own-vs, .pillars-list, .proof) > :nth-child(1) {
   --d: 3;
 }
@@ -5618,7 +5718,7 @@ html.is-scrolled .scroll-cue {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen),
+  .show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .problem-shots),
   .show-on .slide .w > span {
     opacity: 1;
     translate: none;

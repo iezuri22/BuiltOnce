@@ -12,10 +12,13 @@ describe("efficiency plays", () => {
     expect(PLAYS.filter((p) => p.proof).length).toBeGreaterThan(PLAYS.length / 2);
   });
 
-  it("covers every part of the business, and the home page shows one problem from six of them", () => {
+  it("covers every part of the business, and each problem on the home page has a real screen", () => {
     for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
-    const featured = PLAYS.filter((p) => p.featured);
-    expect(new Set(featured.map((p) => p.group)).size).toBe(featured.length);
+    for (const play of PLAYS.filter((p) => p.featured)) {
+      const shot = PORTFOLIO.find((w) => w.slug === play.proof)?.shots?.[play.screen?.shot ?? -1];
+      expect(shot, play.key).toBeDefined();
+      expect(play.screen?.caption, play.key).toBeTruthy();
+    }
   });
 
   it("each play names the problem and a project type that fixes it", () => {

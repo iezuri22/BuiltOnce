@@ -84,7 +84,7 @@ function ProblemCard({ play: p, label = false }: { play: Play; label?: boolean }
   return (
     <li class="problem" id={`problem-${p.key}`}>
       <a class="problem-link" href={`/start?type=${p.service}`}>
-        {label && <span class="problem-group">{PLAY_GROUPS.find((g) => g.key === p.group)?.name}</span>}
+        {label && <span class="problem-group">{p.area}</span>}
         <H class="problem-title">{p.problem}</H>
         <span class="problem-fix">{p.after}</span>
         <span class="problem-go" aria-hidden="true">
@@ -686,7 +686,7 @@ frame();
 
 /** The live scene behind the page: a few thousand coloured points on a canvas fixed behind the sections, which move
  *  from one shape to the next as the page scrolls. A turning globe of twelve named parts of a business, each with a
- *  coloured hub and data travelling between them; six clusters that light up with the problem beside them; five
+ *  coloured hub and data travelling between them; a soft cloud behind the real screens beside the problems; five
  *  rented apps that merge into one platform; a wave under the work; three orbits round one team; and a spiral for
  *  the close. It tilts with the mouse and the points move out of the pointer's way. The names it shows come from
  *  the canvas's data-field. Reduced motion draws each shape still; a hidden tab stops drawing. */
@@ -697,7 +697,7 @@ var data={};try{data=JSON.parse(cv.getAttribute("data-field")||"{}");}catch(e){}
 var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var slides=[].slice.call(show.querySelectorAll(".slide")),ids=slides.map(function(s){return s.id;}),NS=ids.length;if(!NS)return;
 var W=0,H=0,dpr=1,small=false,wide=true;
-/* Colours: blue, pale blue, white, then teal, violet, pink, green, sky, deep blue and indigo for the apps and clusters. */
+/* Colours: blue, pale blue, white, then teal, violet, pink, green, sky, deep blue and indigo for the apps. */
 var RGB=[[120,150,255],[200,214,255],[255,255,255],[45,212,191],[167,139,250],[244,114,182],[74,222,128],[56,189,248],[70,110,255],[129,140,248]];
 var PAL=RGB.map(function(c){return "rgba("+c.join(",")+",";}),NP=PAL.length,HUES=[3,4,5,6,7,9],BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
 var N=window.innerWidth<760?1000:2400,NL=N<1200?130:260,NODES=[];
@@ -720,7 +720,7 @@ function put(s,i,x,y,z,c,g){s.x[i]=x;s.y[i]=y;s.z[i]=z;s.c[i]=c;s.g[i]=g;}
 function link(s){var pairs=[];for(var a=0;a<NL;a++){var b1=1e9,b2=1e9,j1=-1,j2=-1,ia=NODES[a];for(var b=0;b<NL;b++){if(b===a)continue;var ib=NODES[b],dx=s.x[ia]-s.x[ib],dy=s.y[ia]-s.y[ib],dz=s.z[ia]-s.z[ib],d=dx*dx+dy*dy+dz*dz;
 if(d<b1){b2=b1;j2=j1;b1=d;j1=b;}else if(d<b2){b2=d;j2=b;}}
 if(j1>a&&b1<0.09)pairs.push(ia,NODES[j1]);if(j2>a&&b2<0.09)pairs.push(ia,NODES[j2]);}s.pairs=pairs;}
-var work=data.work||[],NH=Math.max(1,work.length),groups=(data.groups||[]).length||6,apps=data.apps||[],napps=apps.length||5;
+var work=data.work||[],NH=Math.max(1,work.length),apps=data.apps||[],napps=apps.length||5;
 /* The opening globe: a hub for each app we've built, each with its own colour, joined to its nearest neighbours by
    arcs that data travels along. */
 var hubs=[];for(var k=0;k<NH;k++){var hp=sphere(k,NH);hubs.push({x:hp[0],y:hp[1],z:hp[2],c:HUES[k%HUES.length],pulse:0});}
@@ -734,8 +734,7 @@ var T={};
 T.intro=Shape();(function(s){for(var i=0;i<N;i++){if(i%11===0){var k=((i/11)|0)%NH,h=hubs[k];put(s,i,h.x+gauss()*0.04,h.y+gauss()*0.04,h.z+gauss()*0.04,R()<0.3?2:h.c,k);continue;}
 var p=sphere(i,N),j=1+gauss()*0.012,best=9,bk=0;for(var k2=0;k2<NH;k2++){var h2=hubs[k2],dx=p[0]-h2.x,dy=p[1]-h2.y,dz=p[2]-h2.z,d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;bk=k2;}}
 put(s,i,p[0]*j,p[1]*j,p[2]*j,R()<0.94*Math.exp(-best/0.55)?hubs[bk].c:(R()<0.8?0:(R()<0.5?1:8)),bk);}link(s);})(T.intro);
-T.problems=Shape();(function(s){for(var i=0;i<N;i++){if(i%9===4){put(s,i,gauss()*1.5,gauss()*1.2,gauss()*0.6,1,-1);continue;}
-var k=i%groups,c=ring(k,groups,0.8),rr=0.19*Math.cbrt(R()),u=R()*2-1,b=R()*TAU,q=Math.sqrt(1-u*u);put(s,i,c[0]+q*Math.cos(b)*rr,c[1]+u*rr,q*Math.sin(b)*rr,R()<0.8?HUES[k%HUES.length]:(R()<0.5?2:1),k);}link(s);})(T.problems);
+T.problems=Shape();(function(s){for(var i=0;i<N;i++){var k=i%HUES.length;put(s,i,gauss()*0.62,gauss()*0.5,gauss()*0.45,R()<0.55?HUES[k]:(R()<0.6?0:1),-1);}link(s);})(T.problems);
 T.own=Shape();(function(s){for(var i=0;i<N;i++){if(i%4===3){put(s,i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1,-1);continue;}
 var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;put(s,i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,HUES[k%HUES.length],k);}})(T.own);
 T.platform=Shape();(function(s){for(var i=0;i<N;i++){if(i%7===3){var p=sphere(i,N);put(s,i,p[0]*0.2,p[1]*0.2,p[2]*0.2,R()<0.6?2:1,-1);continue;}
@@ -782,10 +781,9 @@ var labels=document.createElement("div");labels.className="field-labels";labels.
 var tags=[],tagKey="",linkAt=0;
 function clearTags(){tags.forEach(function(t){var el=t.el;el.style.opacity="0";setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},450);});tags=[];}
 /* Names on the scene. Each is tied to a point and drawn where that point lands: pinned with a short line beside a
-   moving point, or as a caption under a cluster (off, in shares of the scene's radius). */
+   moving point, or as a caption under a group of points (off, in shares of the scene's radius). */
 function makeTags(id,merged){clearTags();if(!wide)return;var list=[];
 if(id==="intro"&&data.globe)list.push({x:0,y:0,z:0,off:1.2,name:data.globe,sub:data.globeSub});
-if(id==="problems")(data.groups||[]).forEach(function(g,k){var c=ring(k,groups,0.8);list.push({x:c[0],y:c[1],z:0,off:0.27,name:g,k:k,c:HUES[k%HUES.length]});});
 if(id==="own"&&!merged)apps.forEach(function(n,k){var c=ring(k,napps,0.76);list.push({x:c[0],y:c[1],z:0,off:0.23,name:n,sub:data.seat,c:HUES[k%HUES.length]});});
 if(id==="own"&&merged)list.push({x:0,y:0,z:0,off:0.86,name:data.platform,sub:data.platformSub});
 if(id==="team")(data.roles||[]).forEach(function(n,k){list.push({orbit:[0,1,2,0][k%4],at:[0.3,2.2,4.3,3.5][k%4],name:n,c:[3,4,7,3][k%4]});});
@@ -854,7 +852,7 @@ if(ids[j0]==="proof"||ids[j1]==="proof")wave(t);if(ids[j0]==="team"||ids[j1]==="
 var tv=mixo(placeAt(j0),placeAt(j1),E);if(!view)view=tv;var kv=reduce?1:1-Math.exp(-dt*0.008);for(var vk in tv)view[vk]+=(tv[vk]-view[vk])*kv;
 ry+=view.spin*dt*0.001*hold;var hw=clamp(1-tv.spin/0.06);if(hw>0){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*(reduce?1:1-Math.exp(-dt*0.0025*hw));}
 if(!live||ptrX<=textR){smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));}
-if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%groups;autoAt=now+2400;mark(auto);}
+if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%Math.max(1,rows.length);autoAt=now+4200;mark(auto);}
 var rotY=ry+smx*(did==="proof"?0.12:0.35),rotX=view.tilt+smy*0.16;cy1=Math.cos(rotY);sy1=Math.sin(rotY);cx1=Math.cos(rotX);sx1=Math.sin(rotX);
 Rp=view.s*Math.min(W,H);CX=view.cx*W;CY=view.cy*H;
 var hl=did==="problems"&&settle>0.5?(focus>=0?focus:auto):-1,dim=view.dim;
@@ -907,11 +905,12 @@ function paint(){now=performance.now();draw(0);}
 function loop(ts){raf=0;if(!running)return;var dt=last?Math.min(64,ts-last):16;last=ts;now=ts;draw(dt);raf=requestAnimationFrame(loop);}
 function start(){if(running||reduce||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(loop);}
 function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
-/* The problems: each line and its cluster light up together, in turn, until the visitor points at one. */
-var rows=[].slice.call(document.querySelectorAll("#problems .problem"));
+/* The problems: each line lights up with the real screen beside it, in turn, until the visitor points at one.
+   A screen always shows: the first one while no line is lit. */
+var rows=[].slice.call(document.querySelectorAll("#problems .problem")),screens=[].slice.call(document.querySelectorAll("#problems .problem-shot"));
 rows.forEach(function(r,j){r.style.setProperty("--c","rgb("+RGB[HUES[j%HUES.length]].join(",")+")");});
-function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});}
-rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+2400;}
+function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});screens.forEach(function(f,j){f.classList.toggle("is-on",j===Math.max(k,0));});}
+rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+4200;}
 r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
 /* Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it. */
 window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;ptrT=e.target;if(reduce&&!raf)raf=requestAnimationFrame(function(){raf=0;paint();});},{passive:true});
@@ -986,27 +985,46 @@ function CoverSlide() {
   );
 }
 
-/** The six featured problems, one from each of six parts of the business; the scene shows a cluster for each. */
-const FEATURED = PLAYS.filter((p) => p.featured);
+/** The featured problems, each with a real screen from a past build that fixed it. */
+const FEATURED = PLAYS.filter((p) => p.featured).map((play) => ({
+  play,
+  shot: play.screen ? portfolioBySlug(play.proof)?.shots?.[play.screen.shot] : undefined,
+  caption: play.screen?.caption ?? "",
+}));
 
 /** Slide 2: six of the problems we solve. */
 function ProblemsSlide() {
   return (
     <Slide id="problems" class="slide-problems">
-      <div class="wrap slide-body">
+      <div class="wrap slide-body problems-grid">
         <div class="slide-main">
           <Kicker id="problems" />
           <h2>
             <Words text="Where we save your team time" />
           </h2>
           <ul class="problems problems-lines">
-            {FEATURED.map((p) => (
-              <ProblemCard play={p} label />
+            {FEATURED.map(({ play }) => (
+              <ProblemCard play={play} label />
             ))}
           </ul>
           <a class="link-arrow" href="/services#problems">
             All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
           </a>
+        </div>
+        <div class="problem-shots">
+          {FEATURED.map(({ play, shot, caption }, j) =>
+            shot ? (
+              <figure class={`problem-shot${j === 0 ? " is-on" : ""}`} data-for={play.key}>
+                <div class={`problem-shot-frame is-${shot.frame}`}>
+                  <img src={shot.src} alt={caption} loading="lazy" decoding="async" />
+                </div>
+                <figcaption>
+                  <span>Real screen</span>
+                  {caption}
+                </figcaption>
+              </figure>
+            ) : null,
+          )}
         </div>
       </div>
     </Slide>
@@ -1161,11 +1179,10 @@ const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).map((p) => {
   return { slug: p.slug, cat: p.category, tagline: p.tagline, icon: p.icon, shot: shot?.src, frame: shot?.frame };
 });
 
-/** What the scene names: the apps on the globe, the six problem groups, the rented apps and the team's roles. */
+/** What the scene names: the apps on the globe, the rented apps and the team's roles. */
 const FIELD_DATA = JSON.stringify({
   work: GLOBE_WORK,
   open: "Click to see the problem it solved",
-  groups: FEATURED.map((p) => PLAY_GROUPS.find((g) => g.key === p.group)?.name ?? ""),
   apps: RENTED.map((app) => app.name),
   seat: "12 seats, billed monthly",
   globe: "Apps we've built",

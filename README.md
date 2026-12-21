@@ -181,7 +181,7 @@ The overview says plainly who we work with (small businesses, agencies and nonpr
 
 Behind the page is a live scene: a few thousand coloured points on a canvas fixed behind the sections. They move from one shape to the next as the page scrolls, tied to the scroll position.
 - Overview: a turning globe of the apps we've built, each shown by its icon on a coloured hub. Arcs join the hubs, and data travels along them and lights up each hub as it arrives. On wider screens one app with a screenshot at a time is spotlit with a card beside it, showing the screenshot and saying what the app does without naming it. Pointing at any app shows its card (without a picture if it has no screenshot we can publish) and holds the globe still, and clicking it opens the same preview as the home screen below. Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it.
-- Problems: six clusters, one per problem, each in the colour of its line in the list. The problems light up in turn, each with its cluster, and pointing at one lights it up.
+- Problems: a soft cloud of points behind a real screen from a past build. The problems light up in turn, each with the screen that fixed it (a screenshot from its proof project, captioned with what it is and the kind of team it was for, never the app's name), and pointing at one shows its screen. The featured problems and their screens are set in `src/content/efficiency.ts` (`featured` and `screen`).
 - Own your software: five rented apps in their own colours, which merge into one platform after a few seconds on the section
 - Our work: a wave of points under the home screen of apps
 - Working with us: three orbits round one centre, named for the roles on a team

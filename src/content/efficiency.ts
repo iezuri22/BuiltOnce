@@ -3,11 +3,13 @@ import type { ProjectType } from "../lib/requirements";
 /*
  * Problems we solve ("plays"), across every part of a business: winning work,
  * serving customers, day-to-day operations, people, money, oversight and growth.
- * `proof` names a similar past project, when there is one. It's for outreach and
- * the admin Plays tab only: the public site doesn't show it, because every build
- * is designed around the client and shouldn't read as a copy of another.
+ * `proof` names a similar past project, when there is one. The public site never
+ * names it, because every build is designed around the client and shouldn't read
+ * as a copy of another.
  *
- * The home page leads with the featured problems; Services lists them all by group.
+ * The home page leads with the featured problems, each beside a real screen from
+ * its proof project (`screen`), captioned with what the screen is and the kind of
+ * team it was made for. Services lists every problem by group.
  * Admin → Marketing → Plays shows all of them, with the signs that a prospect
  * needs one and a pitch line for outreach.
  */
@@ -50,8 +52,10 @@ export interface Play {
   pitch: string;
   /** Words in prospect notes that suggest this play. */
   keywords: string[];
-  /** Shown on the home page: one from each of six groups. */
+  /** Shown on the home page, beside `screen`. */
   featured?: boolean;
+  /** For a featured play: which of the proof project's screenshots to show, and a caption saying what it is. */
+  screen?: { shot: number; caption: string };
 }
 
 export const PLAYS: Play[] = [
@@ -75,6 +79,7 @@ export const PLAYS: Play[] = [
     pitch: "Every lead could get a follow-up drafted from your notes the same day, with a nudge when someone goes quiet.",
     keywords: ["leads", "sales", "events", "networking", "conference", "follow up", "follow-up", "inquiries", "pipeline"],
     featured: true,
+    screen: { shot: 1, caption: "The follow-up queue in an app for people who network at events" },
   },
   {
     key: "quotes",
@@ -134,6 +139,7 @@ export const PLAYS: Play[] = [
     pitch: "Your clients could see where their work stands any time, without calling or emailing to ask.",
     keywords: ["portal", "client portal", "client updates", "customer updates", "status page", "check-ins", "check-in calls"],
     featured: true,
+    screen: { shot: 1, caption: "Recent changes, on a public agency's status dashboards" },
   },
   {
     key: "booking",
@@ -167,6 +173,8 @@ export const PLAYS: Play[] = [
     fits: "Home care and clinics, nonprofits, property managers, schools, contractors",
     pitch: "Your intake forms could fill in your records, collect signatures and file themselves, so nobody types anything twice.",
     keywords: ["form", "forms", "pdf", "paperwork", "intake", "signature", "onboarding", "application"],
+    featured: true,
+    screen: { shot: 1, caption: "The forms library on a home care agency's platform" },
   },
 
   /* ---------- Operations ---------- */
@@ -185,6 +193,7 @@ export const PLAYS: Play[] = [
     pitch: "The tools you already pay for could share their data, so nothing gets typed in twice.",
     keywords: ["integration", "integrations", "sync", "api", "double entry", "copy and paste", "copy paste", "zapier", "disconnected"],
     featured: true,
+    screen: { shot: 0, caption: "A team's task board, kept in step with their project tracker" },
   },
   {
     key: "outgrown",
@@ -235,7 +244,6 @@ export const PLAYS: Play[] = [
     fits: "Home care and healthcare, restaurants, retail, cleaning and field crews",
     pitch: "Your schedule could show who's available, handle swaps and flag a coverage gap before it turns into a scramble.",
     keywords: ["shift", "shifts", "schedule", "scheduling", "coverage", "call-outs", "rota", "availability", "staffing"],
-    featured: true,
   },
   {
     key: "hiring",
@@ -287,7 +295,6 @@ export const PLAYS: Play[] = [
     fits: "Small businesses, grant-funded nonprofits, multi-location teams",
     pitch: "You could see spending against budget as it happens, with your cash runway and a few what-if plans.",
     keywords: ["budget", "budgets", "spending", "expenses", "cash flow", "cashflow", "runway", "forecast", "forecasting"],
-    featured: true,
   },
   {
     key: "billing",
@@ -338,6 +345,8 @@ export const PLAYS: Play[] = [
     fits: "Program teams, grant-funded nonprofits, multi-location businesses",
     pitch: "The report you rebuild every week could update itself, with a private link for each person who needs it.",
     keywords: ["report", "reports", "reporting", "dashboard", "metrics", "kpi", "spreadsheet", "excel", "funders", "grant"],
+    featured: true,
+    screen: { shot: 0, caption: "A status dashboard that refreshes itself, for a public agency" },
   },
   {
     key: "status",
@@ -372,6 +381,8 @@ export const PLAYS: Play[] = [
     fits: "Healthcare and home care, childcare, contractors, transportation",
     pitch: "Expiring licenses and documents could flag themselves weeks ahead, instead of turning up at audit.",
     keywords: ["compliance", "audit", "license", "licenses", "certification", "expire", "renewal", "inspection", "state"],
+    featured: true,
+    screen: { shot: 0, caption: "Filing deadlines tracked on a home care agency's platform" },
   },
 
   /* ---------- Growth ---------- */
@@ -389,7 +400,6 @@ export const PLAYS: Play[] = [
     fits: "Consultants, coaches, trainers, associations, specialists",
     pitch: "What you teach one client at a time could become a course people pay to join.",
     keywords: ["course", "courses", "coaching", "workshop", "workshops", "membership", "teach", "curriculum"],
-    featured: true,
   },
   {
     key: "regulars",

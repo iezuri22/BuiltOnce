@@ -371,7 +371,14 @@ try {
   check(await pub.locator("#app-sheet").evaluate((d) => d.open), "clicking an app on the globe opens its preview");
   await pub.keyboard.press("Escape");
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
-  check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems come from six parts of the business");
+  check(new Set(await pub.locator("#problems .problem-group").allTextContents()).size === 6, "home problems each name a different area of work");
+  check(
+    (await pub.locator("#problems .problem-shot").count()) === 6 &&
+      (await pub.locator("#problems .problem-shot img").evaluateAll((imgs) => imgs.every((i) => /^\/img\/work\//.test(i.getAttribute("src")) && i.alt.length > 0))) &&
+      (await pub.locator("#problems .problem-shot.is-on").count()) === 1 &&
+      !/VitalTouch|Follow-Up|War Room/.test(await pub.locator("#problems .problem-shots").textContent()),
+    "each home problem has a real screen from a past build, without naming the app",
+  );
   check(
     (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").textContent()),
     "home problems each link to a start and name no past client",
@@ -400,7 +407,11 @@ try {
   check((await reach("problems")) && (await pub.waitForURL(/\/#problems$/).then(() => true, () => false)), "scrolling moves to the next section and the address follows");
   check(await pub.evaluate(() => document.documentElement.classList.contains("is-scrolled")), "the header gains its backing once the page moves");
   await pub.hover("#problems .problem:nth-child(3) .problem-link");
-  check(await pub.locator("#problems .problem:nth-child(3)").evaluate((el) => el.classList.contains("is-lit")), "pointing at a problem lights it up with its cluster");
+  check(
+    (await pub.locator("#problems .problem:nth-child(3)").evaluate((el) => el.classList.contains("is-lit"))) &&
+      (await pub.locator("#problems .problem-shot:nth-child(3)").evaluate((el) => el.classList.contains("is-on"))),
+    "pointing at a problem lights it up and shows its screen",
+  );
   await pub.evaluate(() => document.getElementById("proof").scrollIntoView({ behavior: "instant" }));
   check(await reach("proof"), "the scene follows the page to the work");
   await pub.waitForTimeout(2400);
