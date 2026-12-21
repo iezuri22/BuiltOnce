@@ -5551,6 +5551,11 @@ html.is-scrolled .scroll-cue {
     padding-bottom: 24px;
   }
 
+  /* The cover keeps the top of the screen for the globe and runs on below the fold if it needs to. */
+  .show-on .slide-cover .slide-inner {
+    padding-top: calc(var(--header-h, 64px) + min(34vh, 300px));
+  }
+
   .show-on .slide-close .slide-body {
     margin-block: 0;
   }

@@ -780,7 +780,7 @@ function clearTags(){tags.forEach(function(t){var el=t.el;el.style.opacity="0";s
 /* Names on the scene. Each is tied to a point and drawn where that point lands: pinned with a short line beside a
    moving point, or as a caption under a cluster (off, in shares of the scene's radius). */
 function makeTags(id,merged){clearTags();if(!wide)return;var list=[];
-if(id==="intro")hubs.forEach(function(h,k){var nd=nodes[k]||[];if(nd[0])list.push({x:h.x,y:h.y,z:h.z,name:nd[0],sub:nd[1],c:h.c,hub:k});});
+if(id==="intro"){hubs.forEach(function(h,k){var nd=nodes[k]||[];if(nd[0])list.push({x:h.x,y:h.y,z:h.z,name:nd[0],sub:nd[1],c:h.c,hub:k});});if(data.globe)list.push({x:0,y:0,z:0,off:1.2,name:data.globe,sub:data.globeSub});}
 if(id==="problems")(data.groups||[]).forEach(function(g,k){var c=ring(k,groups,0.8);list.push({x:c[0],y:c[1],z:0,off:0.27,name:g,k:k,c:HUES[k%HUES.length]});});
 if(id==="own"&&!merged)apps.forEach(function(n,k){var c=ring(k,napps,0.76);list.push({x:c[0],y:c[1],z:0,off:0.23,name:n,sub:data.seat,c:HUES[k%HUES.length]});});
 if(id==="own"&&merged)list.push({x:0,y:0,z:0,off:0.86,name:data.platform,sub:data.platformSub});
@@ -891,11 +891,14 @@ function CoverSlide() {
     <Slide id="intro" class="slide-cover">
       <div class="wrap slide-body">
         <div class="slide-main">
-          <p class="kicker">Software studio and process consulting</p>
+          <p class="kicker">For small businesses, agencies and nonprofits</p>
           <h1>
             <Words text="Custom software for your business" />
           </h1>
-          <p class="lead">We design and build the apps, portals and dashboards your team uses every day, around how you already work. You own all of it.</p>
+          <p class="lead">
+            We replace spreadsheets, copy-and-paste and a stack of subscriptions with one system built around how your team works. You own it
+            outright.
+          </p>
           <div class="hero-actions">
             <a href="/start" class="btn">
               Start a project
@@ -1099,6 +1102,8 @@ const FIELD_DATA = JSON.stringify({
   groups: FEATURED.map((p) => PLAY_GROUPS.find((g) => g.key === p.group)?.name ?? ""),
   apps: RENTED.map((app) => app.name),
   seat: "12 seats, billed monthly",
+  globe: "Your business on one platform",
+  globeSub: "Every team and tool, connected",
   platform: "Your platform",
   platformSub: "One login, one database",
   roles: ["Strategy", "Design", "Build", "Testing"],
