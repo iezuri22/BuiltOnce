@@ -320,7 +320,17 @@ try {
   check((await pub.goto(BASE + "/work/does-not-exist")).status() === 404, "unknown case study is 404");
   await pub.goto(BASE + "/#proof");
   await pub.click(".hs-app[data-app=ringleader]");
-  check(await pub.locator("#app-sheet h2", { hasText: "Ringleader" }).isVisible(), "tapping an app opens its preview");
+  check(
+    (await pub.locator("#app-sheet h2", { hasText: "Turns calendar meetings into real iPhone alarms" }).isVisible()) &&
+      (await pub.locator("#app-sheet").evaluate((d) =>
+        [...d.querySelectorAll("h2, .btn")].every((el) => {
+          const cs = getComputedStyle(el), own = cs.backgroundColor, bg = own === "rgba(0, 0, 0, 0)" ? getComputedStyle(d).backgroundColor : own;
+          return cs.color !== bg;
+        }),
+      )) &&
+      !(await pub.locator("#app-sheet").textContent()).includes("Ringleader"),
+    "tapping an app opens a preview that leads with what it does",
+  );
   check(pub.url() === BASE + "/#proof", "the preview opens in place");
   await pub.keyboard.press("Escape");
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });

@@ -208,44 +208,48 @@ function Glyph({ d }: { d: string }) {
   );
 }
 
-/** What opens when an app is tapped: kept in a <template>, so its images only load once it opens. */
+/**
+ * What opens when an app is tapped: kept in a <template>, so its images only load once it opens. It leads with what
+ * the app does; the name is left to the case study.
+ */
 function AppPreview({ item: p }: { item: (typeof PORTFOLIO)[number] }) {
   const building = /develop/i.test(p.status);
-  let host = "";
-  try {
-    host = p.live_url ? new URL(p.live_url).hostname.replace(/^www\./, "") : "";
-  } catch {
-    host = "";
-  }
   return (
     <template id={`app-${p.slug}`}>
       <div class="sheet-head">
-        <img class="sheet-icon" src={p.icon ?? ""} alt="" width="64" height="64" />
-        <div>
-          <h2 id="sheet-name">{p.name}</h2>
-          <p class="sheet-meta">
-            {p.category} · {p.year}
-            <span class={`sheet-status${building ? " is-building" : ""}`}>{p.status}</span>
-          </p>
-        </div>
+        <img class="sheet-icon" src={p.icon ?? ""} alt="" width="40" height="40" />
+        <p class="sheet-meta">
+          {p.category} · {p.year}
+          <span class={`sheet-status${building ? " is-building" : ""}`}>{p.status}</span>
+        </p>
       </div>
+      <h2 id="sheet-name" class="sheet-title">
+        {p.tagline}
+      </h2>
       {p.shots?.length ? <WorkMedia item={p} eager /> : null}
-      <p class="sheet-pain">
-        <span>Problem</span> {p.pain}
-      </p>
-      <p class="sheet-tagline">{p.tagline}</p>
-      <ul class="sheet-points">
-        {p.features.slice(0, 3).map((f) => (
-          <li>{f}</li>
-        ))}
-      </ul>
+      <dl class="sheet-facts">
+        <div>
+          <dt>Problem</dt>
+          <dd>{p.pain}</dd>
+        </div>
+        <div>
+          <dt>What we built</dt>
+          <dd>
+            <ul>
+              {p.features.slice(0, 3).map((f) => (
+                <li>{f}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      </dl>
       <div class="sheet-actions">
         <a class="btn" href={`/work/${p.slug}`}>
-          Read the case study
+          Read the case study <span aria-hidden="true">→</span>
         </a>
-        {host && (
-          <a class="btn btn-ghost" href={p.live_url ?? ""} target="_blank" rel="noopener">
-            Visit {host} ↗
+        {p.live_url && (
+          <a class="btn btn-ghost" href={p.live_url} target="_blank" rel="noopener">
+            See it live <span aria-hidden="true">↗</span>
           </a>
         )}
       </div>

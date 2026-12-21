@@ -738,23 +738,23 @@ strong {
   }
 }
 
-/* An app's preview card, opened from its icon. */
+/* An app's preview, opened from its icon: a short brief on a plain charcoal surface; blue is kept for the main button. */
 .app-sheet {
-  width: min(600px, calc(100vw - 32px));
+  width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 0;
-  border-radius: 28px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 30px 80px rgba(16, 24, 40, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: #141518;
+  color: #ececee;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55);
 }
 
 .app-sheet::backdrop {
-  background: rgba(18, 20, 26, 0.4);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.66);
+  backdrop-filter: blur(8px) saturate(0.4);
 }
 
 .app-sheet[open]::backdrop {
@@ -773,135 +773,155 @@ html:has(.app-sheet[open]) {
 
 .sheet-close {
   position: absolute;
-  top: 18px;
-  right: 18px;
+  top: 20px;
+  right: 20px;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: transparent;
+  color: #ececee;
   cursor: pointer;
 }
 
 .sheet-close:hover {
-  background: var(--surface-3);
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .sheet-body {
-  padding: 26px 28px 28px;
+  padding: 28px 32px 32px;
 }
 
 .sheet-head {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding-right: 44px;
+  gap: 12px;
+  padding-right: 48px;
 }
 
 .sheet-icon {
   flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 15px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.14);
-}
-
-.sheet-head h2 {
-  margin: 0;
-  font-size: 1.45rem;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
 }
 
 .sheet-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+  gap: 4px 14px;
+  margin: 0;
+  color: #8d9098;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .sheet-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--text-2);
-  font-weight: 600;
+  gap: 7px;
+  color: #c3c5cb;
 }
 
 .sheet-status::before {
   content: "";
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #22a559;
+  background: #34c37a;
 }
 
 .sheet-status.is-building::before {
-  background: #e0a106;
+  background: #8d9098;
+}
+
+/* Scoped to the sheet so the home page's section headings never reach it. */
+.app-sheet .sheet-title {
+  max-width: 30ch;
+  margin: 18px 0 0;
+  color: #fff;
+  font-size: clamp(1.35rem, 2.2vw, 1.6rem);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 .app-sheet .media {
   aspect-ratio: 16 / 9;
-  margin-top: 22px;
+  margin-top: 24px;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: #1e1f23;
 }
 
-.sheet-pain {
-  margin: 20px 0 0;
-  color: var(--muted);
-  font-size: 0.95rem;
+.sheet-facts {
+  margin: 24px 0 0;
 }
 
-.sheet-pain span {
-  margin-right: 2px;
-  color: var(--brand);
-  font-weight: 650;
+.sheet-facts > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.sheet-tagline {
-  margin: 6px 0 0;
-  font-size: 1.12rem;
+.sheet-facts dt {
+  padding-top: 3px;
+  color: #8d9098;
+  font-size: 0.72rem;
   font-weight: 600;
-  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.sheet-points {
-  margin: 14px 0 0;
+.sheet-facts dd {
+  margin: 0;
+  color: #ececee;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.sheet-facts ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-2);
-  font-size: 0.95rem;
-}
-
-.sheet-points li {
-  position: relative;
-  padding: 7px 0 7px 22px;
-  border-top: 1px solid var(--line);
-}
-
-.sheet-points li::before {
-  content: "";
-  position: absolute;
-  top: 16px;
-  left: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--line-2);
+  color: #c3c5cb;
 }
 
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app-sheet .btn {
+  min-height: 46px;
+}
+
+.app-sheet .btn.btn-ghost {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #fff;
+}
+
+.app-sheet .btn.btn-ghost:hover {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
 }
 
 .hs-dock {
@@ -2835,11 +2855,17 @@ label.check input {
     max-width: 100%;
     max-height: 90dvh;
     margin: auto 0 0;
-    border-radius: 26px 26px 0 0;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
   }
 
   .sheet-body {
     padding: 22px 20px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .sheet-facts > div {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
 
   .sheet-actions .btn {
@@ -4875,25 +4901,26 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   text-wrap: pretty;
 }
 
-.slide .btn {
+/* Buttons on the dark sections; the app preview that opens over them keeps the ordinary ones. */
+.slide .btn:not(.app-sheet .btn) {
   background: #fff;
   border-color: #fff;
   color: var(--navy);
 }
 
-.slide .btn:hover {
+.slide .btn:not(.app-sheet .btn):hover {
   background: var(--brand-tint);
   border-color: var(--brand-tint);
   color: var(--navy);
 }
 
-.slide .btn.btn-ghost {
+.slide .btn.btn-ghost:not(.app-sheet .btn) {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.36);
   color: #fff;
 }
 
-.slide .btn.btn-ghost:hover {
+.slide .btn.btn-ghost:not(.app-sheet .btn):hover {
   background: rgba(255, 255, 255, 0.08);
   border-color: #fff;
   color: #fff;
