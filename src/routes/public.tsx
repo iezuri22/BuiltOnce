@@ -1430,7 +1430,7 @@ publicRoutes.get("/services", (c) => {
                 <p>{g.intro}</p>
               </div>
               <ul class="problems problems-compact">
-                {PLAYS.filter((p) => p.group === g.key && !p.outreachOnly).map((p) => (
+                {PLAYS.filter((p) => p.group === g.key).map((p) => (
                   <ProblemCard play={p} />
                 ))}
               </ul>

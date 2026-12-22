@@ -12,8 +12,8 @@ describe("efficiency plays", () => {
     expect(PLAYS.filter((p) => p.proof).length).toBeGreaterThan(PLAYS.length / 2);
   });
 
-  it("Services covers every part of the business", () => {
-    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key && !p.outreachOnly).length, g.key).toBeGreaterThanOrEqual(2);
+  it("covers every part of the business", () => {
+    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
   });
 
   it("each play names the problem and a project type that fixes it", () => {
@@ -40,6 +40,11 @@ describe("efficiency plays", () => {
     expect(suggestPlay("Bills every visit and re-types invoices into QuickBooks").key).toBe("billing");
     expect(suggestPlay("Shifts are covered by group text and call-outs leave gaps").key).toBe("shifts");
     expect(suggestPlay("Timesheets are on paper and payroll takes a whole day").key).toBe("timesheets");
+  });
+
+  it("pitches a platform they own when nothing matches", () => {
+    expect(suggestPlay("").key).toBe("outgrown");
+    expect(suggestPlay("Met at a conference, wants to talk").key).toBe("outgrown");
   });
 
   it("matches whole words only", () => {

@@ -7,7 +7,7 @@ import type { ProjectType } from "../lib/requirements";
  * names it, because every build is designed around the client and shouldn't read
  * as a copy of another.
  *
- * Services lists every play by group, except those marked outreachOnly.
+ * Services lists every play by group.
  * Admin → Marketing → Plays shows all of them, with the signs that a prospect
  * needs one and a pitch line for outreach.
  */
@@ -50,32 +50,10 @@ export interface Play {
   pitch: string;
   /** Words in prospect notes that suggest this play. */
   keywords: string[];
-  /** Kept for outreach in the admin, left off the public Services page. */
-  outreachOnly?: boolean;
 }
 
 export const PLAYS: Play[] = [
   /* ---------- Sales ---------- */
-  {
-    key: "followups",
-    group: "sales",
-    area: "Follow-ups",
-    problem: "Leads going cold",
-    service: "automation",
-    before: "Business cards and inquiries wait days for a reply, then go quiet",
-    after: "Follow-ups drafted for you, sent when you approve",
-    proof: "please-follow-up",
-    ai: true,
-    signs: [
-      "They go to events, conferences or trade shows",
-      "Website inquiries wait days for a reply",
-      "Sales live in one person’s inbox",
-    ],
-    fits: "Consultants, agencies, B2B services, real estate, anyone who networks",
-    pitch: "Every lead could get a follow-up drafted from your notes the same day, with a nudge when someone goes quiet.",
-    keywords: ["leads", "sales", "events", "networking", "conference", "follow up", "follow-up", "inquiries", "pipeline"],
-    outreachOnly: true,
-  },
   {
     key: "quotes",
     group: "sales",
@@ -477,11 +455,14 @@ export function playByKey(key: string): Play | undefined {
   return PLAYS.find((p) => p.key === key);
 }
 
-/** The play whose keywords best match free text about a prospect; the first play when nothing matches. */
+/** What we pitch when a prospect's notes don't point at a play: one platform they own. */
+const DEFAULT_PLAY = "outgrown";
+
+/** The play whose keywords best match free text about a prospect; DEFAULT_PLAY when nothing matches. */
 export function suggestPlay(text: string): Play {
   const lower = text.toLowerCase();
   const has = (k: string) => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower);
-  let best = PLAYS[0];
+  let best = playByKey(DEFAULT_PLAY) ?? PLAYS[0];
   let bestScore = 0;
   for (const play of PLAYS) {
     const score = play.keywords.filter(has).length;
