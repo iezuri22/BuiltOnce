@@ -11,8 +11,9 @@ export interface Business {
   /** On a tile in the form. */
   label: string;
   note: string;
-  /** On Services, with what we do for them. */
+  /** On the home page and Services. */
   name: string;
+  /** What makes their day on Services possible. */
   helps: string;
   glyph: string;
 }
@@ -30,7 +31,7 @@ export const BUSINESSES = [
     key: "restaurant",
     label: "Restaurant",
     note: "Cafes, catering and bars",
-    name: "Restaurants and cafes",
+    name: "Restaurants",
     helps: "Online orders, reservations, shift cover and food costs",
     glyph: "M6 3v6a3 3 0 0 0 6 0V3M9 3v18M18 21v-7h-3V8c0-2.8 1.4-4.6 3-5z",
   },
@@ -62,7 +63,7 @@ export const BUSINESSES = [
     key: "salon",
     label: "Salon or spa",
     note: "Hair, nails and beauty",
-    name: "Salons and spas",
+    name: "Salons",
     helps: "Online booking, fewer no-shows, gift cards and commissions",
     glyph: "M6.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM17.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 15.6L16.5 4M16 15.6L7.5 4",
   },
@@ -70,7 +71,7 @@ export const BUSINESSES = [
     key: "gym",
     label: "Gym or studio",
     note: "Fitness, dance and classes",
-    name: "Gyms and studios",
+    name: "Gyms",
     helps: "Class sign-ups, memberships, check-ins and missed payments",
     glyph: "M7.5 6v12M16.5 6v12M4.5 8.5v7M19.5 8.5v7M7.5 12h9M2.5 11v2M21.5 11v2",
   },
@@ -94,7 +95,7 @@ export const BUSINESSES = [
     key: "office",
     label: "Office or firm",
     note: "Law, tax and real estate",
-    name: "Offices and firms",
+    name: "Offices",
     helps: "Client files, deadlines, signatures and time tracking",
     glyph: "M4 8h16v11.5H4zM9 8V5h6v3M4 13h16M12 12v2.5",
   },
@@ -102,7 +103,7 @@ export const BUSINESSES = [
     key: "nonprofit",
     label: "Nonprofit",
     note: "Programs, schools, churches",
-    name: "Nonprofits and schools",
+    name: "Nonprofits",
     helps: "Volunteers, donations, events and reports for funders",
     glyph: "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z",
   },

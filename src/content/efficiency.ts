@@ -1,35 +1,15 @@
 import type { ProjectType } from "../lib/requirements";
 
 /*
- * Problems we solve ("plays"). Most customers are agency owners, home care above
- * all, so the ones on Services are the problems they deal with. They're worded
- * for any business owner, and never mention care.
- * `proof` names a similar past project, when there is one. The public site never
- * names it, because every build is designed around the client and shouldn't read
- * as a copy of another.
- *
- * Services lists the plays in PLAY_GROUPS; "general" ones are for outreach to other
- * kinds of business. Admin → Marketing → Plays shows all of them, with the signs that a prospect
- * needs one and a pitch line for outreach.
+ * Problems we solve ("plays"), for outreach: Admin → Marketing → Plays shows each
+ * one with the signs that a prospect needs it and a pitch line. They cover
+ * agencies, construction, restaurants and other small businesses. The public site
+ * talks about the owner's day instead (src/content/owners.ts).
+ * `proof` names a similar past project, when there is one.
  */
-
-export const PLAY_GROUPS = [
-  { key: "staff", name: "Staff", intro: "Spend less time hiring, training and filling shifts." },
-  { key: "compliance", name: "Compliance", intro: "Keep your records complete and up to date." },
-  { key: "clients", name: "Clients", intro: "Start new clients sooner and answer fewer calls." },
-  { key: "billing", name: "Billing & payroll", intro: "Get paid for all the work you do." },
-  { key: "office", name: "Back office", intro: "Spend less time on admin." },
-  { key: "business", name: "New business", intro: "Be easier to find, and know what’s working." },
-  { key: "website", name: "Website", intro: "Make a good first impression." },
-] as const;
-
-/** "general" plays are for outreach to other kinds of business: only the admin shows them. */
-export type PlayGroup = (typeof PLAY_GROUPS)[number]["key"] | "general";
 
 export interface Play {
   key: string;
-  /** The part of the business it belongs to. */
-  group: PlayGroup;
   /** Short name of the area of work, 1-3 words. */
   area: string;
   /** The problem as a client would say it out loud: a plain sentence, nine words or fewer. */
@@ -38,9 +18,9 @@ export interface Play {
   service: ProjectType;
   /** How it works before: the slow, manual version. */
   before: string;
-  /** What changes for them, in plain words, eleven or fewer: the whole line on a problem card. */
+  /** What changes for them, in plain words, eleven or fewer. */
   after: string;
-  /** A similar past project (portfolio slug), for outreach; not shown on the public site. */
+  /** A similar past project (portfolio slug). */
   proof?: string;
   /** True when AI does part of the work. */
   ai: boolean;
@@ -58,7 +38,6 @@ export const PLAYS: Play[] = [
   /* ---------- Staff ---------- */
   {
     key: "hiring",
-    group: "staff",
     area: "Hiring",
     problem: "Hiring takes too long",
     service: "web_app",
@@ -73,7 +52,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "shifts",
-    group: "staff",
     area: "Scheduling",
     problem: "Shifts go uncovered when someone calls out",
     service: "web_app",
@@ -87,7 +65,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "training",
-    group: "staff",
     area: "Training",
     problem: "Training new staff takes too much time",
     service: "elearning",
@@ -108,7 +85,6 @@ export const PLAYS: Play[] = [
   /* ---------- Compliance ---------- */
   {
     key: "audit",
-    group: "compliance",
     area: "Audit readiness",
     problem: "Getting ready for an audit takes weeks",
     service: "web_app",
@@ -123,7 +99,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "reminders",
-    group: "compliance",
     area: "Reminders & compliance",
     problem: "Licenses expire before anyone notices",
     service: "automation",
@@ -142,7 +117,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "policies",
-    group: "compliance",
     area: "Policies",
     problem: "You can’t prove staff read a policy",
     service: "web_app",
@@ -162,7 +136,6 @@ export const PLAYS: Play[] = [
   /* ---------- Clients ---------- */
   {
     key: "intake",
-    group: "clients",
     area: "Paperwork & intake",
     problem: "New client paperwork takes too long",
     service: "web_app",
@@ -181,7 +154,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "updates",
-    group: "clients",
     area: "Client updates",
     problem: "Clients call all day for updates",
     service: "web_app",
@@ -200,7 +172,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "notes",
-    group: "clients",
     area: "Notes from the field",
     problem: "Staff turn in their notes late",
     service: "mobile_app",
@@ -217,7 +188,6 @@ export const PLAYS: Play[] = [
   /* ---------- Billing & payroll ---------- */
   {
     key: "billing",
-    group: "billing",
     area: "Billing",
     problem: "Some of your work never gets billed",
     service: "automation",
@@ -232,7 +202,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "timesheets",
-    group: "billing",
     area: "Timesheets & payroll",
     problem: "Payroll takes all day",
     service: "automation",
@@ -246,7 +215,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "approved",
-    group: "billing",
     area: "Approved hours",
     problem: "You go over the hours a client approved",
     service: "web_app",
@@ -263,7 +231,6 @@ export const PLAYS: Play[] = [
   /* ---------- Back office ---------- */
   {
     key: "outgrown",
-    group: "office",
     area: "Custom platform",
     problem: "You pay for too many apps",
     service: "web_app",
@@ -278,7 +245,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "connected",
-    group: "office",
     area: "Connected tools",
     problem: "The same information gets typed in twice",
     service: "automation",
@@ -293,7 +259,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "reporting",
-    group: "office",
     area: "Reporting",
     problem: "You only see your numbers at month end",
     service: "dashboard",
@@ -314,7 +279,6 @@ export const PLAYS: Play[] = [
   /* ---------- New business ---------- */
   {
     key: "referrals",
-    group: "business",
     area: "Referral tracking",
     problem: "You don’t know where clients come from",
     service: "web_app",
@@ -333,7 +297,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "found",
-    group: "business",
     area: "Getting found",
     problem: "People in your area can’t find you online",
     service: "website",
@@ -348,7 +311,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "ads",
-    group: "business",
     area: "Advertising",
     problem: "Your ads aren’t bringing in calls",
     service: "advertising",
@@ -364,7 +326,6 @@ export const PLAYS: Play[] = [
   /* ---------- Website ---------- */
   {
     key: "oldsite",
-    group: "website",
     area: "Website repair",
     problem: "Your website is slow or out of date",
     service: "website",
@@ -378,7 +339,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "ownsite",
-    group: "website",
     area: "Website ownership",
     problem: "A past developer still controls your website",
     service: "website",
@@ -392,7 +352,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "presence",
-    group: "website",
     area: "Domains & search",
     problem: "Google shows the wrong phone number",
     service: "website",
@@ -409,10 +368,80 @@ export const PLAYS: Play[] = [
     keywords: ["seo", "aeo", "domains", "listings", "google business", "directories", "ai search", "search engines"],
   },
 
-  /* ---------- For other kinds of business: outreach only, not on Services ---------- */
+  /* ---------- Construction and trades ---------- */
+  {
+    key: "jobs",
+    area: "Job tracking",
+    problem: "You hear a job is behind too late",
+    service: "web_app",
+    before: "Progress lives in phone calls, texts and the foreman’s notebook",
+    after: "Every job’s progress, photos and hours on one page",
+    proof: "vitaltouch-ops",
+    ai: false,
+    signs: ["The owner calls each site for updates", "Photos and notes sit in text threads", "Several jobs running at once"],
+    fits: "General contractors, builders, remodelers, landscapers, roofers",
+    pitch: "You could see how every job is going on one page, without calling each site.",
+    keywords: ["construction", "contractor", "contractors", "builder", "job site", "job sites", "foreman", "projects behind", "remodeling", "roofing"],
+  },
+  {
+    key: "crews",
+    area: "Crew schedules",
+    problem: "Crews wait to hear where they’re going",
+    service: "mobile_app",
+    before: "Tomorrow’s plan goes out by group text the night before",
+    after: "Each crew sees tomorrow’s job, address and tools",
+    proof: "vitaltouch-field",
+    ai: false,
+    signs: ["Crews get the plan by text", "People turn up at the wrong site", "Hours are written down at the end of the week"],
+    fits: "Contractors, landscapers, cleaning companies, installers",
+    pitch: "Your crews could see tomorrow’s job on their phones and log their hours from the site.",
+    keywords: ["crew", "crews", "subcontractors", "field crews", "dispatch", "landscaping", "installers"],
+  },
+  {
+    key: "changes",
+    area: "Change orders",
+    problem: "Extra work gets done and never billed",
+    service: "web_app",
+    before: "Changes are agreed on site, then argued over at the end",
+    after: "Clients approve changes on their phone before work starts",
+    ai: false,
+    signs: ["Change orders on paper or by email", "Disputes over the final bill", "Extras agreed out loud on site"],
+    fits: "Contractors, builders, remodelers, event and print companies",
+    pitch: "Clients could sign off on extra work from their phone, so it all makes it onto the bill.",
+    keywords: ["change order", "change orders", "extras", "disputes", "estimates", "over budget"],
+  },
+
+  /* ---------- Restaurants and shops ---------- */
+  {
+    key: "takeout",
+    area: "Online ordering",
+    problem: "Delivery apps keep part of every order",
+    service: "website",
+    before: "Regulars order through apps that charge for each sale",
+    after: "Regulars order from your own site and pay there",
+    ai: false,
+    signs: ["The website links to delivery apps", "Orders taken by phone during the rush", "The menu online is a PDF or a photo"],
+    fits: "Restaurants, cafes, bakeries, caterers",
+    pitch: "Your regulars could order from your own site, so you keep more of each sale.",
+    keywords: ["restaurant", "restaurants", "cafe", "bakery", "takeout", "delivery apps", "doordash", "ubereats", "menu", "catering"],
+  },
+  {
+    key: "stock",
+    area: "Stock and costs",
+    problem: "You find out you’re short mid-shift",
+    service: "web_app",
+    before: "Stock is counted by hand and ordered from memory",
+    after: "You see what’s running low and what each item costs",
+    ai: false,
+    signs: ["Stock counted on paper", "Last-minute supply runs", "Nobody can say what each dish or product costs to make"],
+    fits: "Restaurants, cafes, shops, auto shops, salons",
+    pitch: "You could see what’s running low before it runs out, and what each item really costs you.",
+    keywords: ["inventory", "stock", "food cost", "food costs", "suppliers", "waste", "ingredients", "reorder"],
+  },
+
+  /* ---------- Any kind of business ---------- */
   {
     key: "quotes",
-    group: "general",
     area: "Quotes & estimates",
     problem: "Quotes take days to send",
     service: "web_app",
@@ -430,7 +459,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "booking",
-    group: "general",
     area: "Booking",
     problem: "Booking takes too many calls and texts",
     service: "web_app",
@@ -444,7 +472,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "meetings",
-    group: "general",
     area: "Meetings to tasks",
     problem: "Things agreed in meetings don’t get done",
     service: "automation",
@@ -463,7 +490,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "cleanup",
-    group: "general",
     area: "Clean data",
     problem: "Your customer list is full of duplicates",
     service: "automation",
@@ -481,7 +507,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "spending",
-    group: "general",
     area: "Budgets & cash flow",
     problem: "You find out you’re over budget too late",
     service: "dashboard",
@@ -496,7 +521,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "status",
-    group: "general",
     area: "Weekly updates",
     problem: "Managers spend hours asking for updates",
     service: "web_app",
@@ -511,7 +535,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "courses",
-    group: "general",
     area: "Courses & memberships",
     problem: "You only get paid for your time",
     service: "elearning",
@@ -526,7 +549,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "regulars",
-    group: "general",
     area: "Customer app",
     problem: "Customers buy once and don’t come back",
     service: "mobile_app",
@@ -540,7 +562,6 @@ export const PLAYS: Play[] = [
   },
   {
     key: "online",
-    group: "general",
     area: "Selling online",
     problem: "You only make sales when you’re open",
     service: "website",

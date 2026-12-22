@@ -237,6 +237,53 @@ strong {
   color: var(--text);
 }
 
+/* The button that starts a project: its arrow sits in a darker end, which slides across on hover. */
+a.btn[href^="/start"]:not(.btn-ghost, .site-nav *),
+.quiz-nav .btn:not(.btn-ghost) {
+  --end: rgba(6, 16, 60, 0.34);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: space-between;
+  gap: 22px;
+  padding-right: 0;
+}
+
+a.btn[href^="/start"]:not(.btn-ghost, .site-nav *)::before,
+.quiz-nav .btn:not(.btn-ghost)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--end);
+  transform: translateX(calc(100% - 52px));
+  transition: transform 0.45s var(--ease);
+}
+
+a.btn[href^="/start"]:not(.btn-ghost, .site-nav *)::after,
+.quiz-nav .btn:not(.btn-ghost)::after {
+  content: "";
+  flex: none;
+  align-self: stretch;
+  width: 52px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 10h13M11 5l5 5-5 5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  transition: translate 0.45s var(--ease);
+}
+
+:is(a.btn[href^="/start"]:not(.btn-ghost, .site-nav *), .quiz-nav .btn:not(.btn-ghost)):hover::before {
+  transform: none;
+}
+
+:is(a.btn[href^="/start"]:not(.btn-ghost, .site-nav *), .quiz-nav .btn:not(.btn-ghost)):hover::after {
+  translate: 4px 0;
+}
+
+:is(.slide, .cta-band, .calc-out, .day-foot) a.btn[href^="/start"]:not(.btn-ghost) {
+  --end: rgba(32, 72, 214, 0.16);
+}
+
 .btn-light {
   background: var(--accent);
   color: #fff;
@@ -1212,231 +1259,495 @@ html:has(.app-sheet[open]) {
 
 /* ---------- Problems we solve ---------- */
 
-.problems {
+/* ---------- Services: a good day, what they want more of, and what it's worth ---------- */
+.day-tabs {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
+
+.day-tabs a {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 12px 4px 13px;
+  border-bottom: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.day-tabs svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.3s var(--ease);
+}
+
+.day-tabs a:hover {
+  color: var(--text);
+}
+
+.day-tabs a:hover svg {
+  transform: translateY(-3px);
+}
+
+.day-tabs a[aria-current] {
+  border-bottom-color: var(--brand);
+  color: var(--brand);
+  font-weight: 650;
+}
+
+/* Dawn on the left, night on the right. */
+.day-card {
+  --arc: 170px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(98deg, #2f63c9 0%, #3a56cf 26%, #38379d 58%, #131d52 84%, #0a1633 100%);
+  color: #fff;
+}
+
+.day-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at 5px 5px, #fff 1px, transparent 1.5px) 0 0 / 14px 14px;
+  mask: linear-gradient(200deg, #000, transparent 58%);
+  opacity: 0.2;
+}
+
+.day-arc {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: var(--arc);
+  overflow: visible;
+  fill: none;
+  stroke: #bff3ec;
+  stroke-width: 2;
+}
+
+.day-panel ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 34px 0 0;
+  list-style: none;
+}
+
+.day-panel li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+  padding: calc(var(--arc) * var(--y) + 26px) 26px 34px;
+  text-align: center;
+}
+
+/* Where the moment sits on the line. */
+.day-panel li::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--arc) * var(--y));
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #17255f;
+  translate: -50% -50%;
+}
+
+.day-panel b {
+  color: #c5f1ec;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-panel li span {
+  max-width: 21ch;
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.day-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 20px 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 17, 48, 0.3);
+}
+
+.day-foot p {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.day-foot .btn {
+  border-color: #fff;
+  background: #fff;
+  color: var(--navy);
+}
+
+.day-card.is-new .day-arc {
+  animation: day-sun 1.5s cubic-bezier(0.4, 0.1, 0.3, 1) both;
+}
+
+.day-card.is-new .day-panel li > *,
+.day-card.is-new .day-panel li::before {
+  animation: day-in 0.5s var(--ease) calc(0.15s + var(--i) * 0.32s) both;
+}
+
+@keyframes day-sun {
+  from {
+    clip-path: inset(-10px 100% -10px 0);
+  }
+
+  to {
+    clip-path: inset(-10px 0 -10px 0);
+  }
+}
+
+@keyframes day-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.section-head:has(+ :is(.wants, .svc-list)) {
+  margin-bottom: 0;
+}
+
+/* What would help most: large ruled rows, one open at a time. */
+.want {
+  border-bottom: 1px solid var(--line-2);
+}
+
+.want summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.want summary::-webkit-details-marker {
+  display: none;
+}
+
+.want h3 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  transition:
+    color 0.2s ease,
+    translate 0.35s var(--ease);
+}
+
+.want summary:hover h3 {
+  color: var(--brand);
+  translate: 8px 0;
+}
+
+.want[open] h3 {
+  color: var(--brand);
+}
+
+.want summary i {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line-2);
+  transition:
+    background-color 0.25s ease,
+    rotate 0.35s var(--ease);
+}
+
+.want summary i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--brand);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 5.5v11M5.5 11h11' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 24px no-repeat;
+}
+
+.want[open] summary i {
+  background: var(--navy);
+  rotate: 45deg;
+}
+
+.want[open] summary i::before {
+  background: #fff;
+}
+
+.want-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 20px 72px;
+  align-items: start;
+  padding: 4px 0 34px;
+}
+
+.want-body p {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 1.15rem;
+  line-height: 1.55;
+}
+
+.want-body ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.problem {
-  scroll-margin-top: calc(var(--header-h, 73px) + var(--bar-h, 57px) + 20px);
-}
-
-.problem-link {
-  position: relative;
+.want-body a {
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 20px 44px 20px 22px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 6px;
   color: var(--text);
+  font-weight: 600;
   text-decoration: none;
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
-.problem-link:hover {
-  border-color: var(--brand);
+.want-body li:nth-child(odd) a {
+  background: #fff;
 }
 
-.problem:target .problem-link {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 4px var(--brand-tint);
-}
-
-.problem-title {
-  margin: 0 0 4px;
-  font-size: 1.1rem;
-  font-weight: 650;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-
-.problem-fix {
-  color: var(--muted);
-  font-size: 0.95rem;
-  line-height: 1.45;
-}
-
-.problem-go {
-  position: absolute;
-  top: 18px;
-  right: 20px;
+.want-body a span {
   color: var(--brand);
-  font-weight: 650;
-  transition: transform 0.2s ease;
+  transition: translate 0.3s var(--ease);
 }
 
-.problem-link:hover .problem-go {
-  transform: translateX(3px);
+.want-body a:hover {
+  background: var(--navy);
+  color: #fff;
 }
 
-/* Services: the full list. Each part of the business on the left, its problems as ruled rows on the right. */
-.group-bar {
-  position: sticky;
-  top: var(--header-h, 73px);
-  z-index: 20;
-  margin: -24px 0 32px;
-  border-bottom: 1px solid transparent;
-  background: var(--bg);
-  transition:
-    border-color 0.25s ease,
-    box-shadow 0.25s ease;
+.want-body a:hover span {
+  color: #5fd0c5;
+  translate: 5px 0;
 }
 
-.group-bar.is-stuck {
-  border-bottom-color: var(--line);
-  box-shadow: 0 10px 24px -18px rgba(10, 22, 51, 0.35);
+.want[open] .want-body > * {
+  animation: day-in 0.45s var(--ease) both;
 }
 
-.group-bar-row {
-  position: relative;
-  display: flex;
-  gap: 32px;
-}
-
-.group-bar a {
-  flex: none;
-  padding: 17px 0;
-  color: var(--muted);
-  font-weight: 500;
-  line-height: 1.35;
-  text-decoration: none;
-  transition: color 0.25s ease;
-}
-
-.group-bar a:hover,
-.group-bar a[aria-current] {
-  color: var(--text);
-}
-
-.group-bar i {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background: var(--brand);
-  transition:
-    width 0.45s var(--ease),
-    transform 0.45s var(--ease);
-}
-
-.problem-set {
+/* What a few more customers add up to over a year. */
+.worth-bars {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
-  gap: 20px 56px;
-  position: relative;
-  padding-top: 26px;
-  border-top: 1px solid var(--line-2);
-  scroll-margin-top: calc(var(--header-h, 73px) + var(--bar-h, 57px) + 20px);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  height: 180px;
+}
+
+.worth-bars span {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.worth-bars i {
+  align-self: end;
+  height: max(4px, calc(100% * var(--h) * var(--top, 0.52)));
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(#5fd0c5, #4b74f2);
+  transition: height 0.3s var(--ease);
+}
+
+.worth-note {
+  margin: 20px 0 0;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.worth-note a {
+  color: #fff;
+}
+
+/* What we build: one line each. */
+.svc-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.svc-list li {
+  border-bottom: 1px solid var(--line-2);
+  scroll-margin-top: 110px;
+}
+
+.svc-list a {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 3px 16px;
+  height: 100%;
+  padding: 20px 0 24px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.svc-list svg {
+  grid-row: span 2;
+  margin-top: 1px;
+  color: var(--brand);
+}
+
+.svc-list h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.svc-list span {
+  color: var(--muted);
+}
+
+.svc-list a:hover h3 {
+  color: var(--brand);
+}
+
+@media (max-width: 1080px) {
+  .day-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .day-tabs a {
+    flex: 0 0 104px;
+  }
+
+  .svc-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The line runs down the side once there isn't room across. */
+@media (max-width: 820px) {
+  .day-card {
+    background: linear-gradient(172deg, #2f63c9 0%, #3a56cf 24%, #38379d 55%, #131d52 82%, #0a1633 100%);
+  }
+
+  .day-arc {
+    display: none;
+  }
+
+  .day-panel ol {
+    grid-template-columns: 1fr;
+    padding: 28px 22px 12px;
+  }
+
+  .day-panel li {
+    justify-items: start;
+    gap: 3px;
+    padding: 0 0 26px 34px;
+    text-align: left;
+  }
+
+  .day-panel li::before {
+    top: 11px;
+    left: 8px;
+  }
+
+  .day-panel li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 21px;
+    bottom: -1px;
+    left: 7px;
+    width: 1.5px;
+    background: rgba(255, 255, 255, 0.4);
+  }
+
+  .day-panel li span {
+    max-width: none;
+    font-size: 1.12rem;
+  }
+
+  .day-foot {
+    padding: 18px 22px 22px;
+  }
+
+  .want-body {
+    grid-template-columns: 1fr;
+    padding-bottom: 26px;
+  }
+
+  .want summary {
+    padding: 16px 0;
+  }
+
+  .worth-bars {
+    gap: 5px;
+    height: 150px;
+  }
+}
+
+@media (max-width: 560px) {
+  .svc-list {
+    grid-template-columns: 1fr;
+  }
+
+  .day-foot .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-card.is-new :is(.day-arc, .day-panel li > *, .day-panel li::before),
+  .want[open] .want-body > * {
+    animation: none;
+  }
 }
 
 /* The rule over the group on screen draws in. */
-.problem-set::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: var(--brand);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  transition: transform 0.7s var(--ease);
-}
-
-.problem-set.is-now::before {
-  transform: none;
-}
-
-.problem-set-head {
-  position: sticky;
-  top: calc(var(--header-h, 73px) + var(--bar-h, 57px) + 24px);
-  align-self: start;
-}
-
-.problem-set + .problem-set {
-  margin-top: 44px;
-}
-
-.problem-set-head h3 {
-  margin: 0 0 6px;
-  font-size: 1.4rem;
-  font-weight: 500;
-}
-
-.problem-set-head p {
-  max-width: 30ch;
-  margin: 0;
-  color: var(--muted);
-}
-
-.problems-compact {
-  grid-template-columns: 1fr;
-  gap: 0;
-  margin-top: -16px;
-}
-
-.problems-compact .problem + .problem {
-  border-top: 1px solid var(--line);
-}
-
-.problems-compact .problem-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 4px 32px;
-  align-items: baseline;
-  padding: 16px 48px 16px 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.problems-compact .problem-title {
-  margin: 0;
-  font-size: 1.08rem;
-  font-weight: 600;
-  transition: color 0.2s ease;
-}
-
-.problems-compact .problem-fix {
-  text-wrap: pretty;
-}
 
 /* Pointing at a row quiets the others in its group. */
-.problems-compact:hover .problem-title {
-  color: var(--muted);
-}
-
-.problems-compact .problem-link:hover .problem-title {
-  color: var(--brand);
-}
-
-.problems-compact .problem-link:hover .problem-go {
-  transform: translateX(6px);
-}
-
-.problems-compact .problem-go {
-  top: 50%;
-  right: 8px;
-  translate: 0 -50%;
-}
-
-.problems-compact .problem:target .problem-link {
-  background: var(--brand-tint);
-  box-shadow: 0 0 0 1px var(--brand-tint), -16px 0 0 var(--brand-tint);
-}
-
-.more-problems {
-  margin-top: 28px;
-}
 
 /* Each part of an inner page rises in once as it's reached. */
 .motion .rise {
@@ -1450,16 +1761,6 @@ html:has(.app-sheet[open]) {
   transition:
     opacity 0.6s ease calc(var(--d, 0) * 70ms),
     translate 0.8s var(--ease) calc(var(--d, 0) * 70ms);
-}
-
-.motion .svc .svc-icon path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-
-.motion .svc.is-in .svc-icon path {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset 1.3s ease calc(var(--d, 0) * 70ms + 250ms);
 }
 
 @media print {
@@ -3225,41 +3526,11 @@ label.check input {
     position: static;
   }
 
-  .problems,
   .work-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .problems-compact,
-  .problem-set {
-    grid-template-columns: 1fr;
-  }
-
-  .problem-set-head {
-    position: static;
-  }
-
   /* One line that slides sideways, keeping the group on screen in view. */
-  .group-bar-row {
-    --gutter: 40px;
-    gap: 24px;
-    margin: 0 calc(var(--gutter) * -1);
-    padding: 0 var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .group-bar-row::-webkit-scrollbar {
-    display: none;
-  }
-
-  .group-bar a {
-    padding: 14px 0;
-  }
-
-  .problems-compact {
-    margin-top: -8px;
-  }
 }
 
 @media (max-width: 760px) {
@@ -3334,10 +3605,6 @@ label.check input {
     flex: 1 1 auto;
   }
 
-  .problems {
-    grid-template-columns: 1fr;
-  }
-
   /* Narrow cells: let a long name take a second line instead of "VitalTouch ..." */
   .hs-name {
     font-size: 0.74rem;
@@ -3360,19 +3627,6 @@ label.check input {
 
   .work-card {
     margin-bottom: 40px;
-  }
-
-  .problem-set {
-    gap: 12px;
-  }
-
-  .group-bar-row {
-    --gutter: 20px;
-  }
-
-  .problems-compact .problem-link {
-    grid-template-columns: 1fr;
-    padding: 14px 40px 14px 0;
   }
 
   .footer-grid {
@@ -3741,147 +3995,6 @@ label.check input {
   color: var(--muted);
 }
 
-.svc-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.svc {
-  display: flex;
-  flex-direction: column;
-  padding: 28px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
-  scroll-margin-top: 96px;
-}
-
-.svc-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  background: var(--brand-tint);
-  color: var(--brand);
-}
-
-.svc-icon svg {
-  width: 26px;
-  height: 26px;
-}
-
-.svc h3 {
-  margin: 18px 0 8px;
-  font-size: 1.28rem;
-  line-height: 1.25;
-}
-
-.svc p {
-  margin: 0;
-  color: var(--muted);
-}
-
-.svc .svc-name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-2);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.svc-proof {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 22px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  font-size: 0.88rem;
-}
-
-.svc-proof > span {
-  color: var(--faint);
-}
-
-.svc-proof a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-2);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.svc-proof a:hover {
-  color: var(--brand);
-}
-
-.svc-proof img {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-}
-
-.svc-side {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-.svc-wide {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: center;
-  gap: 56px;
-}
-
-.svc-wide .svc-main {
-  flex: 1.3;
-}
-
-.svc-wide .svc-main p {
-  max-width: 56ch;
-}
-
-.svc-wide .svc-side {
-  flex: 1;
-  align-self: stretch;
-  justify-content: center;
-  padding-left: 40px;
-  border-left: 1px solid var(--line);
-}
-
-.svc-wide .svc-proof {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.svc-wide .svc-link {
-  margin-top: 0;
-}
-
-.svc-link {
-  margin-top: auto;
-  padding-top: 20px;
-  color: var(--brand);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.svc-link:hover {
-  color: var(--brand-hover);
-  text-decoration: underline;
-}
-
 /* Tablets; after the base rules above so it wins, before the phone rules below. */
 @media (max-width: 900px) {
   .proof-grid {
@@ -3894,14 +4007,7 @@ label.check input {
     max-width: 560px;
   }
 
-  .svc-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   /* An odd card out fills the last row of the two-column grid. */
-  .svc:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (max-width: 1080px) {
@@ -4018,34 +4124,8 @@ label.check input {
     grid-template-columns: 1fr;
   }
 
-  .band-card,
-  .svc {
+  .band-card {
     padding: 24px;
-  }
-
-  .svc-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .svc-wide {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-  }
-
-  .svc-wide .svc-side {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .svc-wide .svc-proof {
-    margin-top: 22px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
-  }
-
-  .svc-wide .svc-link {
-    margin-top: auto;
   }
 }
 
@@ -5810,6 +5890,24 @@ html.show-on.is-scrolled .site-header {
   margin-block: auto;
 }
 
+/* On a short window the list stops before the scroll cue. */
+@media (max-height: 800px) and (min-width: 821px) {
+  .cover-build ul {
+    gap: 10px 15px;
+    max-width: calc(min(100vw, 1280px) / 2 - 90px);
+  }
+
+  .cover-build a {
+    gap: 6px;
+    font-size: 0.88rem;
+  }
+
+  .cover-build svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 /* The cue under the cover: a line with a light running down it. It goes once the page moves. */
 .show-on .scroll-cue {
   position: absolute;
@@ -6243,7 +6341,7 @@ html.is-scrolled .scroll-cue {
   margin: 0;
 }
 
-/* Choices: squares tick several, circles pick one. */
+/* Choices */
 .picks {
   display: grid;
   gap: 10px;
@@ -6259,27 +6357,70 @@ html.is-scrolled .scroll-cue {
 }
 
 .pick {
+  --hue: #2b54dd;
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 56px;
   padding: 11px 16px;
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
+  border: 1px solid #d3dbea;
+  border-radius: 10px;
   background: #fff;
+  box-shadow:
+    0 1px 2px rgba(11, 23, 57, 0.05),
+    0 10px 22px -16px rgba(11, 23, 57, 0.4);
   font-weight: 600;
   line-height: 1.25;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
+    transform 0.28s var(--ease),
+    border-color 0.2s ease,
+    box-shadow 0.28s ease,
+    color 0.2s ease;
+}
+
+/* The floors of the building, blue to teal. */
+.pick:nth-child(4n + 2) {
+  --hue: #4f55e6;
+}
+
+.pick:nth-child(4n + 3) {
+  --hue: #7453d8;
+}
+
+.pick:nth-child(4n) {
+  --hue: #0f7f94;
+}
+
+/* Under each choice, the navy it turns when it's chosen, with a field of points in its corner. */
+.pick::before,
+.pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.pick::before {
+  background: linear-gradient(150deg, #0d1a42 18%, var(--hue) 125%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.pick::after {
+  background: radial-gradient(circle at 4px 4px, var(--hue) 1.1px, transparent 1.6px) 0 0 / 9px 9px;
+  mask: radial-gradient(75% 105% at 100% 100%, #000, transparent 72%);
+  opacity: 0.26;
+  transition: opacity 0.25s ease;
 }
 
 .pick input {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -6289,15 +6430,34 @@ html.is-scrolled .scroll-cue {
 
 @media (hover: hover) {
   .pick:hover {
-    border-color: #a3aec4;
-    box-shadow: 0 6px 16px -8px rgba(11, 23, 57, 0.28);
+    border-color: var(--hue);
+    box-shadow:
+      0 1px 2px rgba(11, 23, 57, 0.05),
+      0 18px 28px -18px rgba(11, 23, 57, 0.55);
+    transform: translateY(-2px);
+  }
+
+  .pick:hover::after {
+    opacity: 0.6;
   }
 }
 
+.pick:active {
+  transform: scale(0.98);
+}
+
 .pick:has(input:checked) {
-  border-color: var(--brand);
-  background: var(--brand-tint);
-  box-shadow: inset 0 0 0 1px var(--brand);
+  border-color: transparent;
+  color: #fff;
+}
+
+.pick:has(input:checked)::before {
+  opacity: 1;
+}
+
+.pick:has(input:checked)::after {
+  background-image: radial-gradient(circle at 4px 4px, #fff 1.1px, transparent 1.6px);
+  opacity: 0.4;
 }
 
 .pick:has(input:focus-visible) {
@@ -6317,44 +6477,75 @@ html.is-scrolled .scroll-cue {
   font-size: 0.84rem;
   font-weight: 400;
   line-height: 1.3;
+  transition: color 0.2s ease;
 }
 
+.pick:has(input:checked) small {
+  color: #c9d5fb;
+}
+
+/* A plus to add it; a tick on the brief's green once it's in. */
 .pick-mark {
+  position: relative;
   flex: none;
-  width: 20px;
-  height: 20px;
-  border: 1.5px solid #b3bdd1;
-  border-radius: 5px;
-  background: #fff center / 13px no-repeat;
+  width: 22px;
+  height: 22px;
+}
+
+.pick-mark::before,
+.pick-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    transform 0.32s var(--ease),
+    opacity 0.2s ease;
 }
 
-.pick input[type="radio"] ~ .pick-mark {
+.pick-mark::before {
+  background: var(--hue);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 5.5v11M5.5 11h11' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.pick-mark::after {
   border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2.1 2.1 4-4.5' fill='none' stroke='%230a1633' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 16px no-repeat,
+    #5fd0c5;
+  opacity: 0;
+  transform: scale(0.3) rotate(-60deg);
 }
 
-.pick input:checked ~ .pick-mark {
-  border-color: var(--brand);
-  background-color: var(--brand);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.3l2.4 2.4 4.8-5.2' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+.pick input:checked ~ .pick-mark::before {
+  opacity: 0;
+  transform: rotate(90deg);
+}
+
+.pick input:checked ~ .pick-mark::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* One tap answers these and moves on, so there's nothing to add. */
+.pick input[type="radio"]:not(:checked) ~ .pick-mark {
+  visibility: hidden;
 }
 
 .pick-icon {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   fill: none;
-  stroke: var(--text);
-  stroke-width: 1.4;
+  stroke: var(--hue);
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: stroke 0.15s ease;
+  transition: stroke 0.2s ease;
 }
 
 .pick:has(input:checked) .pick-icon {
-  stroke: var(--brand);
+  stroke: #fff;
 }
 
 .picks-tiles .pick {
@@ -6374,11 +6565,6 @@ html.is-scrolled .scroll-cue {
   position: absolute;
   top: 14px;
   right: 14px;
-}
-
-/* One tap answers these and moves on, so there's nothing to tick. */
-.picks-tiles input[type="radio"]:not(:checked) ~ .pick-mark {
-  display: none;
 }
 
 /* What they need: two columns for one kind of project, a row of small choices under each for several. */
@@ -6410,14 +6596,18 @@ html.is-scrolled .scroll-cue {
   width: fit-content;
   gap: 9px;
   min-height: 42px;
-  padding: 7px 14px 7px 11px;
+  padding: 7px 15px 7px 10px;
   font-size: 0.95rem;
+}
+
+.need-list:not(.is-one) .pick:not(:has(input:checked))::after {
+  opacity: 0;
 }
 
 .need-list:not(.is-one) .pick-mark {
   order: -1;
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 
 .need-ask {
@@ -6434,7 +6624,16 @@ html.is-scrolled .scroll-cue {
 }
 
 .quiz-nav .btn {
-  min-width: 148px;
+  min-width: 172px;
+}
+
+.quiz-nav .btn-ghost {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+.quiz-nav .btn-ghost:hover {
+  background: var(--surface-3);
 }
 
 .quiz-back {
@@ -6735,8 +6934,8 @@ html.is-scrolled .scroll-cue {
   }
 
   .picks-tiles .pick-icon {
-    width: 25px;
-    height: 25px;
+    width: 29px;
+    height: 29px;
   }
 
   .is-one .pick {
@@ -6862,8 +7061,8 @@ html.is-scrolled .scroll-cue {
   }
 
   .picks-tiles .pick-icon {
-    width: 25px;
-    height: 25px;
+    width: 29px;
+    height: 29px;
   }
 
   .picks-tiles small {
@@ -6882,7 +7081,10 @@ html.is-scrolled .scroll-cue {
     animation: none;
   }
 
-  .quiz-bar i::after {
+  .quiz-bar i::after,
+  .pick,
+  .pick-mark::before,
+  .pick-mark::after {
     transition: none;
   }
 }

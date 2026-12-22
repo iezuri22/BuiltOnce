@@ -22,7 +22,6 @@ if(!reduce&&seen){root.classList.add("motion");
 var io=new IntersectionObserver(function(list){list.forEach(function(e){if(!e.isIntersecting)return;io.unobserve(e.target);e.target.classList.add("is-in");e.target.dispatchEvent(new Event("risen"));all("[data-count]",e.target).forEach(count);});},{rootMargin:"0px 0px -8% 0px"});
 var add=function(el,d){if(!el||el.classList.contains("rise"))return;el.classList.add("rise");el.style.setProperty("--d",d);io.observe(el);};
 all(".section-head,.two-col > div,.own-size,[data-rise]").forEach(function(el){add(el,+(el.getAttribute("data-rise")||0));});
-all(".problem-set").forEach(function(s){add(s.querySelector(".problem-set-head"),0);all(".problem",s).forEach(function(el,j){add(el,j+1);});});
 all(".svc").forEach(function(el,j){add(el,j%3);});
 all(".own > *").forEach(function(el,j){add(el,j*2);});
 all(".checks-big > li,.tiers > *,.stats > li,.needs > li").forEach(function(el){add(el,[].indexOf.call(el.parentNode.children,el));});

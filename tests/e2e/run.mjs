@@ -419,20 +419,27 @@ try {
   const question = (page) => page.locator(".q:visible").getAttribute("data-q");
   check((await pickedType()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
-  check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists the problems we solve, by part of the business");
+  const day = () => pub.locator(".day-panel:visible").evaluateAll((els) => els.map((el) => el.dataset.day).join());
+  check((await day()) === "construction" && (await pub.locator(".day-tabs a").count()) === 12, "services opens on a contractor's day, with a tab for every kind of business");
+  await pub.click(".day-tabs a[data-for=restaurant]");
+  check((await day()) === "restaurant" && pub.url().endsWith("/services?for=restaurant#day"), "choosing a business swaps the day in place and keeps a link to it");
+  const linkedDay = await (await fetch(BASE + "/services?for=salon")).text();
+  check(/data-day="salon">/.test(linkedDay) && (linkedDay.match(/data-day="[a-z]+" hidden/g) ?? []).length === 11, "a link to a business shows its day without scripts");
+  check((await pub.locator(".day-panel:visible .btn").getAttribute("href")) === "/start?business=restaurant", "each day leads to a project for that kind of business");
+  await pub.evaluate(() => document.getElementById("customers").scrollIntoView({ behavior: "instant", block: "center" }));
+  const goalTop = () => pub.evaluate(() => Math.round(document.querySelector("#evenings summary").getBoundingClientRect().top));
+  await pub.waitForTimeout(1200); // its rise has finished
+  const goalWas = await goalTop();
+  await pub.evaluate(() => document.querySelector("#evenings summary").click());
+  await pub.waitForTimeout(200);
+  check((await pub.locator(".want[open]").count()) === 1 && (await pub.locator("#evenings .want-body").isVisible()), "opening one goal closes the last");
+  check(Math.abs((await goalTop()) - goalWas) <= 2, "the goal just opened stays where it was tapped");
+  await pub.locator("#worth-more").fill("10");
+  await pub.locator("#worth-spend").fill("500");
+  check((await pub.locator("[data-worth]").innerText()) === "$60,000", "the sliders add up what more customers are worth in a year");
   check((await pub.locator("#own .own-bill-lines li").count()) === 5, "services also shows owning a platform against renting per-seat apps");
-  const bar = () =>
-    pub.evaluate(() => ({
-      now: document.querySelector(".group-bar a[aria-current]")?.textContent,
-      gap: Math.round(document.querySelector(".group-bar").getBoundingClientRect().top - document.querySelector(".site-header").getBoundingClientRect().bottom),
-    }));
-  await pub.click(".group-bar a[href='#group-office']");
-  await pub.waitForFunction(() => document.querySelector(".group-bar a[aria-current]")?.textContent === "Back office", null, { timeout: 5000 }).catch(() => {});
-  const pinned = await bar();
-  check(pinned.now === "Back office" && Math.abs(pinned.gap) <= 1, "the parts of the business stay pinned under the header, with the one on screen marked");
   await pub.evaluate(() => document.getElementById("own").scrollIntoView({ behavior: "instant" }));
   await pub.waitForTimeout(400);
-  check((await bar()).gap < -20, "the pinned bar leaves with its section");
   await pub.waitForFunction(() => document.querySelector(".own-size-n")?.textContent === "12", null, { timeout: 5000 }).catch(() => {});
   await pub.locator("#team-size").fill("30");
   check(
@@ -443,10 +450,11 @@ try {
     await pub.evaluate((v) => scrollTo({ top: v, behavior: "instant" }), y);
     await pub.waitForTimeout(60);
   }
-  check((await pub.locator(".rise").count()) > 40 && (await pub.locator(".rise:not(.is-in)").count()) === 0, "every part of services shows once it's reached");
+  check((await pub.locator(".rise").count()) > 20 && (await pub.locator(".rise:not(.is-in)").count()) === 0, "every part of services shows once it's reached");
   check((await pub.locator("#advertising, #small_job").count()) === 2, "services offers advertising and small jobs");
-  await pub.click("#problem-reporting .problem-link");
-  check((await pickedType()) === "dashboard", "a problem's Fix this link preselects the right project type");
+  await pub.click("#costs summary");
+  await pub.click("#costs a[href='/start?type=dashboard']");
+  check((await pickedType()) === "dashboard", "a place to start preselects the right project type");
   await pub.goto(BASE + "/work");
   check((await pub.locator(".work-group-title").allInnerTexts()).join("|") === "For teams and businesses|For everyday life", "work puts business problems first");
   check((await pub.locator(".work-card .work-pain").count()) === (await pub.locator(".work-card").count()), "every work card names the problem it solved");

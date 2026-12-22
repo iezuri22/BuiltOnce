@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PLAY_GROUPS, PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
+import { DAYS, WANTS } from "../../src/content/owners";
+import { BUSINESSES } from "../../src/content/needs";
+import { PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
 import { PORTFOLIO } from "../../src/content/portfolio";
 import { templateDraft } from "../../src/lib/marketing";
 import { isProjectType } from "../../src/lib/requirements";
@@ -10,10 +12,6 @@ describe("efficiency plays", () => {
     const slugs = new Set(PORTFOLIO.map((p) => p.slug));
     for (const play of PLAYS) if (play.proof) expect(slugs.has(play.proof), play.key).toBe(true);
     expect(PLAYS.filter((p) => p.proof).length).toBeGreaterThan(PLAYS.length / 2);
-  });
-
-  it("covers every part of the business", () => {
-    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key), g.key).toHaveLength(3);
   });
 
   it("each play says the problem in a short plain sentence, and a project type that fixes it", () => {
@@ -44,8 +42,7 @@ describe("efficiency plays", () => {
   });
 
   it("is worded for any business owner, never just for care", () => {
-    const onSite = PLAYS.filter((p) => p.group !== "general");
-    expect(onSite.map((p) => p.problem + " " + p.after).join(" ")).not.toMatch(/\b(care|caregivers?|patients?|famil(y|ies)|nurses?)\b/i);
+    expect(PLAYS.map((p) => p.problem + " " + p.after).join(" ")).not.toMatch(/\b(care|caregivers?|patients?|famil(y|ies)|nurses?)\b/i);
   });
 
   it("knows what an agency owner is asking for", () => {
@@ -54,6 +51,14 @@ describe("efficiency plays", () => {
     expect(suggestPlay("Office chases missing notes from field staff").key).toBe("notes");
     expect(suggestPlay("Spends on Facebook ads every month").key).toBe("ads");
     expect(suggestPlay("Old developer still has the domain and logins").key).toBe("ownsite");
+  });
+
+  it("knows what a contractor or a restaurant is asking for", () => {
+    expect(suggestPlay("General contractor, calls every job site for updates").key).toBe("jobs");
+    expect(suggestPlay("Landscaping, texts the crews every night").key).toBe("crews");
+    expect(suggestPlay("Loses money on change orders").key).toBe("changes");
+    expect(suggestPlay("Restaurant, orders come through DoorDash").key).toBe("takeout");
+    expect(suggestPlay("Food costs are up and inventory is on paper").key).toBe("stock");
   });
 
   it("pitches a platform they own when nothing matches", () => {
@@ -75,5 +80,28 @@ describe("efficiency plays", () => {
     );
     expect(draft.body).toContain("your intake forms could fill in your records");
     expect(draft.body).toContain("VitalTouch Operations Platform");
+  });
+});
+
+describe("what Services says to owners", () => {
+  it("has a full day for every kind of business, in order and short enough to read at a glance", () => {
+    const minutes = (s: string) => {
+      const [, h, m, half] = s.match(/^(\d{1,2}):(\d\d) (am|pm)$/)!;
+      return (Number(h) % 12) * 60 + Number(m) + (half === "pm" ? 720 : 0);
+    };
+    for (const b of BUSINESSES) {
+      const day = DAYS[b.key];
+      expect(day, b.key).toHaveLength(4);
+      const times = day.map(([time]) => minutes(time));
+      expect(times, b.key).toEqual([...times].sort((x, y) => x - y));
+      for (const [, moment] of day) expect(moment.split(" ").length, moment).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it("offers real places to start for everything they want", () => {
+    for (const w of WANTS) {
+      expect(w.starts.length, w.key).toBeGreaterThanOrEqual(4);
+      for (const [, type] of w.starts) expect(isProjectType(type), w.key).toBe(true);
+    }
   });
 });
