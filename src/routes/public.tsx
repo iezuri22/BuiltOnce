@@ -45,13 +45,13 @@ const SERVICES = [
     key: "advertising",
     name: "Advertising",
     gain: "Get more calls from the right people",
-    body: "Be the one they find when they need someone this week. You’ll see which ads made the phone ring, so you know where to spend.",
+    body: "People find you when they’re looking for what you do. You’ll see which ads brought in calls, so you know where to spend.",
   },
   {
     key: "automation",
     name: "Automations",
     gain: "Stop typing the same thing twice",
-    body: "A new client fills in one form, and their file, the schedule and the first invoice are ready when you sit down.",
+    body: "A new client fills in one form, and it updates their file, the schedule and the first invoice.",
   },
   {
     key: "mobile_app",
@@ -62,14 +62,14 @@ const SERVICES = [
   {
     key: "dashboard",
     name: "Dashboards",
-    gain: "Know how the week is going",
-    body: "Hours worked, what’s been billed and who still owes you, on one page. You don’t have to ask anyone for it.",
+    gain: "See your numbers at any time",
+    body: "Hours worked, what’s been billed and who still owes you, all on one page.",
   },
   {
     key: "elearning",
     name: "Training",
-    gain: "Get new people ready sooner",
-    body: "They learn the job in short lessons before the first day, and whoever usually trains them gets that time back.",
+    gain: "Train new staff faster",
+    body: "New staff learn the job in short online lessons, so your experienced people spend less time training them.",
   },
   {
     key: "ai_tool",
@@ -80,8 +80,8 @@ const SERVICES = [
   {
     key: "small_job",
     name: "Small jobs",
-    gain: "Get that one thing fixed",
-    body: "The contact form that stopped sending. The page with last year’s prices. Tell us what it is, and you’ll get one price.",
+    gain: "Get a quick repair or update",
+    body: "A contact form that stopped sending, or a page with last year’s prices. Tell us what you need and you’ll get one price.",
   },
 ];
 
@@ -1076,7 +1076,7 @@ function TeamSlide() {
         <div class="slide-main">
           <Kicker id="team" />
           <h2>
-            <Words text="You get a whole team" />
+            <Words text="A full team on your project" />
           </h2>
           <ol class="pillars-list">
             {PILLARS.map(([title, body], i) => (
@@ -1492,8 +1492,8 @@ publicRoutes.get("/services", (c) => {
       <PageBand
         live
         eyebrow="Services"
-        title="Less work for you"
-        lead="Find what’s taking up your time. We’ll fix it, whether it’s a whole system or one broken form, and you’ll know the price before we start."
+        title="Better ways to run your business"
+        lead="Find the problem that costs you the most time. We’ll solve it, from a full system to a single repair, and you’ll have the price before work begins."
         aside={
           <div class="band-card">
             <span class="svc-icon">
@@ -1511,8 +1511,8 @@ publicRoutes.get("/services", (c) => {
         <div class="wrap">
           <SectionHead
             eyebrow="Problems we solve"
-            title="Sound familiar?"
-            intro="Pick one and tell us about it. If yours isn’t here, tell us anyway."
+            title="Every part of your business"
+            intro="Common problems and how we solve them. Choose one to get started."
           />
         </div>
         <nav class="group-bar" aria-label="Jump to a part of the business">
@@ -1543,7 +1543,7 @@ publicRoutes.get("/services", (c) => {
       </section>
       <section class="section section-tint">
         <div class="wrap">
-          <SectionHead eyebrow="How we help" title="What changes for you" intro="You might need one of these, or a few working together." />
+          <SectionHead eyebrow="How we help" title="What we can do for you" intro="You may need one of these, or several working together." />
           <ServiceCards />
         </div>
       </section>
@@ -1552,7 +1552,7 @@ publicRoutes.get("/services", (c) => {
         <div class="wrap two-col">
           <div>
             <p class="eyebrow">Pricing</p>
-            <h2>Know the price first</h2>
+            <h2>Clear pricing from the start</h2>
             <p class="muted">
               You see the full price before any work starts. A small job is one price. A bigger project is split into phases, and you pay for
               each one as it starts, so you’re never paying far ahead and you can stop at the end of any phase.
