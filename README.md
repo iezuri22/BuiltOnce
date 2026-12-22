@@ -11,7 +11,7 @@ The public side is the portfolio, services and published case studies. To start 
 5. **Maintenance.** Offer a monthly plan (Care, Grow or Partner) by link. Stripe bills it every month, and the dashboard shows monthly recurring revenue (MRR) and payment problems.
 6. **Marketing.** Draft case studies, articles, LinkedIn and Instagram posts, client emails, referral requests and cold outreach from your real projects. Publish case studies and articles to `/insights`. Track prospects through a simple pipeline with follow-up dates.
 
-**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. Requests (changes, bugs and questions) are threads: they land in **Admin → Requests**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make sign-in links, remove access, and merge duplicate clients.
+**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. **Overview** opens with what's due and what's waiting on them, then a calendar of every project; **Billing** has every invoice, proposal and care plan in one place, including phases still to be billed. Requests (changes, bugs and questions) are threads: they land in **Admin → Requests**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make sign-in links, remove access, and merge duplicate clients.
 
 **No passwords.** People sign in with a 6-digit code or a one-time link that we email them (15 minutes, five tries per code, five emails an hour per address). Signing up works the same way: nothing is created until the email is confirmed, and sign-ups that never confirm wait under **Admin → Clients** so you can add them yourself. A confirmed sign-up whose email matches a client you added in admin (with nobody in the portal yet) joins that client, so their invoices and plans are already there. Email sign-in needs Resend (below). Until it's set up, sign-up makes the account straight away and signs that browser in for 30 days, and you make sign-in links in admin to send by hand.
 
@@ -36,7 +36,7 @@ src/
   views/process.tsx    the week-by-week board and the example project on /process
   views/insights.tsx   the check-up, the calculator and the guide cards on /insights
   content/             the words: portfolio, process, check-up, guides, owners, needs
-  routes/client-portal.tsx  /portal: email sign-in (codes and links), invites, projects, requests, team, account
+  routes/client-portal.tsx  /portal: email sign-in (codes and links), invites, overview, projects, requests, billing, team, account
   routes/portal.tsx    client links (/p, /i, /m, /b billing page) and the Stripe webhook
   routes/admin/        dashboard, projects, clients, requests, billing, marketing, settings
   lib/                 auth, portal accounts, sign-in and tokens, AI, Stripe, planning, requirements, services (DB writes)
@@ -196,7 +196,7 @@ The scene tilts with the mouse, and its points move out of the pointer's way. On
 
 The sections and their order are `SLIDES` in `src/routes/public.tsx`, next to the components for each section. The script that runs the scrolling is `SHOW_JS` in the same file. The scene is `FIELD_JS`, and what it shows is `GLOBE_WORK` and `FIELD_DATA`. The globe's styles are under "Home: the apps on the globe" in `public/css/site.css`. The styles are under "Home: full-screen sections over one live scene" in `public/css/site.css`.
 
-The public site and client portal are set in Hanken Grotesk. The home page is deep navy (`--navy`) throughout, with the header laid over it. Inner pages open and close with a navy band, with cool greys between, page titles in a regular weight, and one blue for icons and accents.
+The public site and client portal are set in Hanken Grotesk. The portal, its sign-in pages and the client links (proposal, invoice, care plan, billing) add `public/css/portal.css` to `site.css`; their shared pieces (the menu, icons, status labels, calendars and the document page) are in `src/views/portal-ui.tsx`, and they print on plain white. The home page is deep navy (`--navy`) throughout, with the header laid over it. Inner pages open and close with a navy band, with cool greys between, page titles in a regular weight, and one blue for icons and accents.
 
 ## Services is about the owner
 

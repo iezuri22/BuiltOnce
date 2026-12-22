@@ -33,9 +33,9 @@ function hash(n){var s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)
 function smooth(v){v=clamp(v,0,1);return v*v*(3-2*v);}
 all(".band-scene").forEach(function(cv){
 var ctx=cv.getContext&&cv.getContext("2d");if(!ctx)return;
-var band=cv.parentNode,kind=cv.getAttribute("data-scene")||"waves",W=0,H=0,dpr=1,raf=0,near=true,mx=-999,my=-999,lift=0,want=0,small=false;
-/* Points stay faint behind the heading on the left. */
-function shade(x){return kind==="waves"?0.38+0.62*clamp(x/W*2-0.55,0,1):small?0.22:clamp(x/W*2.4-0.95,0,1);}
+var band=cv.parentNode,kind=cv.getAttribute("data-scene")||"waves",full=cv.hasAttribute("data-full"),W=0,H=0,dpr=1,raf=0,near=true,mx=-999,my=-999,lift=0,want=0,small=false;
+/* Points stay faint behind the heading on the left, unless the section asks for them everywhere (data-full). */
+function shade(x){return full?0.85:kind==="waves"?0.38+0.62*clamp(x/W*2-0.55,0,1):small?0.22:clamp(x/W*2.4-0.95,0,1);}
 function put(x,y,w,h,a,k){a*=shade(x);if(a<0.02)return;ctx.globalAlpha=a;ctx.fillStyle=COL[k];ctx.fillRect(x-w/2,y-h/2,w,h);}
 function pull(x,y,r){if(lift<0.01)return 0;var dx=x-mx,dy=y-my,d=Math.sqrt(dx*dx+dy*dy);return d<r?(1-d/r)*lift:0;}
 var scenes={

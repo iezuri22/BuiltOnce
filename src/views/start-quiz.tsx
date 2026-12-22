@@ -1,7 +1,7 @@
 import { raw } from "hono/html";
 import { BUSINESSES, NEED_MAX, NEED_SETS, SEVERAL, TALK, foldNeeds, isBusiness, needSetsFor, needValue, needsFor, type NeedKey } from "../content/needs";
 import { projectTypes } from "../lib/requirements";
-import { TIMELINES } from "./project-form";
+import { Pick, TIMELINES, type QuizChoice } from "./project-form";
 
 /*
  * Start a project, one question to a screen. The form is an ordinary one: without
@@ -11,14 +11,6 @@ import { TIMELINES } from "./project-form";
  * everything is a tap: what they're offered to choose from depends on the kind of
  * project and the kind of business (content/needs.ts).
  */
-
-export interface QuizChoice {
-  value: string;
-  label: string;
-  /** What they'd get from it, in a few words. */
-  note: string;
-  glyph: string;
-}
 
 /** The questions in order: [key, its line in the brief]. */
 const QUESTIONS = [
@@ -53,24 +45,6 @@ export function foldAnswers(values: Record<string, string>): Record<string, stri
   for (const [k] of GOALS) delete out[k];
   out.goals = [picked.join(", "), out.goals].filter(Boolean).join(". ");
   return out;
-}
-
-function Pick({ type, name, value, label, note, glyph, checked }: { type: "radio" | "checkbox"; name: string; value: string; label: string; note?: string; glyph?: string; checked?: boolean }) {
-  return (
-    <label class="pick">
-      <input type={type} name={name} value={value} checked={checked} data-label={label} />
-      {glyph && (
-        <svg class="pick-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d={glyph} />
-        </svg>
-      )}
-      <span class="pick-text">
-        <span>{label}</span>
-        {note && <small>{note}</small>}
-      </span>
-      <i class="pick-mark" aria-hidden="true" />
-    </label>
-  );
 }
 
 /** What they need: one set of answers for each kind of project they chose. QUIZ_JS redraws it when those change. */

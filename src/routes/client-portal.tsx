@@ -32,29 +32,42 @@ import {
 import { emailConfigured, notifyOwner, sendEmail } from "../lib/email";
 import { type SendResult, type SignupDetails, completeSignup, sendSignIn, sendSignupConfirmation } from "../lib/signin";
 import { cleanCode } from "../lib/tokens";
-import { nextMonday, scheduleTimeline } from "../lib/planning";
+import { nextMonday } from "../lib/planning";
 import {
   CLIENT_PROJECT_STATUS,
+  type ClientOverview,
   REQUEST_KINDS,
   REQUEST_STATUSES,
   type RequestRow,
   addRequestMessage,
+  clientActivity,
+  clientBilling,
   clientOverview,
   clientProjectView,
   createRequest,
   getClientProject,
   getRequest,
+  isBuilt,
   isRequestKind,
   listClientRequests,
+  needsReply,
+  portalNav,
+  projectName,
+  readBrief,
   requestMessages,
+  roadmap,
   submitProjectRequest,
 } from "../lib/portal";
 import { isProjectType, shortType } from "../lib/requirements";
 import { logActivity } from "../lib/services";
-import type { ProjectWithClient } from "../lib/types";
-import { formatDate, formatMoney, isEmail, nowIso, todayIso } from "../lib/util";
+import type { Phase, ProjectWithClient, QuoteSnapshot } from "../lib/types";
+import { addDays, formatDate, formatMoney, isEmail, lines, nowIso, todayIso } from "../lib/util";
+import { BillingLists, billingTotals, invoiceTitle } from "../views/billing-lists";
+import { MOTION_JS } from "../views/motion";
+import { AppLayout, Avatar, Bar, ErrorAlert, Figures, History, Icon, type IconName, PORTAL_CSS, PageTop, Pill, PortalLogo, TimeAxis, TimeSpan, type Tone, When, shortDate } from "../views/portal-ui";
 import { ProjectFields, formValues } from "../views/project-form";
-import { Head, Logo } from "../views/site";
+import { Head } from "../views/site";
+import { START_CHOICES } from "./public";
 
 /**
  * The client portal at /portal: clients sign in to see their projects, proposals, invoices and care plans,
@@ -96,110 +109,26 @@ const OK: Record<string, string> = {
   signedout: "You're signed out.",
 };
 
-function initials(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]!.toUpperCase())
-      .join("") || "?"
-  );
-}
-
-function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
-}
-
-function formatWhen(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d) + " UTC";
-}
-
 function typeLabel(type: string): string {
   return isProjectType(type) ? shortType(type) : "Project";
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/* ---------------- Layouts ---------------- */
-
-const NAV: [string, string][] = [
-  ["/portal", "Overview"],
-  ["/portal/requests", "Requests"],
-  ["/portal/team", "Team"],
-  ["/portal/account", "Account"],
-];
-
-function AppLayout({ c, title, children }: { c: Context<AppEnv>; title: string; children: any }) {
-  const s = c.get("settings");
-  const u = me(c);
-  const path = new URL(c.req.url).pathname.replace(/\/$/, "") || "/";
-  const ok = OK[c.req.query("ok") ?? ""];
+/** The signed-in frame, with the message that goes with ?ok=. */
+function Page({ c, title, children }: { c: Context<AppEnv>; title: string; children: any }) {
   return (
-    <>
-      {raw("<!DOCTYPE html>")}
-      <html lang="en">
-        <Head meta={{ title, description: `${s.business_name} client portal`, path, siteUrl: c.env.SITE_URL, settings: s, noindex: true }} />
-        <body class="app">
-          <a class="skip" href="#main">
-            Skip to content
-          </a>
-          <header class="app-header">
-            <div class="wrap app-bar">
-              <a href="/portal" class="logo" aria-label="Client portal home">
-                <span class="logo-mark" aria-hidden="true">
-                  B
-                </span>
-                Built Once
-              </a>
-              <span class="app-tag">Client portal</span>
-              <div class="app-user">
-                <span class="avatar" aria-hidden="true">
-                  {initials(u.name)}
-                </span>
-                <span class="app-user-text">
-                  <strong>{u.name}</strong>
-                  <span>{clientLabel(u)}</span>
-                </span>
-                <form method="post" action="/portal/logout">
-                  <button type="submit" class="linklike">
-                    Sign out
-                  </button>
-                </form>
-              </div>
-            </div>
-            <nav class="wrap app-nav" aria-label="Portal">
-              {NAV.map(([href, label]) => {
-                const active = href === "/portal" ? path === "/portal" || path.startsWith("/portal/projects") : path.startsWith(href);
-                return (
-                  <a href={href} aria-current={active ? "page" : undefined}>
-                    {label}
-                  </a>
-                );
-              })}
-            </nav>
-          </header>
-          <main class="wrap app-main" id="main">
-            {ok && (
-              <p class="alert alert-ok" role="status">
-                {ok}
-              </p>
-            )}
-            {children}
-          </main>
-          <footer class="wrap app-footer">
-            <span>{s.business_name} · a dedicated team on every project</span>
-            <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-          </footer>
-          <script src="/js/portal.js" defer />
-        </body>
-      </html>
-    </>
+    <AppLayout c={c} title={title} ok={OK[c.req.query("ok") ?? ""]}>
+      {children}
+    </AppLayout>
   );
 }
+
+const WHAT_IS_HERE: [IconName, string][] = [
+  ["projects", "Where every project stands, and what comes next"],
+  ["proposal", "Proposals to approve and invoices to pay"],
+  ["requests", "Changes, questions and answers from the team"],
+];
 
 function AuthLayout({ c, title, children }: { c: Context<AppEnv>; title: string; children: any }) {
   const s = c.get("settings");
@@ -208,39 +137,40 @@ function AuthLayout({ c, title, children }: { c: Context<AppEnv>; title: string;
       {raw("<!DOCTYPE html>")}
       <html lang="en">
         <Head
-          meta={{ title, description: `${s.business_name} client portal`, path: new URL(c.req.url).pathname, siteUrl: c.env.SITE_URL, settings: s, noindex: true }}
+          meta={{ title, description: `${s.business_name} client portal`, path: new URL(c.req.url).pathname, siteUrl: c.env.SITE_URL, settings: s, noindex: true, css: PORTAL_CSS }}
         />
         <body class="auth">
           <main class="auth-main">
-            <div class="auth-top">
-              <Logo />
-              <span class="app-tag">Client portal</span>
-            </div>
+            <header>
+              <PortalLogo href="/" label="Built Once home" />
+            </header>
             <div class="auth-card">{children}</div>
             <p class="auth-foot">
               Questions? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
             </p>
           </main>
+          <aside class="auth-side">
+            <canvas class="band-scene" data-scene="skyline" data-full aria-hidden="true" />
+            <div>
+              <h2>Client portal</h2>
+              <ul>
+                {WHAT_IS_HERE.map(([icon, text]) => (
+                  <li>
+                    <Icon name={icon} />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
+          <script>{raw(MOTION_JS)}</script>
         </body>
       </html>
     </>
   );
 }
 
-function ErrorAlert({ error }: { error?: any }) {
-  return error ? (
-    <p class="alert alert-error" role="alert">
-      {error}
-    </p>
-  ) : null;
-}
-
-function Pill({ tone, children }: { tone: string; children: any }) {
-  return <span class={`pill pill-${tone}`}>{children}</span>;
-}
-
-/** Tone for a project status pill. */
-function projectTone(status: string): string {
+function projectTone(status: string): Tone {
   if (status === "active" || status === "maintenance") return "live";
   if (status === "complete") return "done";
   if (status === "proposal") return "action";
@@ -248,17 +178,11 @@ function projectTone(status: string): string {
   return "info";
 }
 
-function requestTone(status: string): string {
+function requestTone(status: string): Tone {
   return status === "done" ? "done" : status === "declined" ? "quiet" : status === "in_progress" ? "live" : "info";
 }
 
-function Avatar({ name, team = false }: { name: string; team?: boolean }) {
-  return (
-    <span class={team ? "avatar avatar-team" : "avatar"} aria-hidden="true">
-      {team ? "B" : initials(name)}
-    </span>
-  );
-}
+const ProjectPill = ({ status }: { status: string }) => <Pill tone={projectTone(status)}>{CLIENT_PROJECT_STATUS[status] ?? status}</Pill>;
 
 /* ---------------- Sign in with an emailed link or code ---------------- */
 
@@ -525,7 +449,6 @@ async function inviteContext(db: D1Database, token: string) {
 function InvitePage({ c, org, email, name, error }: { c: Context<AppEnv>; org: string; email: string; name: string; error?: any }) {
   return (
     <AuthLayout c={c} title={`Join ${org}`}>
-      <p class="eyebrow">You're invited</p>
       <h1>Join {org}</h1>
       <p class="muted">See every project, proposal and invoice for {org}, and send requests to the Built Once team.</p>
       <ErrorAlert error={error} />
@@ -592,53 +515,197 @@ clientPortalRoutes.post("/invite/:token", async (c) => {
 
 /* ---------------- Overview ---------------- */
 
+type PlannedProject = ClientOverview["projects"][number] & {
+  /** Where its phases fall, once there's a plan to show. */
+  plan: ReturnType<typeof roadmap<Phase>> | null;
+  start: string;
+  /** The plan is a proposal the client hasn't approved yet. */
+  proposed: boolean;
+};
+
+/** Each project with its phases laid out in time. */
+function withPlans(ov: ClientOverview, today: string): PlannedProject[] {
+  return ov.projects.map((p) => {
+    const phases = ov.phases.filter((x) => x.project_id === p.id);
+    const quote = ov.proposals.find((q) => q.project_id === p.id);
+    const proposed = !isBuilt(p.status) && Boolean(quote);
+    const start = (proposed ? (JSON.parse(quote!.snapshot_json) as QuoteSnapshot).start_date : p.start_date) ?? nextMonday(today);
+    return { ...p, proposed, start, plan: phases.length && (proposed || isBuilt(p.status)) ? roadmap(phases, start, today) : null };
+  });
+}
+
+/** For projects with no phases to show. */
+const IN_WORDS: Record<string, string> = {
+  inquiry: "Plan and price within two business days",
+  discovery: "Planning the work with you",
+  proposal: "Proposal on its way",
+  active: "Work under way",
+  complete: "Finished",
+  maintenance: "Looked after every month",
+  lost: "Closed",
+};
+
+/** Where a project is, in a few words. */
+function stageNote(p: PlannedProject): string {
+  const n = p.plan?.segments.length ?? 0;
+  if (p.proposed && p.plan) return `Starts ${shortDate(p.start)} once approved`;
+  if (p.plan && p.plan.segments.every((s) => s.state === "done")) return `Finished ${shortDate(p.plan.end)}`;
+  if (p.plan && p.plan.current >= 0) return `Phase ${p.plan.current + 1} of ${n}, until ${shortDate(p.plan.segments[p.plan.current]!.end)}`;
+  if (p.plan) return `${p.phases_done} of ${n} phases done`;
+  return IN_WORDS[p.status] ?? "";
+}
+
+/** Every project on one calendar, with a line for today. */
+function Schedule({ projects, org, today }: { projects: PlannedProject[]; org: string; today: string }) {
+  const plans = projects.filter((p) => p.plan);
+  const least = (list: string[]) => list.reduce((a, b) => (a < b ? a : b));
+  const most = (list: string[]) => list.reduce((a, b) => (a > b ? a : b));
+  // From two months back at most, so old work doesn't squeeze what's happening now.
+  const from = plans.length ? most([least(plans.map((p) => p.start)), addDays(today, -62)]) : today;
+  const to = plans.length ? most([...plans.map((p) => p.plan!.end), addDays(today, 28)]) : today;
+  const span = new TimeSpan(least([from, today]).slice(0, 8) + "01", to);
+  return (
+    <div class={plans.length ? "road" : "road road-plain"}>
+      {plans.length > 0 && <TimeAxis span={span} today={today} />}
+      {projects.map((p) => {
+        const seen = p.plan?.segments.filter((s) => s.end >= span.from) ?? [];
+        return (
+          <a class="proj-card" href={`/portal/projects/${p.id}`}>
+            <span class="proj-name">
+              <strong>{projectName(p.name, org)}</strong>
+              <span>{stageNote(p)}</span>
+            </span>
+            <span class="proj-track">
+              {seen.length ? (
+                seen.map((s) => <Bar seg={s} span={span} label proposed={p.proposed} />)
+              ) : (
+                <span class="proj-idle">{p.status === "maintenance" ? "Changes and updates every month" : p.status === "complete" ? "All done" : "Dates come with the proposal"}</span>
+              )}
+            </span>
+            <ProjectPill status={p.status} />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+const NEXT_STEPS: [string, string][] = [
+  ["Plan and price", "Within two business days of your request."],
+  ["You approve", "A fixed price for each phase, paid as it starts."],
+  ["Work begins", "An update from us every week until launch."],
+];
+
+function NextSteps() {
+  return (
+    <section class="app-card whats-next">
+      <h2>What happens next</h2>
+      <ol>
+        {NEXT_STEPS.map(([title, text]) => (
+          <li>
+            <strong>{title}</strong>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** The kinds of thing that can wait on a client, one and many. */
+const WAITING: [IconName, string, string][] = [
+  ["invoice", "invoice", "invoices"],
+  ["proposal", "proposal", "proposals"],
+  ["care", "care plan", "care plans"],
+  ["reply", "reply", "replies"],
+];
+
 clientPortalRoutes.get("/", async (c) => {
   const u = me(c);
   const db = c.env.DB;
-  const [ov, team] = await Promise.all([clientOverview(db, u.client_id), listClientUsers(db, u.client_id)]);
+  const [ov, requests, activity] = await Promise.all([clientOverview(db, u.client_id), listClientRequests(db, u.client_id), clientActivity(db, u.client_id, { limit: 7 })]);
   const org = clientLabel(u);
-  const todos = [
-    ...ov.proposals.map((q) => ({ href: `/p/${q.token}`, title: `Proposal ${q.number} is ready`, sub: q.project_name, action: "Review" })),
-    ...ov.invoices.map((i) => ({
-      href: `/i/${i.token}`,
-      title: `Invoice ${i.number} · ${formatMoney(i.amount_cents)}`,
-      sub: `${i.project_name}${i.due_date ? ` · due ${formatDate(i.due_date)}` : ""}`,
-      action: "Pay",
+  const today = todayIso();
+  const projects = withPlans(ov, today).filter((p) => p.status !== "lost");
+  const named = (p: { project_name: string }) => projectName(p.project_name, org);
+  const todos: { href: string; icon: IconName; title: string; sub: string; amount?: string; action: string; late?: boolean }[] = [
+    ...ov.invoices.map((i) => {
+      const late = Boolean(i.due_date && i.due_date < today);
+      return {
+        href: `/i/${i.token}`,
+        icon: "invoice" as const,
+        title: invoiceTitle(i),
+        sub: [`Invoice ${i.number}`, named(i), i.due_date && `${late ? "overdue since" : "due"} ${shortDate(i.due_date)}`].filter(Boolean).join(" · "),
+        amount: formatMoney(i.amount_cents),
+        action: "Pay",
+        late,
+      };
+    }),
+    ...ov.proposals.map((q) => ({
+      href: `/p/${q.token}`,
+      icon: "proposal" as const,
+      title: `${named(q)} proposal is ready`,
+      sub: [`Proposal ${q.number}`, q.valid_until && `valid until ${shortDate(q.valid_until)}`].filter(Boolean).join(" · "),
+      amount: formatMoney(q.total_cents),
+      action: "Review",
     })),
     ...ov.plans.map((m) => ({
       href: `/m/${m.token}`,
-      title: m.status === "past_due" ? `Update the card for your ${m.name} plan` : `Your ${m.name} care plan is ready`,
-      sub: m.project_name,
+      icon: "care" as const,
+      title: m.status === "past_due" ? `Update the card for your ${m.name} care plan` : `${m.name} care plan is ready`,
+      sub: named(m),
+      amount: `${formatMoney(m.monthly_cents)}/mo`,
       action: m.status === "past_due" ? "Update" : "Start",
+      late: m.status === "past_due",
     })),
+    ...requests.filter(needsReply).map((r) => ({ href: `/portal/requests/${r.id}`, icon: "reply" as const, title: r.title, sub: `The team replied · ${named(r)}`, action: "Read" })),
   ];
+  const waiting = WAITING.map(([icon, one, many]) => [todos.filter((t) => t.icon === icon).length, one, many] as const)
+    .filter(([n]) => n)
+    .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
+    .join(", ");
+  const due = ov.invoices.reduce((sum, i) => sum + i.amount_cents, 0);
+  const firstDue = ov.invoices.map((i) => i.due_date).filter((d): d is string => Boolean(d)).sort()[0];
+  const now = projects.find((p) => !p.proposed && p.plan && p.plan.current >= 0);
+  const next = now?.plan!.segments[now.plan!.current + 1];
   return c.html(
-    <AppLayout c={c} title="Overview">
-      <section class="app-head">
-        <div>
-          <p class="eyebrow">{org}</p>
-          <h1>Hi, {firstName(u.name)}</h1>
-        </div>
+    <Page c={c} title="Overview">
+      <PageTop title="Overview" sub={new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date())}>
+        {projects.length > 0 && (
+          <a class="btn btn-ghost" href="/portal/requests#new">
+            New request
+          </a>
+        )}
         <a class="btn" href="/portal/projects/new">
           New project
         </a>
-      </section>
+      </PageTop>
+
+      <Figures
+        items={[
+          { label: "Due now", value: formatMoney(due), note: !due ? "Nothing to pay" : firstDue ? (firstDue < today ? `Overdue since ${shortDate(firstDue)}` : `By ${shortDate(firstDue)}`) : "Ready to pay", strong: due > 0 },
+          { label: "Waiting on you", value: String(todos.length), note: waiting || "All caught up" },
+          now
+            ? { label: "Under way", value: now.plan!.segments[now.plan!.current]!.phase.name, note: `${projectName(now.name, org)}, until ${shortDate(now.plan!.segments[now.plan!.current]!.end)}` }
+            : { label: "Projects", value: String(projects.length), note: projects.length === 1 ? CLIENT_PROJECT_STATUS[projects[0]!.status] : "With us" },
+          ...(next ? [{ label: "Up next", value: next.phase.name, note: `${projectName(now!.name, org)}, from ${shortDate(next.start)}` }] : []),
+        ]}
+      />
 
       {todos.length > 0 && (
-        <section class="app-section">
-          <h2 class="app-h2">
-            Needs you <span class="count count-alert">{todos.length}</span>
-          </h2>
+        <section class="app-card app-flush">
+          <h2>Waiting on you</h2>
           <ul class="todo-list">
             {todos.map((t) => (
               <li>
-                <a href={t.href} class="todo">
-                  <span class="todo-dot" aria-hidden="true" />
+                <a href={t.href} class={t.late ? "todo todo-late" : "todo"}>
+                  <Icon name={t.icon} />
                   <span class="todo-text">
                     <strong>{t.title}</strong>
                     <span>{t.sub}</span>
                   </span>
-                  <span class="btn btn-small">{t.action}</span>
+                  <span class="todo-amount">{t.amount}</span>
+                  <span class={t.icon === "invoice" ? "todo-go todo-pay" : "todo-go"}>{t.action}</span>
                 </a>
               </li>
             ))}
@@ -646,100 +713,69 @@ clientPortalRoutes.get("/", async (c) => {
         </section>
       )}
 
-      <div class="app-grid">
-        <section class="app-section">
-          <h2 class="app-h2">Projects</h2>
-          {ov.projects.length ? (
-            <div class="proj-cards">
-              {ov.projects.map((p) => {
-                const building = ["active", "complete", "maintenance"].includes(p.status) && p.phase_count > 0;
-                const pct = building ? Math.round((p.phases_done / p.phase_count) * 100) : 0;
-                return (
-                  <a class="proj-card" href={`/portal/projects/${p.id}`}>
-                    <span class="proj-type">{typeLabel(p.type)}</span>
-                    <h3>{p.name}</h3>
-                    <Pill tone={projectTone(p.status)}>{CLIENT_PROJECT_STATUS[p.status] ?? p.status}</Pill>
-                    {building ? (
-                      <span class="progress-wrap">
-                        <span class="progress" role="img" aria-label={`${p.phases_done} of ${p.phase_count} phases done`}>
-                          <span style={`width:${pct}%`} />
-                        </span>
-                        <span class="small muted">
-                          {p.phases_done} of {p.phase_count} phases done
-                        </span>
-                      </span>
-                    ) : (
-                      <span class="small muted">Updated {formatDate(p.updated_at)}</span>
-                    )}
-                  </a>
-                );
-              })}
-            </div>
-          ) : (
-            <div class="app-card app-empty">
-              <h3>No projects yet</h3>
-              <p class="muted">Tell us what you want to build or fix, and we'll turn it into a plan.</p>
-              <a class="btn" href="/portal/projects/new">
-                Start a project
-              </a>
-            </div>
-          )}
+      {projects.length ? (
+        <section class="app-card app-flush">
+          <div class="card-head">
+            <h2>Schedule</h2>
+            {projects.some((p) => p.plan) && (
+              <ul class="legend" aria-hidden="true">
+                <li class="key-done">Done</li>
+                <li class="key-now">Under way</li>
+                <li class="key-next">Planned</li>
+                {projects.some((p) => p.proposed) && <li class="key-proposed">Proposed</li>}
+              </ul>
+            )}
+          </div>
+          <Schedule projects={projects} org={org} today={today} />
         </section>
+      ) : (
+        <section class="app-card app-empty">
+          <h2>No projects yet</h2>
+          <p>Tell us what you want to build or fix, and we'll turn it into a plan.</p>
+          <a class="btn" href="/portal/projects/new">
+            Start a project
+          </a>
+        </section>
+      )}
 
-        <aside class="app-side">
-          <section class="app-card">
-            <div class="card-head">
-              <h3>Recent requests</h3>
-              <a href="/portal/requests" class="small">
-                All
-              </a>
-            </div>
-            {ov.requests.length ? <RequestList rows={ov.requests} compact /> : <p class="muted small">Ask for a change, report a bug or ask a question from any project.</p>}
-          </section>
-          <section class="app-card">
-            <div class="card-head">
-              <h3>Your team</h3>
-              <a href="/portal/team" class="small">
-                {u.role === "owner" ? "Invite" : "View"}
-              </a>
-            </div>
-            <ul class="people">
-              {team.map((p) => (
-                <li>
-                  <Avatar name={p.name} />
-                  <span>
-                    {p.name}
-                    {p.id === u.id && <span class="muted"> (you)</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section class="app-card app-card-brand">
-            <h3>A dedicated team</h3>
-            <p>Every project has a team behind it. Send a request from any project and we'll reply here.</p>
-            <a href={`mailto:${c.get("settings").contact_email}`}>{c.get("settings").contact_email}</a>
-          </section>
-        </aside>
+      {projects.length > 0 && !projects.some((p) => p.plan) && <NextSteps />}
+
+      <div class="app-grid app-grid-even">
+        <section class="app-card app-flush">
+          <div class="card-head">
+            <h2>Requests</h2>
+            {requests.length > 0 && <a href="/portal/requests">See all</a>}
+          </div>
+          {requests.length ? <RequestList rows={requests.slice(0, 4)} org={org} /> : <p class="card-none">Changes and questions you send us will show here, with our replies.</p>}
+        </section>
+        <section class="app-card">
+          <h2>Recent activity</h2>
+          {activity.length ? <History items={activity} org={org} /> : <p class="card-none">Nothing yet.</p>}
+        </section>
       </div>
-    </AppLayout>,
+    </Page>,
   );
 });
 
-function RequestList({ rows, compact = false, showProject = true }: { rows: RequestRow[]; compact?: boolean; showProject?: boolean }) {
+function RequestList({ rows, org, showProject = true }: { rows: RequestRow[]; org: string; showProject?: boolean }) {
   return (
-    <ul class={compact ? "req-list req-list-compact" : "req-list"}>
+    <ul class="req-list">
       {rows.map((r) => {
-        const reply = r.last_author === "team" && (r.status === "open" || r.status === "in_progress");
+        const reply = needsReply(r);
         return (
           <li>
-            <a href={`/portal/requests/${r.id}`} class="req">
+            <a href={`/portal/requests/${r.id}`} class={reply ? "req req-reply" : "req"}>
               <span class="req-main">
                 <strong>{r.title}</strong>
-                <span class="muted small">
-                  {REQUEST_KINDS[r.kind] ?? r.kind}
-                  {showProject && ` · ${r.project_name}`}
-                  {!compact && ` · ${formatDate(r.updated_at)}`}
+                {r.last_body && (
+                  <span class="req-last">
+                    {r.last_author === "team" ? "Built Once: " : ""}
+                    {r.last_body}
+                  </span>
+                )}
+                <span class="req-meta">
+                  {showProject && `${projectName(r.project_name, org)} · `}
+                  {shortDate(r.updated_at)}
                 </span>
               </span>
               {reply ? <Pill tone="action">Team replied</Pill> : <Pill tone={requestTone(r.status)}>{REQUEST_STATUSES[r.status] ?? r.status}</Pill>}
@@ -753,29 +789,78 @@ function RequestList({ rows, compact = false, showProject = true }: { rows: Requ
 
 /* ---------------- Projects ---------------- */
 
+clientPortalRoutes.get("/projects", async (c) => {
+  const u = me(c);
+  const org = clientLabel(u);
+  const today = todayIso();
+  const projects = withPlans(await clientOverview(c.env.DB, u.client_id), today);
+  return c.html(
+    <Page c={c} title="Projects">
+      <PageTop title="Projects">
+        <a class="btn" href="/portal/projects/new">
+          New project
+        </a>
+      </PageTop>
+      {projects.length ? (
+        <section class="app-card app-flush">
+          <ul class="proj-list">
+            {projects.map((p) => {
+              const n = p.proposed ? 0 : (p.plan?.segments.length ?? 0);
+              return (
+                <li>
+                  <a href={`/portal/projects/${p.id}`} class={p.status === "lost" ? "proj-row proj-closed" : "proj-row"}>
+                    <span class="proj-name">
+                      <strong>{projectName(p.name, org)}</strong>
+                      <span>{stageNote(p)}</span>
+                    </span>
+                    <span class="proj-phases">
+                      {n > 0 && (
+                        <span class="meter" role="img" aria-label={`${p.phases_done} of ${n} phases done`}>
+                          {p.plan!.segments.map((s) => (
+                            <i class={`is-${s.state}`} />
+                          ))}
+                        </span>
+                      )}
+                      {n > 0 && `${p.phases_done} of ${n} phases done`}
+                    </span>
+                    <span class="proj-when">Updated {shortDate(p.updated_at)}</span>
+                    <ProjectPill status={p.status} />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : (
+        <section class="app-card app-empty">
+          <h2>No projects yet</h2>
+          <p>Tell us what you want to build or fix, and we'll turn it into a plan.</p>
+        </section>
+      )}
+    </Page>,
+  );
+});
+
 function NewProjectPage({ c, values, error }: { c: Context<AppEnv>; values: Record<string, string>; error?: string }) {
   const type = c.req.query("type");
   return (
-    <AppLayout c={c} title="New project">
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="/portal">Overview</a> / New project
-      </nav>
-      <section class="app-head">
-        <div>
-          <h1>New project</h1>
-          <p class="muted">No spec needed. Describe it in your own words and we'll turn it into a plan.</p>
-        </div>
-      </section>
-      <form method="post" action="/portal/projects" class="app-card stack form-card" novalidate>
-        <ErrorAlert error={error} />
-        <ProjectFields values={values} type={isProjectType(type) ? type : undefined} />
-        <div>
-          <button class="btn" type="submit">
-            Send to the team
-          </button>
-        </div>
-      </form>
-    </AppLayout>
+    <Page c={c} title="New project">
+      <PageTop title="New project" crumbs={[["/portal/projects", "Projects"]]} />
+      <div class="app-grid">
+        <form method="post" action="/portal/projects" class="app-card stack form-card" novalidate>
+          <ErrorAlert error={error} />
+          <ProjectFields values={values} choices={START_CHOICES} type={isProjectType(type) ? type : undefined} />
+          <div>
+            <button class="btn" type="submit">
+              Send to the team
+            </button>
+          </div>
+        </form>
+        <aside class="app-side">
+          <NextSteps />
+        </aside>
+      </div>
+    </Page>
   );
 }
 
@@ -783,7 +868,9 @@ clientPortalRoutes.get("/projects/new", (c) => c.html(<NewProjectPage c={c} valu
 
 clientPortalRoutes.post("/projects", async (c) => {
   const u = me(c);
-  const values = formValues(await c.req.parseBody());
+  const body = await c.req.parseBody({ all: true });
+  const types = [body.type ?? []].flat().filter((x) => typeof x === "string");
+  const values: Record<string, string> = { ...formValues(body), type: types.join(",") };
   if (!values.details || values.details.length < 10) return c.html(<NewProjectPage c={c} values={values} error="Please tell us a little about the project." />, 422);
   const projectId = await submitProjectRequest(c, {
     clientId: u.client_id,
@@ -797,7 +884,8 @@ clientPortalRoutes.post("/projects", async (c) => {
 const STEPS = ["Request", "Discovery", "Proposal", "Build", "Launch"];
 const STEP_FOR: Record<string, number> = { inquiry: 0, discovery: 1, proposal: 2, active: 3, complete: 4, maintenance: 4 };
 
-function Stepper({ status }: { status: string }) {
+/** The five stages of a project, as arrows leading to launch. Each can carry a date. */
+function Stepper({ status, notes }: { status: string; notes: (string | null | undefined)[] }) {
   const at = STEP_FOR[status] ?? 0;
   const finished = status === "complete" || status === "maintenance";
   return (
@@ -806,8 +894,10 @@ function Stepper({ status }: { status: string }) {
         const state = i < at || (finished && i === at) ? "done" : i === at ? "now" : "next";
         return (
           <li class={`step-${state}`} aria-current={state === "now" ? "step" : undefined}>
-            <span class="step-dot" aria-hidden="true" />
-            <span>{label}</span>
+            <span>
+              <strong>{label}</strong>
+              <small>{notes[i] ?? (state === "done" ? "Done" : state === "now" ? "Now" : "Later")}</small>
+            </span>
           </li>
         );
       })}
@@ -815,36 +905,41 @@ function Stepper({ status }: { status: string }) {
   );
 }
 
-function RequestForm({ action, projects }: { action: string; projects?: ProjectWithClient[] }) {
+const KIND_CHOICES: [kind: keyof typeof REQUEST_KINDS, label: string][] = [
+  ["change", "Change"],
+  ["bug", "Problem"],
+  ["question", "Question"],
+];
+
+function RequestForm({ action, projects, org }: { action: string; projects?: { id: string; name: string }[]; org: string }) {
   return (
     <form method="post" action={action} class="stack">
+      <fieldset class="seg seg-fill">
+        <legend class="sr-only">Type</legend>
+        {KIND_CHOICES.map(([k, label], i) => (
+          <label>
+            <input type="radio" name="kind" value={k} checked={i === 0} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
       {projects && (
         <label>
           Project
           <select name="project_id" required>
             {projects.map((p) => (
-              <option value={p.id}>{p.name}</option>
+              <option value={p.id}>{projectName(p.name, org)}</option>
             ))}
           </select>
         </label>
       )}
-      <div class="field-row">
-        <label>
-          Type
-          <select name="kind">
-            {Object.entries(REQUEST_KINDS).map(([k, label]) => (
-              <option value={k}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Subject
-          <input name="title" maxlength={200} required placeholder="e.g. Add an export button to reports" />
-        </label>
-      </div>
+      <label>
+        Subject
+        <input name="title" maxlength={200} required />
+      </label>
       <label>
         Details
-        <textarea name="body" rows={4} required placeholder="What should change, where, and why it matters." />
+        <textarea name="body" rows={4} required />
       </label>
       <div>
         <button class="btn" type="submit">
@@ -855,166 +950,268 @@ function RequestForm({ action, projects }: { action: string; projects?: ProjectW
   );
 }
 
+const PLAN_STATE: Record<string, [string, Tone]> = {
+  pending: ["Ready to start", "action"],
+  active: ["Active", "live"],
+  past_due: ["Payment issue", "late"],
+  paused: ["Paused", "quiet"],
+  canceled: ["Canceled", "quiet"],
+};
+
+/** A document or bill in a project's list. */
+function DocRow({ href, kind, title, sub, amount, tone, state }: { href: string; kind: string; title: string; sub?: string; amount?: string; tone: Tone; state: string }) {
+  return (
+    <li>
+      <a href={href} class="doc-row">
+        <span class="doc-kind">{kind}</span>
+        <span class="doc-main">
+          <strong>{title}</strong>
+          {sub && <span>{sub}</span>}
+        </span>
+        <span class="doc-amount">{amount}</span>
+        <Pill tone={tone}>{state}</Pill>
+      </a>
+    </li>
+  );
+}
+
 clientPortalRoutes.get("/projects/:id", async (c) => {
   const u = me(c);
   const db = c.env.DB;
+  const org = clientLabel(u);
   const project = await getClientProject(db, u.client_id, c.req.param("id"));
   if (!project) return c.notFound();
-  const [view, team] = await Promise.all([clientProjectView(db, project), listClientUsers(db, u.client_id)]);
-  const start = project.start_date ?? nextMonday(todayIso());
-  const timeline = view.showPlan && view.phases.length ? scheduleTimeline(view.phases, start) : null;
+  const [view, team, activity] = await Promise.all([
+    clientProjectView(db, project),
+    listClientUsers(db, u.client_id),
+    clientActivity(db, u.client_id, { projectId: project.id, limit: 6 }),
+  ]);
+  const today = todayIso();
+  const quote = view.quotes.find((q) => q.status === "sent" || q.status === "accepted");
+  const proposed = !isBuilt(project.status);
+  const start = project.start_date ?? (quote ? (JSON.parse(quote.snapshot_json) as QuoteSnapshot).start_date : nextMonday(today));
+  const plan = view.showPlan && view.phases.length ? roadmap(view.phases, start, today) : null;
+  const span = plan && new TimeSpan(start, plan.end);
+  const sum = (status: string) => view.invoices.filter((i) => i.status === status).reduce((n, i) => n + i.amount_cents, 0);
+  const [paid, due, later] = [sum("paid"), sum("open"), sum("draft")];
+  const billed = paid + due + later;
   const docs = view.quotes.length + view.invoices.length + view.plans.length;
   const err = c.req.query("err") === "request" ? "Please add a subject and a few words of detail." : undefined;
+  const done = plan?.segments.filter((s) => s.state === "done").length ?? 0;
+  const name = projectName(project.name, org);
   return c.html(
-    <AppLayout c={c} title={project.name}>
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="/portal">Overview</a> / {project.name}
-      </nav>
-      <section class="app-head">
-        <div>
-          <p class="eyebrow">{typeLabel(project.type)}</p>
-          <h1>{project.name}</h1>
-          <p class="muted">Started {formatDate(project.created_at, "long")}</p>
-        </div>
-        <Pill tone={projectTone(project.status)}>{CLIENT_PROJECT_STATUS[project.status] ?? project.status}</Pill>
-      </section>
+    <Page c={c} title={name}>
+      <PageTop title={name} crumbs={[["/portal/projects", "Projects"]]} pill={<ProjectPill status={project.status} />}>
+        {quote?.status === "sent" && (
+          <a class="btn" href={`/p/${quote.token}`}>
+            Review proposal
+          </a>
+        )}
+        <a class="btn btn-ghost" href="#new">
+          New request
+        </a>
+      </PageTop>
       {project.status === "lost" ? (
         <p class="alert alert-info">This project is closed. If anything changes, start a new project or send a request and we'll pick it back up.</p>
       ) : (
-        <Stepper status={project.status} />
+        <Stepper
+          status={project.status}
+          notes={[
+            shortDate(project.created_at),
+            null,
+            quote && (quote.status === "accepted" ? `Approved ${shortDate(quote.accepted_at)}` : "Ready to approve"),
+            plan && project.status === "active" ? `${done} of ${plan.segments.length} phases done` : null,
+            plan && (project.status === "active" ? `Planned for ${shortDate(plan.end)}` : proposed ? null : shortDate(plan.end)),
+          ]}
+        />
       )}
 
       <div class="app-grid">
         <div class="app-col">
-          {timeline && (
-            <section class="app-card">
+          {plan && span && (
+            <section class="app-card app-flush">
               <div class="card-head">
-                <h2 class="app-h2">Timeline</h2>
-                <span class="muted small">
-                  {formatDate(start)} → {formatDate(timeline.end)}
+                <h2>{proposed ? "Proposed plan" : "Plan"}</h2>
+                <span class="card-note">
+                  {shortDate(start)} to {shortDate(plan.end)}
                 </span>
               </div>
-              <div class="gantt" role="img" aria-label="Project timeline">
-                {timeline.phases.map((t, i) => (
-                  <div class={`gantt-row gantt-${t.phase.status}`}>
-                    <span class="gantt-label">
-                      {i + 1}. {t.phase.name}
-                    </span>
-                    <span class="gantt-track">
-                      <span class="gantt-bar" style={`left:${(t.offset * 100).toFixed(2)}%;width:${(t.width * 100).toFixed(2)}%`} />
-                    </span>
-                    <span class="gantt-dates muted">{t.phase.status === "done" ? "Done" : t.phase.status === "in_progress" ? "In progress" : formatDate(t.start)}</span>
-                  </div>
+              <div class="gantt">
+                <TimeAxis span={span} today={today} />
+                {plan.segments.map((s, i) => (
+                  <details class={`gantt-row gantt-${s.state}`} open={!proposed && s.state === "now"}>
+                    <summary>
+                      <span class="gantt-name">
+                        <b>{s.state === "done" ? <Icon name="check" /> : i + 1}</b>
+                        {s.phase.name}
+                      </span>
+                      <span class="gantt-track">
+                        <Bar seg={s} span={span} proposed={proposed} />
+                      </span>
+                      <span class="gantt-dates">{s.state === "done" ? "Done" : s.state === "now" ? "Under way" : shortDate(s.start)}</span>
+                    </summary>
+                    <div class="gantt-more">
+                      {s.phase.description && <p>{s.phase.description}</p>}
+                      {s.phase.deliverables && (
+                        <ul>
+                          {lines(s.phase.deliverables).map((d) => (
+                            <li>{d}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <p class="gantt-when">
+                        {shortDate(s.start)} to {shortDate(s.end)}
+                      </p>
+                    </div>
+                  </details>
                 ))}
               </div>
             </section>
           )}
 
-          <section class="app-card">
-            <h2 class="app-h2">Proposals &amp; billing</h2>
+          {!plan && project.status !== "lost" && !isBuilt(project.status) && <NextSteps />}
+
+          <section class="app-card app-flush">
+            <h2>Proposals and billing</h2>
+            {billed > 0 && (
+              <div class="paid">
+                <div class="paid-bar" role="img" aria-label={`${formatMoney(paid)} of ${formatMoney(billed)} paid`}>
+                  {paid > 0 && <i class="is-paid" style={`flex-grow:${paid}`} />}
+                  {due > 0 && <i class="is-due" style={`flex-grow:${due}`} />}
+                  {later > 0 && <i class="is-later" style={`flex-grow:${later}`} />}
+                </div>
+                <ul>
+                  <li class="is-paid">
+                    Paid <strong>{formatMoney(paid)}</strong>
+                  </li>
+                  {due > 0 && (
+                    <li class="is-due">
+                      Due now <strong>{formatMoney(due)}</strong>
+                    </li>
+                  )}
+                  {later > 0 && (
+                    <li class="is-later">
+                      Later <strong>{formatMoney(later)}</strong>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
             {docs ? (
               <ul class="doc-list">
                 {view.quotes.map((q) => (
-                  <li>
-                    <a href={`/p/${q.token}`} class="doc-row">
-                      <span class="doc-kind">Proposal</span>
-                      <span class="doc-main">
-                        <strong>{q.number}</strong>
-                        <span class="muted small">{formatDate(q.sent_at ?? q.created_at)}</span>
-                      </span>
-                      <Pill tone={q.status === "sent" ? "action" : q.status === "accepted" ? "done" : "quiet"}>
-                        {q.status === "sent" ? "Review" : q.status === "accepted" ? "Accepted" : "Declined"}
-                      </Pill>
-                    </a>
-                  </li>
+                  <DocRow
+                    href={`/p/${q.token}`}
+                    kind="Proposal"
+                    title={q.number}
+                    sub={shortDate(q.sent_at ?? q.created_at)}
+                    amount={formatMoney(q.total_cents)}
+                    tone={q.status === "sent" ? "action" : q.status === "accepted" ? "done" : "quiet"}
+                    state={q.status === "sent" ? "Review" : q.status === "accepted" ? "Accepted" : "Declined"}
+                  />
                 ))}
-                {view.invoices.map((i) => (
-                  <li>
-                    <a href={`/i/${i.token}`} class="doc-row">
-                      <span class="doc-kind">Invoice</span>
-                      <span class="doc-main">
-                        <strong>
-                          {i.number} · {formatMoney(i.amount_cents)}
-                        </strong>
-                        <span class="muted small">{i.description}</span>
-                      </span>
-                      <Pill tone={i.status === "open" ? "action" : i.status === "paid" ? "done" : "quiet"}>
-                        {i.status === "open" ? "Due" : i.status === "paid" ? "Paid" : "Scheduled"}
-                      </Pill>
-                    </a>
-                  </li>
-                ))}
-                {view.plans.map((m) => (
-                  <li>
-                    <a href={`/m/${m.token}`} class="doc-row">
-                      <span class="doc-kind">Care plan</span>
-                      <span class="doc-main">
-                        <strong>{m.name}</strong>
-                        <span class="muted small">{formatMoney(m.monthly_cents)} a month</span>
-                      </span>
-                      <Pill tone={m.status === "active" ? "live" : m.status === "pending" || m.status === "past_due" ? "action" : "quiet"}>
-                        {{ pending: "Ready to start", active: "Active", past_due: "Payment issue", paused: "Paused", canceled: "Canceled" }[m.status as string] ?? m.status}
-                      </Pill>
-                    </a>
-                  </li>
-                ))}
+                {view.invoices.map((i) => {
+                  const late = i.status === "open" && i.due_date && i.due_date < today;
+                  return (
+                    <DocRow
+                      href={`/i/${i.token}`}
+                      kind="Invoice"
+                      title={invoiceTitle({ description: i.description, project_name: project.name })}
+                      sub={[i.number, i.status === "open" && i.due_date && `due ${shortDate(i.due_date)}`, i.status === "paid" && `paid ${shortDate(i.paid_at)}`].filter(Boolean).join(" · ")}
+                      amount={formatMoney(i.amount_cents)}
+                      tone={late ? "late" : i.status === "open" ? "action" : i.status === "paid" ? "done" : "quiet"}
+                      state={late ? "Overdue" : i.status === "open" ? "Due" : i.status === "paid" ? "Paid" : "Scheduled"}
+                    />
+                  );
+                })}
+                {view.plans.map((m) => {
+                  const [state, tone] = PLAN_STATE[m.status] ?? [m.status, "quiet" as Tone];
+                  return <DocRow href={`/m/${m.token}`} kind="Care plan" title={m.name} sub={`${m.hours_included}h a month`} amount={`${formatMoney(m.monthly_cents)}/mo`} tone={tone} state={state} />;
+                })}
               </ul>
             ) : (
-              <p class="muted">Your proposal will appear here once it's ready, then invoices as each phase starts.</p>
+              <p class="card-none">The proposal will appear here, then an invoice as each phase starts.</p>
             )}
           </section>
 
-          <section class="app-card" id="requests">
-            <h2 class="app-h2">Requests</h2>
-            {view.requests.length > 0 && <RequestList rows={view.requests} showProject={false} />}
-            <details class="req-new" open={view.requests.length === 0 || Boolean(err)}>
-              <summary>Ask for something</summary>
+          <section class="app-card app-flush" id="requests">
+            <h2>Requests</h2>
+            {view.requests.length > 0 ? (
+              <RequestList rows={view.requests} org={org} showProject={false} />
+            ) : (
+              <p class="card-none">Changes and questions you send us will show here, with our replies.</p>
+            )}
+            <details class="req-new" id="new" open={Boolean(err)}>
+              <summary>
+                <Icon name="plus" />
+                New request
+              </summary>
               <ErrorAlert error={err} />
-              <RequestForm action={`/portal/projects/${project.id}/requests`} />
+              <RequestForm action={`/portal/projects/${project.id}/requests`} org={org} />
             </details>
           </section>
         </div>
 
         <aside class="app-side">
-          {view.intake.length > 0 && (
+          {view.intake.map((n) => {
+            const b = readBrief(n.body);
+            return (
+              <section class="app-card brief">
+                <h2>What you asked for</h2>
+                {b.facts.length > 0 && (
+                  <dl>
+                    {b.facts.map(([k, v]) => (
+                      <>
+                        <dt>{k === "What success looks like" ? "Goal" : k}</dt>
+                        <dd>{v}</dd>
+                      </>
+                    ))}
+                  </dl>
+                )}
+                {b.needs.length > 0 && (
+                  <ul>
+                    {b.needs.map((x) => (
+                      <li>{x.replace(/^[^:]{2,24}: /, "")}</li>
+                    ))}
+                  </ul>
+                )}
+                {b.words.map((w) => (
+                  <p class="prewrap">{w}</p>
+                ))}
+              </section>
+            );
+          })}
+          {activity.length > 0 && (
             <section class="app-card">
-              <h3>What you asked for</h3>
-              {view.intake.map((n) => (
-                <div class="intake-note">
-                  <p class="muted small">
-                    {n.title} · {formatDate(n.created_at)}
-                  </p>
-                  <p class="prewrap">{n.body}</p>
-                </div>
-              ))}
+              <h2>History</h2>
+              <History items={activity} org={org} />
             </section>
           )}
           <section class="app-card">
-            <h3>People on this project</h3>
+            <div class="card-head">
+              <h2>People</h2>
+              <a href="/portal/team">{u.role === "owner" ? "Invite" : "See all"}</a>
+            </div>
             <ul class="people">
               <li>
                 <Avatar name="Built Once" team />
                 <span>
-                  Built Once team <span class="muted">· building it</span>
+                  Built Once <small>Project team</small>
                 </span>
               </li>
               {team.map((p) => (
                 <li>
                   <Avatar name={p.name} />
                   <span>
-                    {p.name}
-                    {p.id === u.id && <span class="muted"> (you)</span>}
+                    {p.name} <small>{p.id === u.id ? "You" : org}</small>
                   </span>
                 </li>
               ))}
             </ul>
-            <a href="/portal/team" class="small">
-              {u.role === "owner" ? "Invite someone" : "See your team"}
-            </a>
           </section>
         </aside>
       </div>
-    </AppLayout>,
+    </Page>,
   );
 });
 
@@ -1046,39 +1243,50 @@ clientPortalRoutes.post("/projects/:id/requests", async (c) => {
   return c.redirect(`/portal/requests/${id}?ok=request`, 303);
 });
 
+const SHOW: Record<string, [label: string, keep: (r: RequestRow) => boolean]> = {
+  open: ["Open", (r) => r.status === "open" || r.status === "in_progress"],
+  closed: ["Closed", (r) => r.status === "done" || r.status === "declined"],
+};
+
 clientPortalRoutes.get("/requests", async (c) => {
   const u = me(c);
   const db = c.env.DB;
-  const [rows, ov] = await Promise.all([listClientRequests(db, u.client_id), clientOverview(db, u.client_id)]);
-  const projects = ov.projects.filter((p) => p.status !== "lost");
+  const org = clientLabel(u);
+  const [all, nav] = await Promise.all([listClientRequests(db, u.client_id), portalNav(db, u.client_id)]);
+  const show = SHOW[c.req.query("show") ?? ""] ? c.req.query("show")! : "all";
+  const rows = show === "all" ? all : all.filter(SHOW[show]![1]);
   const err = c.req.query("err") === "request" ? "Please pick a project and add a subject and a few words of detail." : undefined;
   return c.html(
-    <AppLayout c={c} title="Requests">
-      <section class="app-head">
-        <div>
-          <h1>Requests</h1>
-          <p class="muted">Changes, bugs and questions for the team. Everyone on your team can see these.</p>
-        </div>
-      </section>
+    <Page c={c} title="Requests">
+      <PageTop title="Requests" sub="Changes, problems and questions. Everyone on your team can see these." />
       <div class="app-grid">
-        <section class="app-card">
-          {rows.length ? <RequestList rows={rows} /> : <p class="muted">No requests yet.</p>}
+        <section class="app-card app-flush">
+          {all.length > 0 && (
+            <nav class="tabs" aria-label="Show">
+              {[["all", "All", all.length] as const, ...Object.entries(SHOW).map(([k, [label, keep]]) => [k, label, all.filter(keep).length] as const)].map(([k, label, n]) => (
+                <a href={k === "all" ? "/portal/requests" : `/portal/requests?show=${k}`} aria-current={show === k ? "page" : undefined}>
+                  {label} <span>{n}</span>
+                </a>
+              ))}
+            </nav>
+          )}
+          {rows.length ? <RequestList rows={rows} org={org} /> : <p class="card-none">{all.length ? "Nothing here." : "No requests yet. Send one whenever something needs changing."}</p>}
         </section>
         <aside class="app-side">
-          <section class="app-card">
-            <h3>New request</h3>
+          <section class="app-card" id="new">
+            <h2>New request</h2>
             <ErrorAlert error={err} />
-            {projects.length ? (
-              <RequestForm action="/portal/requests" projects={projects} />
+            {nav.projects.length ? (
+              <RequestForm action="/portal/requests" projects={nav.projects} org={org} />
             ) : (
-              <p class="muted small">
+              <p class="card-none">
                 Requests belong to a project. <a href="/portal/projects/new">Start one</a> first.
               </p>
             )}
           </section>
         </aside>
       </div>
-    </AppLayout>,
+    </Page>,
   );
 });
 
@@ -1100,49 +1308,78 @@ async function loadOwnRequest(c: Context<AppEnv>) {
 clientPortalRoutes.get("/requests/:id", async (c) => {
   const r = await loadOwnRequest(c);
   if (!r) return c.notFound();
+  const u = me(c);
+  const org = clientLabel(u);
   const messages = await requestMessages(c.env.DB, r.id);
   const closed = r.status === "done" || r.status === "declined";
   const err = c.req.query("err") === "empty" ? "Write a few words before sending." : undefined;
+  const people = [...new Map(messages.map((m) => [m.author_name, m])).values()];
   return c.html(
-    <AppLayout c={c} title={r.title}>
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="/portal/requests">Requests</a> / {r.title}
-      </nav>
-      <section class="app-head">
-        <div>
-          <p class="eyebrow">
-            {REQUEST_KINDS[r.kind] ?? r.kind} · <a href={`/portal/projects/${r.project_id}`}>{r.project_name}</a>
-          </p>
-          <h1 class="h1-sm">{r.title}</h1>
-        </div>
-        <Pill tone={requestTone(r.status)}>{REQUEST_STATUSES[r.status] ?? r.status}</Pill>
-      </section>
-      <div class="thread">
-        {messages.map((m) => (
-          <article class={`msg msg-${m.author}`}>
-            <header>
+    <Page c={c} title={r.title}>
+      <PageTop title={r.title} crumbs={[["/portal/requests", "Requests"]]} pill={<Pill tone={requestTone(r.status)}>{REQUEST_STATUSES[r.status] ?? r.status}</Pill>} />
+      <div class="app-grid">
+        <section class="app-card thread">
+          {messages.map((m) => (
+            <article class={`msg msg-${m.author}`}>
               <Avatar name={m.author_name} team={m.author === "team"} />
-              <strong>{m.author_name}</strong>
-              <span class="muted small">{formatWhen(m.created_at)}</span>
-            </header>
-            <p class="prewrap">{m.body}</p>
-          </article>
-        ))}
-        <form method="post" action={`/portal/requests/${r.id}/reply`} class="app-card stack reply">
-          <ErrorAlert error={err} />
-          <label>
-            Reply
-            {closed && <span class="hint">This request is {r.status === "done" ? "done" : "closed"}. Replying opens it again.</span>}
-            <textarea name="body" rows={4} required />
-          </label>
-          <div>
-            <button class="btn" type="submit">
-              Send reply
-            </button>
-          </div>
-        </form>
+              <div>
+                <header>
+                  <strong>{m.author_name}</strong>
+                  <When at={m.created_at} />
+                </header>
+                <p class="prewrap">{m.body}</p>
+              </div>
+            </article>
+          ))}
+          <form method="post" action={`/portal/requests/${r.id}/reply`} class="msg-reply">
+            <Avatar name={u.name} />
+            <div class="stack">
+              <ErrorAlert error={err} />
+              <label>
+                <span class="sr-only">Reply</span>
+                <textarea name="body" rows={3} required placeholder="Write a reply" />
+              </label>
+              <div class="msg-send">
+                <button class="btn" type="submit">
+                  Send reply
+                </button>
+                {closed && <span>This request is {r.status === "done" ? "done" : "closed"}. A reply opens it again.</span>}
+              </div>
+            </div>
+          </form>
+        </section>
+        <aside class="app-side">
+          <section class="app-card brief">
+            <h2>Details</h2>
+            <dl>
+              <dt>Project</dt>
+              <dd>
+                <a href={`/portal/projects/${r.project_id}`}>{projectName(r.project_name, org)}</a>
+              </dd>
+              <dt>Type</dt>
+              <dd>{REQUEST_KINDS[r.kind] ?? r.kind}</dd>
+              <dt>Sent</dt>
+              <dd>{shortDate(r.created_at)}</dd>
+              <dt>Updated</dt>
+              <dd>{shortDate(r.updated_at)}</dd>
+            </dl>
+          </section>
+          <section class="app-card">
+            <h2>In this conversation</h2>
+            <ul class="people">
+              {people.map((m) => (
+                <li>
+                  <Avatar name={m.author_name} team={m.author === "team"} />
+                  <span>
+                    {m.author_name} <small>{m.author === "team" ? "Project team" : m.user_id === u.id ? "You" : org}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
       </div>
-    </AppLayout>,
+    </Page>,
   );
 });
 
@@ -1158,6 +1395,35 @@ clientPortalRoutes.post("/requests/:id/reply", async (c) => {
     notifyOwner(c.env, `Reply on: ${r.title}`, `${u.name} (${clientLabel(u)}) wrote:\n\n${body}\n\nReply: ${absoluteUrl(c, `/admin/requests/${r.id}`)}`),
   );
   return c.redirect(`/portal/requests/${r.id}?ok=reply`, 303);
+});
+
+/* ---------------- Billing ---------------- */
+
+clientPortalRoutes.get("/billing", async (c) => {
+  const u = me(c);
+  const org = clientLabel(u);
+  const today = todayIso();
+  const b = await clientBilling(c.env.DB, u.client_id, { scheduled: true });
+  const t = billingTotals(b);
+  const monthly = b.plans.filter((m) => m.status === "active").reduce((n, m) => n + m.monthly_cents, 0);
+  const nothing = !b.invoices.length && !b.proposals.length && !b.plans.length;
+  return c.html(
+    <Page c={c} title="Billing">
+      <PageTop title="Billing" />
+      <Figures
+        items={[
+          { label: "Due now", value: formatMoney(t.due), note: !t.due ? "Nothing to pay" : t.next ? (t.next < today ? `Overdue since ${shortDate(t.next)}` : `By ${shortDate(t.next)}`) : "Ready to pay", strong: t.due > 0 },
+          { label: "Coming up", value: formatMoney(t.later), note: "Billed as each phase starts" },
+          { label: "Paid so far", value: formatMoney(t.paid), note: "All projects" },
+          ...(monthly ? [{ label: "Care plans", value: formatMoney(monthly), note: "A month" }] : []),
+        ]}
+      />
+      <div class="app-card app-flush bills">
+        {nothing ? <p class="card-none">Nothing here yet. Proposals and invoices will show up as your project gets going.</p> : <BillingLists b={b} org={org} today={today} />}
+      </div>
+      {!nothing && <p class="app-fine">{c.get("settings").payment_instructions}</p>}
+    </Page>,
+  );
 });
 
 /* ---------------- Team ---------------- */
@@ -1176,18 +1442,12 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
   const org = clientLabel(u);
   const v = opts.values ?? {};
   return (
-    <AppLayout c={c} title="Team">
-      <section class="app-head">
-        <div>
-          <p class="eyebrow">{org}</p>
-          <h1>Team</h1>
-          <p class="muted">Everyone here can see every project, proposal and invoice for {org}, and send requests.</p>
-        </div>
-      </section>
+    <Page c={c} title="Team">
+      <PageTop title="Team" sub="Everyone here can see all projects and billing, and send requests." />
       <div class="app-grid">
         <div class="app-col">
-          <section class="app-card">
-            <h2 class="app-h2">
+          <section class="app-card app-flush">
+            <h2>
               People <span class="count">{team.length}</span>
             </h2>
             <ul class="member-list">
@@ -1197,24 +1457,26 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
             </ul>
           </section>
           {invites.length > 0 && (
-            <section class="app-card">
-              <h2 class="app-h2">Invited</h2>
+            <section class="app-card app-flush">
+              <h2>Invited</h2>
               <ul class="member-list">
                 {invites.map((i) => (
                   <li class="member">
                     <Avatar name={i.name || i.email} />
                     <span class="member-main">
                       <strong>{i.name || i.email}</strong>
-                      <span class="muted small">
-                        {i.email} · {CLIENT_ROLES[i.role]} · invite expires {formatDate(i.expires_at)}
-                      </span>
+                      <span>{i.email}</span>
                     </span>
+                    <span class="member-seen">Expires {shortDate(i.expires_at)}</span>
+                    <Pill tone="quiet">{CLIENT_ROLES[i.role]}</Pill>
                     {owner && (
-                      <form method="post" action={`/portal/team/invites/${i.id}/revoke`}>
-                        <button class="linklike" type="submit">
-                          Cancel invite
-                        </button>
-                      </form>
+                      <span class="member-actions">
+                        <form method="post" action={`/portal/team/invites/${i.id}/revoke`}>
+                          <button class="linklike" type="submit">
+                            Cancel invite
+                          </button>
+                        </form>
+                      </span>
                     )}
                   </li>
                 ))}
@@ -1224,7 +1486,7 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
         </div>
         <aside class="app-side">
           <section class="app-card">
-            <h3>Invite someone</h3>
+            <h2>Invite someone</h2>
             {opts.invite && (
               <div class="alert alert-ok" role="status">
                 <p>
@@ -1251,29 +1513,31 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
                   Work email
                   <input name="email" type="email" autocomplete="off" required value={v.email ?? ""} />
                 </label>
-                <label>
-                  Role
-                  <select name="role">
-                    <option value="member" selected={v.role !== "owner"}>
-                      Member
-                    </option>
-                    <option value="owner" selected={v.role === "owner"}>
-                      Owner
-                    </option>
-                  </select>
-                  <span class="hint">Members see everything and send requests. Owners can also invite and remove people.</span>
-                </label>
+                <fieldset>
+                  <legend>Role</legend>
+                  <div class="seg seg-fill">
+                    <label>
+                      <input type="radio" name="role" value="member" checked={v.role !== "owner"} />
+                      <span>Member</span>
+                    </label>
+                    <label>
+                      <input type="radio" name="role" value="owner" checked={v.role === "owner"} />
+                      <span>Owner</span>
+                    </label>
+                  </div>
+                  <p class="hint">Owners can also invite and remove people.</p>
+                </fieldset>
                 <button class="btn btn-block" type="submit">
                   Create invite
                 </button>
               </form>
             ) : (
-              <p class="muted small">Ask an owner on your team to invite people.</p>
+              <p class="card-none">Ask an owner on your team to invite people.</p>
             )}
           </section>
         </aside>
       </div>
-    </AppLayout>
+    </Page>
   );
 }
 
@@ -1285,28 +1549,31 @@ function MemberRow({ person, me: u, owner }: { person: ClientUser; me: PortalUse
       <span class="member-main">
         <strong>
           {person.name}
-          {self && <span class="muted"> (you)</span>}
+          {self && <small> You</small>}
         </strong>
-        <span class="muted small">
-          {person.email} · {person.last_login_at ? `last signed in ${formatDate(person.last_login_at)}` : "hasn't signed in yet"}
-        </span>
+        <span>{person.email}</span>
       </span>
-      {owner && !self ? (
-        <span class="member-actions">
-          <form method="post" action={`/portal/team/${person.id}/role`}>
-            <input type="hidden" name="role" value={person.role === "owner" ? "member" : "owner"} />
-            <button class="linklike" type="submit">
-              {person.role === "owner" ? "Make member" : "Make owner"}
-            </button>
-          </form>
-          <form method="post" action={`/portal/team/${person.id}/remove`} data-confirm={`Remove ${person.name}? They'll lose access right away.`}>
-            <button class="linklike danger" type="submit">
-              Remove
-            </button>
-          </form>
-        </span>
-      ) : null}
+      <span class="member-seen">{person.last_login_at ? `Last here ${shortDate(person.last_login_at)}` : "Not signed in yet"}</span>
       <Pill tone={person.role === "owner" ? "info" : "quiet"}>{CLIENT_ROLES[person.role]}</Pill>
+      {owner && (
+        <span class="member-actions">
+          {!self && (
+            <>
+              <form method="post" action={`/portal/team/${person.id}/role`}>
+                <input type="hidden" name="role" value={person.role === "owner" ? "member" : "owner"} />
+                <button class="linklike" type="submit">
+                  {person.role === "owner" ? "Make member" : "Make owner"}
+                </button>
+              </form>
+              <form method="post" action={`/portal/team/${person.id}/remove`} data-confirm={`Remove ${person.name}? They'll lose access right away.`}>
+                <button class="linklike danger" type="submit">
+                  Remove
+                </button>
+              </form>
+            </>
+          )}
+        </span>
+      )}
     </li>
   );
 }
@@ -1388,64 +1655,65 @@ async function accountPage(c: Context<AppEnv>, error?: string) {
     .first<{ n: number }>();
   const otherCount = others?.n ?? 0;
   return (
-    <AppLayout c={c} title="Account">
-      <section class="app-head">
-        <div>
-          <h1>Account</h1>
-        </div>
-      </section>
-      <div class="app-grid app-grid-even">
-        <form method="post" action="/portal/account" class="app-card stack">
-          <h2 class="app-h2">Profile</h2>
-          <ErrorAlert error={error} />
-          <label>
-            Name
-            <input name="name" autocomplete="name" required value={u.name} />
-          </label>
-          <label>
-            Email
-            <input type="email" value={u.email} disabled />
-            <span class="hint">
-              To change it, email <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
-            </span>
-          </label>
-          <p class="muted small">
-            {CLIENT_ROLES[u.role]} at {clientLabel(u)}
-          </p>
-          <div>
-            <button class="btn" type="submit">
-              Save
-            </button>
+    <Page c={c} title="Account">
+      <PageTop title="Account" />
+      <div class="app-card app-flush settings">
+        <form method="post" action="/portal/account" class="setting">
+          <h2>Profile</h2>
+          <div class="stack">
+            <ErrorAlert error={error} />
+            <label>
+              Name
+              <input name="name" autocomplete="name" required value={u.name} />
+            </label>
+            <label>
+              Email
+              <input type="email" value={u.email} disabled />
+              <span class="hint">
+                To change it, email <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
+              </span>
+            </label>
+            <div>
+              <button class="btn" type="submit">
+                Save
+              </button>
+            </div>
           </div>
         </form>
-        <section class="app-card stack">
-          <h2 class="app-h2">Signing in</h2>
-          <p class="muted">
-            {emailConfigured(c.env) ? (
-              <>
-                There's no password. Each time you sign in, we email a code to <strong>{u.email}</strong>.
-              </>
-            ) : (
-              <>
-                There's no password. To sign in on another device, ask us for a sign-in link at{" "}
-                <a href={`mailto:${s.contact_email}?subject=Portal%20sign-in%20link`}>{s.contact_email}</a>.
-              </>
-            )}{" "}
-            You stay signed in for 30 days on each device.
+        <section class="setting">
+          <h2>Organization</h2>
+          <p>
+            {clientLabel(u)}, {CLIENT_ROLES[u.role].toLowerCase()}
           </p>
-          <p class="muted small">
-            {otherCount === 0 ? "You're not signed in anywhere else." : `Also signed in on ${otherCount} other ${otherCount === 1 ? "device" : "devices"}.`}
-          </p>
-          {otherCount > 0 && (
-            <form method="post" action="/portal/account/sessions">
-              <button class="btn btn-ghost" type="submit">
-                Sign out other devices
-              </button>
-            </form>
-          )}
+        </section>
+        <section class="setting">
+          <h2>Signing in</h2>
+          <div class="stack">
+            <p>
+              {emailConfigured(c.env) ? (
+                <>
+                  There's no password. We email a code to <strong>{u.email}</strong> each time.
+                </>
+              ) : (
+                <>
+                  There's no password. For another device, ask us for a sign-in link at{" "}
+                  <a href={`mailto:${s.contact_email}?subject=Portal%20sign-in%20link`}>{s.contact_email}</a>.
+                </>
+              )}{" "}
+              Each device stays signed in for 30 days.
+            </p>
+            <p class="hint">{otherCount === 0 ? "You're not signed in anywhere else." : `Also signed in on ${otherCount} other ${otherCount === 1 ? "device" : "devices"}.`}</p>
+            {otherCount > 0 && (
+              <form method="post" action="/portal/account/sessions">
+                <button class="btn btn-ghost" type="submit">
+                  Sign out other devices
+                </button>
+              </form>
+            )}
+          </div>
         </section>
       </div>
-    </AppLayout>
+    </Page>
   );
 }
 

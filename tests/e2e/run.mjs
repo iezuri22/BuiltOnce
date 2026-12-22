@@ -600,9 +600,14 @@ try {
   check(await pub.getByText("Your account is ready").isVisible(), "sign-up lands on the project in the portal");
   check(await pub.locator(".stepper .step-now", { hasText: "Request" }).isVisible(), "project shows it's at the request step");
   check(await pub.getByText("What you asked for").isVisible(), "project shows what the client asked for");
-  const asked = await pub.locator(".prewrap").first().innerText();
-  check(/Save staff time, Get paid faster/.test(asked), "with the goals they ticked");
-  check(/Asked for: Website, Dashboard\nBusiness: Restaurant/.test(asked) && /- Website: Reservations\n- Dashboard: Food costs/.test(asked) && asked.includes(words), "and every project, the business and what they need");
+  const asked = pub.locator(".app-card", { has: pub.getByRole("heading", { name: "What you asked for" }) });
+  const facts = await asked.locator("dt, dd").allInnerTexts();
+  const fact = (label) => facts[facts.indexOf(label) + 1];
+  check(fact("Goal") === "Save staff time, Get paid faster", "with the goals they ticked");
+  check(
+    fact("Asked for") === "Website, Dashboard" && fact("Business") === "Restaurant" && (await asked.locator("li").allInnerTexts()).join() === "Reservations,Food costs" && (await asked.locator(".prewrap").first().innerText()).includes(words),
+    "and every project, the business and what they need",
+  );
   const portalCookie = (await visitor.cookies()).find((c) => c.name === "bo_client");
   check(portalCookie && portalCookie.httpOnly && portalCookie.secure && portalCookie.sameSite === "Lax", "portal cookie is HttpOnly, Secure and SameSite=Lax");
   await shot(pub, "01-portal-signup-project");
@@ -797,7 +802,12 @@ try {
   check((await docRow("Invoice").locator(".pill", { hasText: "Paid" }).count()) === 2, "both paid invoices show Paid");
   check(await docRow("Care plan").locator(".pill", { hasText: "Active" }).isVisible(), "project shows the active care plan");
   check((await pub.locator(".app-card .gantt-row").count()) === 4, "project shows the timeline");
-  await pub.selectOption("form[action$='/requests'] select[name=kind]", "change");
+  check(!(await pub.locator("form[action$='/requests']").isVisible()), "the request form stays folded away until it's wanted");
+  await pub.click(".app-head a:has-text('New request')");
+  check(await pub.locator("form[action$='/requests'] input[name=title]").evaluate((el) => el === document.activeElement), "New request opens the form, ready to type");
+  await pub.locator("form[action$='/requests'] label", { hasText: "Problem" }).click();
+  await pub.locator("form[action$='/requests'] label", { hasText: "Change" }).click();
+  check((await pub.locator("form[action$='/requests'] input[name=kind]:checked").inputValue()) === "change", "the kind of request is a tap");
   await pub.fill("form[action$='/requests'] input[name=title]", "Add Spanish to the booking form");
   await pub.fill("form[action$='/requests'] textarea[name=body]", "Families keep asking for a Spanish version.");
   await pub.click("form[action$='/requests'] button[type=submit]");
@@ -818,6 +828,18 @@ try {
   await pub.goto(requestUrl);
   check(await pub.locator(".msg-team", { hasText: "Launch phase" }).isVisible(), "client sees the team's reply");
   check(await pub.locator(".app-head .pill", { hasText: "In progress" }).isVisible(), "request is in progress");
+  check((await pub.locator(".side nav a", { hasText: "Requests" }).first().innerText()).replace(/\s+/g, " ").trim() === "Requests 1", "the menu counts the reply waiting for them");
+  await pub.goto(BASE + "/portal/requests?show=closed");
+  check((await pub.getByText("Add Spanish to the booking form").count()) === 0, "closed requests leave out the open one");
+  await pub.goto(BASE + "/portal/requests?show=open");
+  check(await pub.getByText("Add Spanish to the booking form").first().isVisible(), "open requests list it");
+  await pub.goto(BASE + "/portal/projects");
+  check((await pub.locator(".proj-row").count()) === 1, "Projects lists the project");
+  await pub.goto(BASE + "/portal/billing");
+  const bills = (heading) => pub.locator(".doc-section", { has: pub.getByRole("heading", { name: heading, exact: true }) }).locator("li");
+  check((await bills("Paid").count()) === 2 && (await bills("Coming up").count()) === 2, "Billing lists what's paid and what's coming up");
+  check(await bills("Care plans").getByText("Manage").isVisible(), "and the care plan");
+  await shot(pub, "08b-portal-billing");
 
   await pub.goto(BASE + "/portal/team");
   await pub.fill("form[action='/portal/team/invite'] input[name=name]", "Sam Ortiz");

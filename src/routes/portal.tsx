@@ -1,10 +1,8 @@
 import { Hono } from "hono";
-import { raw } from "hono/html";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "../lib/email";
-import { clientBilling } from "../lib/portal";
-import { scheduleTimeline } from "../lib/planning";
+import { clientBilling, projectName, roadmap } from "../lib/portal";
 import {
   acceptQuote,
   activateMaintenance,
@@ -25,52 +23,12 @@ import {
   verifyWebhookSignature,
   type StripeEvent,
 } from "../lib/stripe";
-import type { Invoice, MaintenanceLog, MaintenancePlan, ProjectWithClient, Quote, QuoteSnapshot } from "../lib/types";
+import type { Invoice, MaintenanceLog, MaintenancePlan, Phase, ProjectWithClient, Quote, QuoteSnapshot } from "../lib/types";
 import { formatDate, formatMoney, lines, nowIso, todayIso } from "../lib/util";
-import { Head, Logo } from "../views/site";
+import { BillingLists, billingTotals, invoiceTitle } from "../views/billing-lists";
+import { Bar, DocLayout, Icon, TimeAxis, TimeSpan, shortDate } from "../views/portal-ui";
 
 export const portalRoutes = new Hono<AppEnv>();
-
-function PortalLayout({ c, title, children }: { c: Context<AppEnv>; title: string; children: any }) {
-  const s = c.get("settings");
-  return (
-    <>
-      {raw("<!DOCTYPE html>")}
-      <html lang="en">
-        <Head
-          meta={{
-            title,
-            description: `${title} from ${s.business_name}`,
-            path: new URL(c.req.url).pathname,
-            siteUrl: c.env.SITE_URL,
-            settings: s,
-            noindex: true,
-          }}
-        />
-        <body class="portal">
-          <header class="portal-header">
-            <div class="wrap header-inner">
-              <Logo />
-              {c.get("clientUser") ? (
-                <a class="btn btn-small btn-ghost" href="/portal">
-                  Your portal
-                </a>
-              ) : (
-                <span class="muted small">
-                  Questions? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-                </span>
-              )}
-            </div>
-          </header>
-          <main class="wrap portal-main">{children}</main>
-          <footer class="portal-footer wrap muted small">
-            {s.business_name} · {s.owner_name} · {new Date().getUTCFullYear()}
-          </footer>
-        </body>
-      </html>
-    </>
-  );
-}
 
 function StatusBadge({ status }: { status: string }) {
   const label: Record<string, string> = {
@@ -99,7 +57,7 @@ function Alert({ kind, children }: { kind: "ok" | "error" | "info"; children: an
 }
 
 function PaymentInstructions({ settings }: { settings: Settings }) {
-  return <p class="muted small">{settings.payment_instructions}</p>;
+  return <p class="doc-fine">{settings.payment_instructions}</p>;
 }
 
 /* ---------------- Billing: one page per client, no sign-in ---------------- */
@@ -118,161 +76,44 @@ portalRoutes.get("/b/:token", async (c) => {
     clientBilling(db, client.id),
     db.prepare("SELECT COUNT(*) AS n FROM client_users WHERE client_id = ?").bind(client.id).first<{ n: number }>(),
   ]);
-  const open = b.invoices.filter((i) => i.status === "open");
-  const paid = b.invoices.filter((i) => i.status === "paid");
-  const due = open.reduce((sum, i) => sum + i.amount_cents, 0);
+  const { due, next } = billingTotals(b);
   const today = todayIso();
   const org = client.company || client.name;
   const nothing = !b.invoices.length && !b.proposals.length && !b.plans.length;
-  // Invoice descriptions often start with the project's name; the project is shown underneath instead.
-  const short = (i: { description: string; project_name: string }) =>
-    i.description.startsWith(`${i.project_name} — `) ? i.description.slice(i.project_name.length + 3) : i.description;
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "no-referrer");
   return c.html(
-    <PortalLayout c={c} title={`Billing · ${org}`}>
-      <section class="doc bill-doc">
-        <div class="doc-head">
+    <DocLayout c={c} title={`Billing · ${org}`}>
+      <article class="paper bill-doc">
+        <header class="paper-cover">
           <div>
-            <p class="eyebrow">Billing</p>
+            <p class="paper-kind">Billing</p>
             <h1>{org}</h1>
-            <p class="muted">Invoices, proposals and care plans from {s.business_name}. Bookmark this page: it stays up to date.</p>
+            <p>Bookmark this page. It stays up to date.</p>
           </div>
           <div class="bill-total">
             <span>{due ? "Due now" : "Balance"}</span>
             <strong>{formatMoney(due)}</strong>
+            {due > 0 && next && <span>{next < today ? `Overdue since ${shortDate(next)}` : `By ${shortDate(next)}`}</span>}
           </div>
-        </div>
-
-        {nothing && <p class="muted">Nothing here yet. When we send an invoice, a proposal or a care plan, it shows up on this page.</p>}
-
-        {b.proposals.length > 0 && (
-          <div class="doc-section">
-            <h2>Proposals</h2>
-            <ul class="bill-list">
-              {b.proposals.map((q) => (
-                <li>
-                  <span class="bill-main">
-                    <strong>Proposal {q.number}</strong>
-                    <span class="muted small">
-                      {q.project_name}
-                      {q.valid_until ? ` · valid until ${formatDate(q.valid_until)}` : ""}
-                    </span>
-                  </span>
-                  <span class="bill-amount">{formatMoney(q.total_cents)}</span>
-                  <a class="btn btn-small" href={`/p/${q.token}`}>
-                    Review
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {open.length > 0 && (
-          <div class="doc-section">
-            <h2>Due</h2>
-            <ul class="bill-list">
-              {open.map((i) => {
-                const late = i.due_date && i.due_date < today;
-                return (
-                  <li>
-                    <span class="bill-main">
-                      <strong>
-                        {i.number} · {short(i)}
-                      </strong>
-                      <span class="muted small">
-                        {late ? <span class="bill-late">Overdue since {formatDate(i.due_date)}</span> : i.due_date ? `Due ${formatDate(i.due_date)}` : "Due now"} ·{" "}
-                        {i.project_name}
-                      </span>
-                    </span>
-                    <span class="bill-amount">{formatMoney(i.amount_cents)}</span>
-                    <a class="btn btn-small" href={`/i/${i.token}`}>
-                      Pay
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
-        {b.plans.length > 0 && (
-          <div class="doc-section">
-            <h2>Care plans</h2>
-            <ul class="bill-list">
-              {b.plans.map((m) => (
-                <li>
-                  <span class="bill-main">
-                    <strong>
-                      {m.name} · {m.hours_included}h a month
-                    </strong>
-                    <span class="muted small">
-                      {m.project_name}
-                      {m.status === "active" && m.current_period_end ? ` · renews ${formatDate(m.current_period_end)}` : ""}
-                    </span>
-                  </span>
-                  <span class="bill-amount">
-                    {formatMoney(m.monthly_cents)}
-                    <span class="muted small">/mo</span>
-                  </span>
-                  {m.status === "pending" ? (
-                    <a class="btn btn-small" href={`/m/${m.token}`}>
-                      Start
-                    </a>
-                  ) : m.status === "past_due" ? (
-                    <a class="btn btn-small" href={`/m/${m.token}`}>
-                      Fix payment
-                    </a>
-                  ) : (
-                    <a class="btn btn-small btn-ghost" href={`/m/${m.token}`}>
-                      {m.status === "active" ? "Manage" : "View"}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {paid.length > 0 && (
-          <div class="doc-section">
-            <h2>Paid</h2>
-            <ul class="bill-list bill-list-quiet">
-              {paid.map((i) => (
-                <li>
-                  <span class="bill-main">
-                    <a href={`/i/${i.token}`}>
-                      {i.number} · {short(i)}
-                    </a>
-                    <span class="muted small">
-                      Paid {formatDate(i.paid_at)} · {i.project_name}
-                    </span>
-                  </span>
-                  <span class="bill-amount">{formatMoney(i.amount_cents)}</span>
-                  <StatusBadge status="paid" />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div class="doc-section bill-foot">
-          {open.length > 0 && <PaymentInstructions settings={s} />}
-          <p class="muted small">
+        </header>
+        {nothing ? <p class="card-none">Nothing here yet. When we send an invoice, a proposal or a care plan, it shows up on this page.</p> : <BillingLists b={b} org={org} today={today} />}
+        <footer class="paper-foot">
+          {due > 0 && <PaymentInstructions settings={s} />}
+          <p class="doc-fine">
             {(portalUsers?.n ?? 0) > 0 ? (
               <>
-                Your team also has a <a href="/portal/login">client portal</a> with timelines and requests.
+                Your team also has a <a href="/portal/login">client portal</a> with schedules and requests.
               </>
             ) : (
               <>
-                Want a client portal with your timeline and requests too? Just ask at <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
+                Want a client portal with your schedule and requests too? Just ask at <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
               </>
             )}
           </p>
-        </div>
-      </section>
-    </PortalLayout>,
+        </footer>
+      </article>
+    </DocLayout>,
   );
 });
 
@@ -297,187 +138,247 @@ export async function proposalPage(c: Context<AppEnv>, quote: Quote, preview: bo
   const s = c.get("settings");
   const snap = JSON.parse(quote.snapshot_json) as QuoteSnapshot;
   const expired = quote.status === "sent" && quote.valid_until && quote.valid_until < todayIso();
-  const timeline = scheduleTimeline(snap.phases, snap.start_date);
+  const org = snap.client_company || snap.client_name;
+  const phases = snap.phases.map((x) => ({ ...x, status: "planned" }) as unknown as Phase);
+  const plan = roadmap(phases, snap.start_date, todayIso());
+  const span = new TimeSpan(snap.start_date, plan.end);
+  const weeks = Math.round(snap.phases.reduce((n, x) => n + x.weeks, 0) * 2) / 2;
+  const canAccept = !preview && quote.status === "sent" && !expired;
   const firstInvoice =
     quote.status === "accepted"
       ? await c.env.DB.prepare("SELECT * FROM invoices WHERE quote_id = ? AND status = 'open' ORDER BY number LIMIT 1").bind(quote.id).first<Invoice>()
       : null;
   const err = c.req.query("err");
+  const contents: [id: string, label: string][] = [
+    ...(snap.summary || snap.goals.length ? [["building", "What we're building"] as [string, string]] : []),
+    ["timeline", "Timeline"],
+    ["phases", "Phases and pricing"],
+    ...(quote.terms ? [["terms", "Terms"] as [string, string]] : []),
+    ["after", "After launch"],
+    ...(canAccept || preview ? [["accept", "Accept"] as [string, string]] : []),
+  ];
   return (
-    <PortalLayout c={c} title={`Proposal ${quote.number}`}>
-      <section class="doc">
-        <div class="doc-head">
-          <div>
-            <p class="eyebrow">
-              Proposal {quote.number} · {formatDate(quote.sent_at ?? quote.created_at, "long")}
-            </p>
-            <h1>{snap.project_name}</h1>
-            <p class="muted">
-              Prepared for {snap.client_name}
-              {snap.client_company ? `, ${snap.client_company}` : ""} by {s.owner_name}
-            </p>
-          </div>
-          <StatusBadge status={expired ? "void" : quote.status} />
-        </div>
-
+    <DocLayout c={c} title={`Proposal ${quote.number}`}>
+      <div class="desk-notes">
         {preview && <Alert kind="info">Preview of draft {quote.number}. The client sees this page once you mark it sent.</Alert>}
         {err && <Alert kind="error">{err}</Alert>}
         {quote.status === "accepted" && (
           <Alert kind="ok">
             Accepted by {quote.accepted_name} on {formatDate(quote.accepted_at, "long")}. Thank you!{" "}
-            {firstInvoice && (
-              <a href={`/i/${firstInvoice.token}`}>
-                Pay the first invoice ({formatMoney(firstInvoice.amount_cents)}) →
-              </a>
-            )}
+            {firstInvoice && <a href={`/i/${firstInvoice.token}`}>Pay the open invoice ({formatMoney(firstInvoice.amount_cents)})</a>}
           </Alert>
         )}
         {quote.status === "declined" && <Alert kind="info">This proposal was declined. If anything changes, just reply to our email.</Alert>}
         {quote.status === "void" && <Alert kind="info">This proposal has been replaced or withdrawn.</Alert>}
         {expired && <Alert kind="info">This proposal expired on {formatDate(quote.valid_until, "long")}. Email us and we'll refresh it.</Alert>}
+      </div>
+      <div class="proposal">
+        <article class="paper">
+          <header class="paper-cover">
+            <div>
+              <p class="paper-kind">
+                Proposal {quote.number} <StatusBadge status={expired ? "void" : quote.status} />
+              </p>
+              <h1>{projectName(snap.project_name, org)}</h1>
+              <p>
+                Prepared for {snap.client_name}
+                {snap.client_company ? `, ${snap.client_company}` : ""}
+              </p>
+            </div>
+            <dl>
+              <div>
+                <dt>Fixed price</dt>
+                <dd>{formatMoney(quote.total_cents)}</dd>
+              </div>
+              <div>
+                <dt>Length</dt>
+                <dd>
+                  {weeks} {weeks === 1 ? "week" : "weeks"}
+                </dd>
+              </div>
+              <div>
+                <dt>Starts</dt>
+                <dd>{shortDate(snap.start_date)}</dd>
+              </div>
+              <div>
+                <dt>Finishes</dt>
+                <dd>{shortDate(plan.end)}</dd>
+              </div>
+            </dl>
+          </header>
 
-        {quote.intro && (
-          <div class="doc-section intro">
-            {quote.intro.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((p) => (
-              <p>{p}</p>
-            ))}
-          </div>
-        )}
+          {quote.intro && (
+            <div class="paper-part intro">
+              {quote.intro
+                .replace(/\r\n?/g, "\n")
+                .split(/\n\s*\n/)
+                .map((x) => (
+                  <p>{x}</p>
+                ))}
+            </div>
+          )}
 
-        {(snap.summary || snap.goals.length > 0) && (
-          <div class="doc-section">
-            <h2>What we're building</h2>
-            {snap.summary && <p>{snap.summary}</p>}
-            {snap.goals.length > 0 && (
-              <>
-                <h3>Goals</h3>
-                <ul class="checks">
+          {(snap.summary || snap.goals.length > 0) && (
+            <section class="paper-part" id="building">
+              <h2>What we're building</h2>
+              {snap.summary && <p>{snap.summary}</p>}
+              {snap.goals.length > 0 && (
+                <ul class="goals">
                   {snap.goals.map((g) => (
-                    <li>{g}</li>
+                    <li>
+                      <Icon name="check" />
+                      {g}
+                    </li>
                   ))}
                 </ul>
-              </>
-            )}
-          </div>
-        )}
+              )}
+            </section>
+          )}
 
-        <div class="doc-section">
-          <h2>Timeline</h2>
-          <p class="muted">
-            {formatDate(snap.start_date, "long")} → {formatDate(timeline.end, "long")} · about {Math.round((timeline.totalDays / 7) * 2) / 2} weeks
-          </p>
-          <div class="gantt" role="img" aria-label="Project timeline">
-            {timeline.phases.map((t, i) => (
-              <div class="gantt-row">
-                <span class="gantt-label">
-                  {i + 1}. {t.phase.name}
-                </span>
-                <span class="gantt-track">
-                  <span class="gantt-bar" style={`left:${(t.offset * 100).toFixed(2)}%;width:${(t.width * 100).toFixed(2)}%`} />
-                </span>
-                <span class="gantt-dates muted">
-                  {formatDate(t.start)} – {formatDate(t.end)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div class="doc-section">
-          <h2>Phases & pricing</h2>
-          <div class="phase-list">
-            {snap.phases.map((p, i) => (
-              <div class="phase-item">
-                <div class="phase-item-head">
-                  <h3>
-                    <span class="phase-num">{i + 1}</span> {p.name}
-                  </h3>
-                  <span class="phase-price">{formatMoney(p.price_cents)}</span>
+          <section class="paper-part" id="timeline">
+            <h2>Timeline</h2>
+            <div class="gantt gantt-paper">
+              <TimeAxis span={span} today="" />
+              {plan.segments.map((x, i) => (
+                <div class="gantt-row">
+                  <span class="gantt-name">
+                    <b>{i + 1}</b>
+                    {x.phase.name}
+                  </span>
+                  <span class="gantt-track">
+                    <Bar seg={x} span={span} />
+                  </span>
+                  <span class="gantt-dates">
+                    {shortDate(x.start)} to {shortDate(x.end)}
+                  </span>
                 </div>
-                <p class="muted small">
-                  {p.weeks} {p.weeks === 1 ? "week" : "weeks"} · {formatDate(timeline.phases[i]?.start)} – {formatDate(timeline.phases[i]?.end)}
-                </p>
-                {p.description && <p>{p.description}</p>}
-                {p.deliverables.length > 0 && (
-                  <ul class="deliverables">
-                    {p.deliverables.map((d) => (
-                      <li>{d}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-          <div class="total-row">
-            <span>Total</span>
-            <strong>{formatMoney(quote.total_cents)}</strong>
-          </div>
-          <p class="muted small">
-            You pay for each phase when it starts. Phase 1 ({formatMoney(snap.phases[0]?.price_cents ?? 0)}) is due on acceptance.
-          </p>
-        </div>
+              ))}
+            </div>
+          </section>
 
-        {quote.terms && (
-          <div class="doc-section">
-            <h2>Terms</h2>
-            <ul class="terms">
-              {lines(quote.terms).map((t) => (
-                <li>{t}</li>
+          <section class="paper-part" id="phases">
+            <h2>Phases and pricing</h2>
+            <ol class="phase-list">
+              {snap.phases.map((x, i) => (
+                <li class="phase-item">
+                  <div class="phase-head">
+                    <b>{i + 1}</b>
+                    <h3>{x.name}</h3>
+                    <span class="phase-weeks">
+                      {x.weeks} {x.weeks === 1 ? "week" : "weeks"}
+                    </span>
+                    <strong>{formatMoney(x.price_cents)}</strong>
+                  </div>
+                  <div class="phase-body">
+                    {x.description && <p>{x.description}</p>}
+                    {x.deliverables.length > 0 && (
+                      <ul>
+                        {x.deliverables.map((d) => (
+                          <li>{d}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p class="phase-total">
+              <span>
+                Total <small>You pay for each phase when it starts. The first, {formatMoney(snap.phases[0]?.price_cents ?? 0)}, is due when you accept.</small>
+              </span>
+              <strong>{formatMoney(quote.total_cents)}</strong>
+            </p>
+          </section>
+
+          {quote.terms && (
+            <section class="paper-part" id="terms">
+              <h2>Terms</h2>
+              <ol class="terms">
+                {lines(quote.terms).map((x) => (
+                  <li>{x}</li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          <section class="paper-part" id="after">
+            <h2>After launch</h2>
+            <p>If you'd like us on call for changes and new features, add a monthly care plan now or later. It's optional.</p>
+            <ul class="tiers-mini">
+              {s.maintenance_tiers.map((x) => (
+                <li>
+                  <strong>{x.name}</strong>
+                  <span>
+                    {x.hours_included} {x.hours_included === 1 ? "hour" : "hours"} a month
+                  </span>
+                  <b>
+                    {formatMoney(x.monthly_cents)}
+                    <small>/mo</small>
+                  </b>
+                </li>
               ))}
             </ul>
-          </div>
-        )}
+          </section>
 
-        <div class="doc-section">
-          <h2>After launch (optional)</h2>
-          <p class="muted">Want us on call for changes and new features after launch? Add a monthly plan now or decide later.</p>
-          <div class="tier-mini">
-            {s.maintenance_tiers.map((t) => (
-              <div>
-                <strong>{t.name}</strong> · {formatMoney(t.monthly_cents)}/mo
-                <span class="muted small"> · {t.hours_included}h included</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {preview && (
-          <div class="doc-section accept-box">
-            <h2>Accept this proposal</h2>
-            <p class="muted">The client signs and accepts here.</p>
-          </div>
-        )}
-        {!preview && quote.status === "sent" && !expired && (
-          <div class="doc-section accept-box" id="accept">
-            <h2>Accept this proposal</h2>
-            <form method="post" action={`/p/${quote.token}/accept`} class="stack">
-              <label>
-                Type your full name to sign
-                <input name="name" required autocomplete="name" />
-              </label>
-              <label class="check">
-                <input type="checkbox" name="agree" value="yes" required /> I agree to the scope, timeline, pricing and terms above.
-              </label>
-              <button class="btn" type="submit">
-                Accept and continue to payment
-              </button>
-            </form>
-            <details class="decline">
-              <summary>Not quite right?</summary>
-              <form method="post" action={`/p/${quote.token}/decline`} class="stack">
+          {preview && (
+            <section class="paper-part accept-box" id="accept">
+              <h2>Accept this proposal</h2>
+              <p>The client signs and accepts here.</p>
+            </section>
+          )}
+          {canAccept && (
+            <section class="paper-part accept-box" id="accept">
+              <h2>Accept this proposal</h2>
+              <form method="post" action={`/p/${quote.token}/accept`} class="stack">
                 <label>
-                  What would you change? <span class="opt">optional</span>
-                  <textarea name="reason" rows={3} />
+                  Type your full name to sign
+                  <input name="name" class="sign" required autocomplete="name" />
                 </label>
-                <button class="btn btn-ghost" type="submit">
-                  Decline this version
+                <label class="check">
+                  <input type="checkbox" name="agree" value="yes" required /> I agree to the scope, timeline, pricing and terms above.
+                </label>
+                <button class="btn" type="submit">
+                  Accept and continue to payment
                 </button>
               </form>
-            </details>
-          </div>
-        )}
-      </section>
-    </PortalLayout>
+              <details class="decline">
+                <summary>Request changes</summary>
+                <form method="post" action={`/p/${quote.token}/decline`} class="stack">
+                  <label>
+                    What would you change? <span class="opt">optional</span>
+                    <textarea name="reason" rows={3} />
+                  </label>
+                  <button class="btn btn-ghost" type="submit">
+                    Decline this version
+                  </button>
+                </form>
+              </details>
+            </section>
+          )}
+        </article>
+
+        <aside class="rail">
+          <nav aria-label="In this proposal">
+            <p>In this proposal</p>
+            {contents.map(([id, label]) => (
+              <a href={`#${id}`}>{label}</a>
+            ))}
+          </nav>
+          {canAccept && (
+            <div class="rail-accept">
+              <p>
+                <span>Due when you accept</span>
+                <strong>{formatMoney(snap.phases[0]?.price_cents ?? 0)}</strong>
+              </p>
+              <a class="btn btn-block" href="#accept">
+                Accept proposal
+              </a>
+              {quote.valid_until && <p class="doc-fine">Valid until {formatDate(quote.valid_until, "long")}</p>}
+            </div>
+          )}
+        </aside>
+      </div>
+    </DocLayout>
   );
 }
 
@@ -538,84 +439,113 @@ portalRoutes.get("/i/:token", async (c) => {
     .all<Invoice>();
   const overdue = invoice.status === "open" && invoice.due_date && invoice.due_date < todayIso();
   const err = c.req.query("err");
+  const org = project?.client_company || project?.client_name || "";
+  const title = (description: string) => invoiceTitle({ description, project_name: project?.name ?? "" });
   return c.html(
-    <PortalLayout c={c} title={`Invoice ${invoice.number}`}>
-      <section class="doc doc-narrow">
+    <DocLayout c={c} title={`Invoice ${invoice.number}`}>
+      <div class="desk-notes">
         {c.req.query("welcome") && <Alert kind="ok">Proposal accepted. Welcome aboard! Here's the first invoice to get started.</Alert>}
         {c.req.query("paid") && invoice.status === "paid" && <Alert kind="ok">Payment received. Thank you!</Alert>}
         {c.req.query("canceled") && <Alert kind="info">Payment was canceled. You can try again whenever you're ready.</Alert>}
         {err && <Alert kind="error">{err}</Alert>}
-        <div class="doc-head">
-          <div>
-            <p class="eyebrow">Invoice {invoice.number}</p>
-            <h1>{formatMoney(invoice.amount_cents)}</h1>
-            <p class="muted">{invoice.description}</p>
-          </div>
-          <StatusBadge status={overdue ? "past_due" : invoice.status} />
-        </div>
-        <dl class="kv">
-          <dt>Billed to</dt>
-          <dd>
-            {project?.client_name}
-            {project?.client_company ? `, ${project.client_company}` : ""}
-          </dd>
-          <dt>From</dt>
-          <dd>
-            {s.business_name} ({s.owner_name})
-          </dd>
-          <dt>Issued</dt>
-          <dd>{formatDate(invoice.created_at, "long")}</dd>
-          {invoice.status === "open" && (
-            <>
-              <dt>Due</dt>
-              <dd>{formatDate(invoice.due_date, "long")}</dd>
-            </>
-          )}
-          {invoice.status === "paid" && (
-            <>
-              <dt>Paid</dt>
-              <dd>{formatDate(invoice.paid_at, "long")}</dd>
-            </>
-          )}
-        </dl>
-
-        {invoice.status === "open" && (
-          <div class="pay-box">
-            {stripeConfigured(c.env) ? (
-              <form method="post" action={`/i/${invoice.token}/pay`}>
-                <button class="btn btn-block" type="submit">
-                  Pay {formatMoney(invoice.amount_cents)} by card or bank
-                </button>
-              </form>
-            ) : (
-              <p>
-                <strong>How to pay</strong>
-              </p>
-            )}
-            <PaymentInstructions settings={s} />
-          </div>
-        )}
         {invoice.status === "draft" && <Alert kind="info">This invoice is scheduled for when its phase starts. Nothing is due yet.</Alert>}
         {invoice.status === "void" && <Alert kind="info">This invoice was canceled. Nothing is due.</Alert>}
+      </div>
+      <article class="paper invoice">
+        <header class="paper-head">
+          <div>
+            <p class="paper-kind">Invoice</p>
+            <p class="paper-number">{invoice.number}</p>
+          </div>
+          <StatusBadge status={overdue ? "past_due" : invoice.status} />
+        </header>
+        <div class="invoice-top">
+          <div class="invoice-sum">
+            <p>{invoice.status === "paid" ? "Paid" : invoice.status === "open" ? "Amount due" : "Amount"}</p>
+            <h1>{formatMoney(invoice.amount_cents)}</h1>
+            {invoice.status === "open" && invoice.due_date && <p class={overdue ? "bill-late" : undefined}>{overdue ? "Overdue since" : "Due"} {formatDate(invoice.due_date, "long")}</p>}
+            {invoice.status === "paid" && <p>{formatDate(invoice.paid_at, "long")}</p>}
+          </div>
+          {invoice.status === "open" && (
+            <div class="pay-box">
+              {stripeConfigured(c.env) ? (
+                <form method="post" action={`/i/${invoice.token}/pay`}>
+                  <button class="btn btn-block" type="submit">
+                    Pay by card or bank
+                  </button>
+                </form>
+              ) : (
+                <p>
+                  <strong>How to pay</strong>
+                </p>
+              )}
+              <PaymentInstructions settings={s} />
+            </div>
+          )}
+        </div>
+        <dl class="invoice-facts">
+          <div>
+            <dt>Billed to</dt>
+            <dd>
+              {project?.client_name}
+              {project?.client_company && <span>{project.client_company}</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>From</dt>
+            <dd>
+              {s.business_name}
+              <span>{s.owner_name}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Issued</dt>
+            <dd>{formatDate(invoice.created_at, "long")}</dd>
+          </div>
+        </dl>
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                {title(invoice.description)}
+                {project && <span>{projectName(project.name, org)}</span>}
+              </td>
+              <td class="num">{formatMoney(invoice.amount_cents)}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <td class="num">{formatMoney(invoice.amount_cents)}</td>
+            </tr>
+          </tfoot>
+        </table>
 
         {(siblings?.length ?? 0) > 1 && (
-          <div class="doc-section">
-            <h2>Payment schedule</h2>
-            <table class="table">
-              <tbody>
-                {siblings!.map((inv) => (
-                  <tr class={inv.id === invoice.id ? "current" : ""}>
-                    <td>{inv.description.replace(/^.*? — /, "")}</td>
-                    <td class="num">{formatMoney(inv.amount_cents)}</td>
-                    <td>{inv.status === "open" && inv.id !== invoice.id ? <a href={`/i/${inv.token}`}>Due — pay</a> : <StatusBadge status={inv.status} />}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <section class="schedule-of-payments">
+            <h2>All payments for this project</h2>
+            <ul>
+              {siblings!.map((inv) => (
+                <li class={inv.id === invoice.id ? "current" : undefined}>
+                  <span>
+                    {title(inv.description)}
+                    {inv.id === invoice.id && <small>This invoice</small>}
+                  </span>
+                  <strong>{formatMoney(inv.amount_cents)}</strong>
+                  {inv.status === "open" && inv.id !== invoice.id ? <a href={`/i/${inv.token}`}>Pay</a> : <StatusBadge status={inv.status} />}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-      </section>
-    </PortalLayout>,
+      </article>
+    </DocLayout>,
   );
 });
 
@@ -684,92 +614,119 @@ portalRoutes.get("/m/:token", async (c) => {
   const month = todayIso().slice(0, 7);
   const usedThisMonth = (logs ?? []).filter((l) => l.work_date.startsWith(month)).reduce((sum, l) => sum + l.hours, 0);
   const err = c.req.query("err");
+  const running = plan.status === "active" || plan.status === "past_due" || plan.status === "paused";
+  const org = project?.client_company || project?.client_name || "";
   return c.html(
-    <PortalLayout c={c} title={`${plan.name} care plan`}>
-      <section class="doc doc-narrow">
+    <DocLayout c={c} title={`${plan.name} care plan`}>
+      <div class="desk-notes">
         {c.req.query("welcome") && plan.status === "active" && <Alert kind="ok">You're all set. Your plan is active. Thank you!</Alert>}
         {err && <Alert kind="error">{err}</Alert>}
-        <div class="doc-head">
+        {plan.status === "past_due" && <Alert kind="error">The last payment didn't go through. Please update your card.</Alert>}
+        {plan.status === "canceled" && <Alert kind="info">This plan was canceled on {formatDate(plan.canceled_at, "long")}.</Alert>}
+      </div>
+      <article class="paper care">
+        <header class="paper-head">
           <div>
-            <p class="eyebrow">Care plan · {project?.name}</p>
-            <h1>
-              {plan.name} · {formatMoney(plan.monthly_cents)}
-              <span class="muted">/mo</span>
-            </h1>
-            <p class="muted">Includes {plan.hours_included} hour{plan.hours_included === 1 ? "" : "s"} of work each month.</p>
+            <p class="paper-kind">Care plan</p>
+            <p class="paper-number">{project ? projectName(project.name, org) : ""}</p>
           </div>
           <StatusBadge status={plan.status} />
-        </div>
-        <ul class="checks">
-          {lines(plan.scope).map((x) => (
-            <li>{x}</li>
-          ))}
-        </ul>
-
-        {plan.status === "pending" && (
-          <div class="pay-box">
-            {stripeConfigured(c.env) ? (
-              <form method="post" action={`/m/${plan.token}/subscribe`}>
-                <button class="btn btn-block" type="submit">
-                  Start plan · {formatMoney(plan.monthly_cents)}/month
-                </button>
-              </form>
-            ) : (
-              <p>
-                <strong>To start this plan</strong>, reply to our email and we'll set up monthly billing.
-              </p>
-            )}
-            <p class="muted small">Billed monthly. Cancel anytime; the plan runs to the end of the paid month.</p>
-            <PaymentInstructions settings={s} />
+        </header>
+        <div class="invoice-top">
+          <div class="invoice-sum">
+            <p>{plan.name}</p>
+            <h1>
+              {formatMoney(plan.monthly_cents)}
+              <small>/mo</small>
+            </h1>
+            <p>
+              Includes {plan.hours_included} hour{plan.hours_included === 1 ? "" : "s"} of work each month
+            </p>
           </div>
-        )}
-
-        {(plan.status === "active" || plan.status === "past_due" || plan.status === "paused") && (
-          <div class="doc-section">
-            <dl class="kv">
+          {plan.status === "pending" && (
+            <div class="pay-box">
+              {stripeConfigured(c.env) ? (
+                <form method="post" action={`/m/${plan.token}/subscribe`}>
+                  <button class="btn btn-block" type="submit">
+                    Start plan
+                  </button>
+                </form>
+              ) : (
+                <p>
+                  <strong>To start this plan</strong>, reply to our email and we'll set up monthly billing.
+                </p>
+              )}
+              <p class="doc-fine">Billed monthly. Cancel anytime; the plan runs to the end of the paid month.</p>
+            </div>
+          )}
+          {running && (
+            <div class="hours">
+              <p>
+                <strong>{usedThisMonth}</strong> of {plan.hours_included} hours used this month
+              </p>
+              <span class="hours-bar" aria-hidden="true">
+                <i style={`width:${Math.min(100, plan.hours_included ? (usedThisMonth / plan.hours_included) * 100 : 0).toFixed(1)}%`} />
+              </span>
+              {plan.stripe_customer_id && stripeConfigured(c.env) && (
+                <form method="post" action={`/m/${plan.token}/manage`}>
+                  <button class="btn btn-ghost btn-small" type="submit">
+                    Manage billing and card
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+        {running && (
+          <dl class="invoice-facts">
+            <div>
               <dt>Active since</dt>
               <dd>{formatDate(plan.started_at, "long")}</dd>
-              {plan.current_period_end && (
-                <>
-                  <dt>Renews</dt>
-                  <dd>{formatDate(plan.current_period_end, "long")}</dd>
-                </>
-              )}
-              <dt>Hours this month</dt>
-              <dd>
-                {usedThisMonth} of {plan.hours_included}
-              </dd>
-            </dl>
-            {plan.status === "past_due" && <Alert kind="error">The last payment didn't go through. Please update your card.</Alert>}
-            {plan.stripe_customer_id && stripeConfigured(c.env) && (
-              <form method="post" action={`/m/${plan.token}/manage`}>
-                <button class="btn btn-ghost" type="submit">
-                  Manage billing & card
-                </button>
-              </form>
+            </div>
+            {plan.current_period_end && (
+              <div>
+                <dt>Renews</dt>
+                <dd>{formatDate(plan.current_period_end, "long")}</dd>
+              </div>
             )}
-          </div>
+          </dl>
         )}
-        {plan.status === "canceled" && <Alert kind="info">This plan was canceled on {formatDate(plan.canceled_at, "long")}.</Alert>}
-
+        <section class="paper-part">
+          <h2>What's included</h2>
+          <ul class="goals">
+            {lines(plan.scope).map((x) => (
+              <li>
+                <Icon name="check" />
+                {x}
+              </li>
+            ))}
+          </ul>
+        </section>
         {(logs?.length ?? 0) > 0 && (
-          <div class="doc-section">
+          <section class="paper-part">
             <h2>Recent work</h2>
-            <table class="table">
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Work</th>
+                  <th class="num">Hours</th>
+                </tr>
+              </thead>
               <tbody>
                 {logs!.map((l) => (
                   <tr>
-                    <td class="nowrap">{formatDate(l.work_date)}</td>
+                    <td class="nowrap">{shortDate(l.work_date)}</td>
                     <td>{l.description}</td>
-                    <td class="num">{l.hours}h</td>
+                    <td class="num">{l.hours}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
         )}
-      </section>
-    </PortalLayout>,
+      </article>
+    </DocLayout>,
   );
 });
 

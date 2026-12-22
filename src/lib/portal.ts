@@ -1,10 +1,11 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "./email";
+import { scheduleTimeline, type ScheduledPhase, type TimelinePhase } from "./planning";
 import { extractRequirementsHeuristic, projectTypes, shortType, typeNames } from "./requirements";
 import { createProject, logActivity, touchProject } from "./services";
 import type { Invoice, MaintenancePlan, Note, Phase, ProjectWithClient, Quote } from "./types";
-import { clampText, nowIso, randomId, randomToken } from "./util";
+import { clampText, formatMoney, nowIso, randomId, randomToken } from "./util";
 
 /** Project statuses in the words a client would use. */
 export const CLIENT_PROJECT_STATUS: Record<string, string> = {
@@ -60,6 +61,8 @@ export interface RequestRow extends PortalRequest {
   author_name: string | null;
   message_count: number;
   last_author: "client" | "team" | null;
+  /** The start of the latest message. */
+  last_body: string | null;
 }
 
 export interface RequestMessage {
@@ -75,7 +78,8 @@ export interface RequestMessage {
 const REQUEST_SELECT = `SELECT r.*, p.name AS project_name, p.client_id, cl.name AS client_name, cl.company AS client_company,
     u.name AS author_name,
     (SELECT COUNT(*) FROM request_messages m WHERE m.request_id = r.id) AS message_count,
-    (SELECT m.author FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_author
+    (SELECT m.author FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_author,
+    (SELECT substr(m.body, 1, 200) FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_body
   FROM requests r
   JOIN projects p ON p.id = r.project_id
   JOIN clients cl ON cl.id = p.client_id
@@ -139,6 +143,61 @@ export async function submitProjectRequest(
 
 /* ---------------- What a client can see ---------------- */
 
+/** Projects are filed as "Northside Builders — Website". The client knows who they are, so they see "Website". */
+export function projectName(name: string, org: string): string {
+  const prefix = `${org} — `;
+  return name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name;
+}
+
+/** The statuses in which the agreed phases are what's happening. */
+export const isBuilt = (status: string) => ["active", "complete", "maintenance"].includes(status);
+
+/** Is a request waiting for the client? The team spoke last and it isn't closed. */
+export const needsReply = (r: Pick<RequestRow, "last_author" | "status">) => r.last_author === "team" && (r.status === "open" || r.status === "in_progress");
+
+export interface RoadSegment<T extends TimelinePhase> extends ScheduledPhase<T> {
+  state: "done" | "now" | "next";
+  /** How far through the phase today is, from 0 to 1. */
+  through: number;
+}
+
+/** Phases laid end to end, with how far along each one is today. A phase under way never shows as finished until it's marked done. */
+export function roadmap<T extends TimelinePhase & { status: string }>(phases: T[], start: string, today: string): { segments: RoadSegment<T>[]; end: string; current: number } {
+  const line = scheduleTimeline(phases, start);
+  const day = (iso: string) => Date.parse(iso.slice(0, 10) + "T00:00:00Z") / 86_400_000;
+  const segments = line.phases.map((s): RoadSegment<T> => {
+    const state = s.phase.status === "done" ? "done" : s.phase.status === "in_progress" ? "now" : "next";
+    const gone = (day(today) - day(s.start) + 0.5) / (day(s.end) - day(s.start) + 1);
+    return { ...s, state, through: state === "done" ? 1 : state === "next" ? 0 : Math.min(0.96, Math.max(0.04, gone)) };
+  });
+  return { segments, end: line.end, current: segments.findIndex((s) => s.state === "now") };
+}
+
+export interface Brief {
+  /** Labelled answers: what they asked for, their kind of business, when they need it. */
+  facts: [label: string, value: string][];
+  /** What they ticked. */
+  needs: string[];
+  /** What they wrote themselves. */
+  words: string[];
+}
+
+/** A project request as submitProjectRequest writes it, taken apart so it can be set out properly. Any other text comes back as words. */
+export function readBrief(body: string): Brief {
+  const out: Brief = { facts: [], needs: [], words: [] };
+  for (const block of body.replace(/\r\n?/g, "\n").split(/\n\s*\n/)) {
+    const words: string[] = [];
+    for (const line of block.split("\n")) {
+      const fact = /^(Asked for|Business|What success looks like|Timeline|Website): (.+)$/.exec(line);
+      if (fact) out.facts.push([fact[1]!, fact[2]!]);
+      else if (line.startsWith("- ")) out.needs.push(line.slice(2).trim());
+      else if (line.trim()) words.push(line);
+    }
+    if (words.length) out.words.push(words.join("\n"));
+  }
+  return out;
+}
+
 /** A project, only if it belongs to this client. */
 export function getClientProject(db: D1Database, clientId: string, projectId: string) {
   return db
@@ -188,12 +247,13 @@ export interface ClientOverview {
   proposals: (Quote & { project_name: string })[];
   invoices: (Invoice & { project_name: string })[];
   plans: (MaintenancePlan & { project_name: string })[];
-  requests: RequestRow[];
+  /** Phases of every project, in order. */
+  phases: Phase[];
 }
 
 /** Everything on a client's portal home: projects, and what's waiting on them. */
 export async function clientOverview(db: D1Database, clientId: string): Promise<ClientOverview> {
-  const [p, q, i, m, r] = await db.batch([
+  const [p, q, i, m, ph] = await db.batch([
     db
       .prepare(
         `SELECT p.*, c.name AS client_name, c.company AS client_company, c.email AS client_email,
@@ -221,15 +281,96 @@ export async function clientOverview(db: D1Database, clientId: string): Promise<
          WHERE p.client_id = ? AND m.status IN ('pending','past_due') ORDER BY m.created_at DESC`,
       )
       .bind(clientId),
-    db.prepare(`${REQUEST_SELECT} WHERE p.client_id = ? ORDER BY r.updated_at DESC LIMIT 6`).bind(clientId),
+    db.prepare("SELECT ph.* FROM phases ph JOIN projects p ON p.id = ph.project_id WHERE p.client_id = ? ORDER BY ph.project_id, ph.position").bind(clientId),
   ]);
   return {
     projects: (p.results ?? []) as ClientOverview["projects"],
     proposals: (q.results ?? []) as ClientOverview["proposals"],
     invoices: (i.results ?? []) as ClientOverview["invoices"],
     plans: (m.results ?? []) as ClientOverview["plans"],
-    requests: (r.results ?? []) as RequestRow[],
+    phases: (ph.results ?? []) as Phase[],
   };
+}
+
+export interface PortalNav {
+  projects: { id: string; name: string; status: string }[];
+  /** Requests where the team is waiting for an answer. */
+  replies: number;
+  /** Invoices, proposals and care plans to pay, approve or start. */
+  due: number;
+}
+
+/** What the portal's menu shows on every page. */
+export async function portalNav(db: D1Database, clientId: string): Promise<PortalNav> {
+  const [p, r, d] = await db.batch([
+    db.prepare("SELECT id, name, status FROM projects WHERE client_id = ? AND status != 'lost' ORDER BY updated_at DESC").bind(clientId),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM requests r JOIN projects p ON p.id = r.project_id WHERE p.client_id = ? AND r.status IN ('open','in_progress')
+         AND (SELECT m.author FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) = 'team'`,
+      )
+      .bind(clientId),
+    db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM invoices i JOIN projects p ON p.id = i.project_id WHERE p.client_id = ?1 AND i.status = 'open')
+           + (SELECT COUNT(*) FROM quotes q JOIN projects p ON p.id = q.project_id WHERE p.client_id = ?1 AND q.status = 'sent')
+           + (SELECT COUNT(*) FROM maintenance_plans m JOIN projects p ON p.id = m.project_id WHERE p.client_id = ?1 AND m.status IN ('pending','past_due')) AS n`,
+      )
+      .bind(clientId),
+  ]);
+  const n = (x: D1Result | undefined) => (x?.results?.[0] as { n: number } | undefined)?.n ?? 0;
+  return { projects: (p?.results ?? []) as PortalNav["projects"], replies: n(r), due: n(d) };
+}
+
+export interface ActivityItem {
+  at: string;
+  kind: "project" | "proposal" | "accepted" | "paid" | "client" | "team" | "work";
+  title: string;
+  detail: string;
+  href: string;
+}
+
+/** What has happened lately, newest first: proposals, payments, messages and care plan work. For one project, or all of a client's. */
+export async function clientActivity(db: D1Database, clientId: string, opts: { projectId?: string; limit?: number } = {}): Promise<ActivityItem[]> {
+  const limit = opts.limit ?? 8;
+  const mine = opts.projectId ? "p.client_id = ? AND p.id = ?" : "p.client_id = ?";
+  const query = (sql: string, tail: string, max = limit) => db.prepare(`${sql} WHERE ${mine} ${tail} LIMIT ${max}`).bind(...(opts.projectId ? [clientId, opts.projectId] : [clientId]));
+  const [p, q, i, m, l] = await db.batch([
+    query("SELECT p.id, p.name, p.created_at FROM projects p", "ORDER BY p.created_at DESC"),
+    query("SELECT q.*, p.name FROM quotes q JOIN projects p ON p.id = q.project_id", "AND q.status IN ('sent','accepted') ORDER BY COALESCE(q.accepted_at, q.sent_at) DESC"),
+    query("SELECT i.*, p.name FROM invoices i JOIN projects p ON p.id = i.project_id", "AND i.status = 'paid' ORDER BY i.paid_at DESC"),
+    query(
+      `SELECT m.author, m.author_name, m.created_at, r.id AS request_id, r.title,
+         m.rowid = (SELECT MIN(f.rowid) FROM request_messages f WHERE f.request_id = r.id) AS first
+       FROM request_messages m JOIN requests r ON r.id = m.request_id JOIN projects p ON p.id = r.project_id`,
+      "ORDER BY m.created_at DESC",
+      50,
+    ),
+    query("SELECT l.*, mp.token, mp.name AS plan, p.name FROM maintenance_logs l JOIN maintenance_plans mp ON mp.id = l.plan_id JOIN projects p ON p.id = mp.project_id", "AND mp.status != 'draft' ORDER BY l.work_date DESC"),
+  ]);
+  const rows = (x: D1Result | undefined) => (x?.results ?? []) as any[];
+  // A conversation can run to many messages. Keep the latest from each side.
+  const said = new Set<string>();
+  const latest = (x: any) => {
+    const side = `${x.request_id} ${x.author}`;
+    return !said.has(side) && Boolean(said.add(side));
+  };
+  const items: ActivityItem[] = [
+    ...rows(p).map((x): ActivityItem => ({ at: x.created_at, kind: "project", title: "Project requested", detail: x.name, href: `/portal/projects/${x.id}` })),
+    ...rows(q).flatMap((x): ActivityItem[] => [
+      ...(x.sent_at ? [{ at: x.sent_at, kind: "proposal" as const, title: `Proposal ${x.number} sent`, detail: x.name, href: `/p/${x.token}` }] : []),
+      ...(x.accepted_at ? [{ at: x.accepted_at, kind: "accepted" as const, title: `${x.accepted_name ?? "You"} accepted the proposal`, detail: x.name, href: `/p/${x.token}` }] : []),
+    ]),
+    ...rows(i)
+      .filter((x) => x.paid_at)
+      .map((x): ActivityItem => ({ at: x.paid_at, kind: "paid", title: `${formatMoney(x.amount_cents)} paid`, detail: `Invoice ${x.number}`, href: `/i/${x.token}` })),
+    ...rows(m).filter(latest).map((x): ActivityItem => {
+      const team = x.author === "team";
+      return { at: x.created_at, kind: team ? "team" : "client", title: team ? "The team replied" : `${x.author_name} ${x.first ? "sent a request" : "replied"}`, detail: x.title, href: `/portal/requests/${x.request_id}` };
+    }),
+    ...rows(l).map((x): ActivityItem => ({ at: x.work_date, kind: "work", title: x.description, detail: "Care plan work", href: `/m/${x.token}` })),
+  ];
+  return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
 
 /* ---------------- Requests ---------------- */
@@ -340,7 +481,7 @@ export async function countWaitingRequests(db: D1Database): Promise<number> {
   return row?.n ?? 0;
 }
 
-/* ---------------- Billing page for clients who don't use the portal ---------------- */
+/* ---------------- Billing: the portal's page, and the one for clients who don't use it ---------------- */
 
 export interface ClientBilling {
   invoices: (Invoice & { project_name: string })[];
@@ -348,14 +489,14 @@ export interface ClientBilling {
   plans: (MaintenancePlan & { project_name: string })[];
 }
 
-/** Everything a client can pay or start: open and paid invoices, proposals waiting, care plans. */
-export async function clientBilling(db: D1Database, clientId: string): Promise<ClientBilling> {
+/** Everything a client can pay or start: open and paid invoices, proposals waiting, care plans. The portal also shows what's scheduled. */
+export async function clientBilling(db: D1Database, clientId: string, opts: { scheduled?: boolean } = {}): Promise<ClientBilling> {
   const [i, q, m] = await db.batch([
     db
       .prepare(
         `SELECT i.*, p.name AS project_name FROM invoices i JOIN projects p ON p.id = i.project_id
-         WHERE p.client_id = ? AND i.status IN ('open', 'paid')
-         ORDER BY i.status = 'paid', CASE WHEN i.status = 'open' THEN i.due_date END, i.paid_at DESC, i.number DESC LIMIT 100`,
+         WHERE p.client_id = ? AND i.status IN (${opts.scheduled ? "'open', 'draft', 'paid'" : "'open', 'paid'"})
+         ORDER BY i.status = 'paid', i.status = 'draft', CASE WHEN i.status = 'open' THEN i.due_date END, i.paid_at DESC, i.number DESC LIMIT 100`,
       )
       .bind(clientId),
     db

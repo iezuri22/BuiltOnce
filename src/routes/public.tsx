@@ -15,8 +15,8 @@ import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } f
 import { CHECK_JS, CheckUp, CostCalculator, PostCard, readingNote } from "../views/insights";
 import { CALC_JS, MOTION_JS, PROCESS_JS, WORK_JS } from "../views/motion";
 import { ExampleProposal, WeekBoard } from "../views/process";
-import { formValues } from "../views/project-form";
-import { StartQuiz, foldAnswers, type QuizChoice, type QuizStep } from "../views/start-quiz";
+import { formValues, type QuizChoice } from "../views/project-form";
+import { StartQuiz, foldAnswers, type QuizStep } from "../views/start-quiz";
 import { DayPlanner, OWNERS_JS, Wants, Worth } from "../views/services";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 import { WorkFeature } from "../views/work-feature";
@@ -1470,7 +1470,7 @@ publicRoutes.get("/services", (c) => {
 /* ---------------- Start a project: create a portal account and send the brief ---------------- */
 
 /** What someone can ask for: the services, plus two for when they're not sure. The labels sit on small tiles, so they're short. */
-const START_CHOICES: QuizChoice[] = [
+export const START_CHOICES: QuizChoice[] = [
   ...SERVICES.map((s) => ({ value: s.key, label: s.key === "web_app" ? "Platforms" : s.name, note: s.want, glyph: SERVICE_GLYPHS[s.key] ?? GLYPHS.services })),
   { value: "process_audit", label: "Process review", note: "Find out what to fix first", glyph: SERVICE_GLYPHS.process_audit ?? GLYPHS.services },
   { value: "other", label: "Something else", note: "Tell us about it", glyph: "M12 5v14M5 12h14" },

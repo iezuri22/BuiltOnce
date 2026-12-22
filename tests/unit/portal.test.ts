@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { safePortalNext } from "../../src/lib/accounts";
-import { CLIENT_PROJECT_STATUS, isRequestKind, isRequestStatus } from "../../src/lib/portal";
+import { CLIENT_PROJECT_STATUS, isRequestKind, isRequestStatus, needsReply, projectName, readBrief, roadmap } from "../../src/lib/portal";
 import { planOfferFromForm } from "../../src/views/plan-offer";
 import { DEFAULT_SETTINGS } from "../../src/lib/settings";
 import { cleanCode, secureToken, sha256Hex, signInCode } from "../../src/lib/tokens";
@@ -81,5 +81,55 @@ describe("care plan offers", () => {
       hoursIncluded: 6,
       scope: "Updates\nBackups",
     });
+  });
+});
+
+describe("project page", () => {
+  it("drops the organization from a project's name", () => {
+    expect(projectName("Northside Builders — Website", "Northside Builders")).toBe("Website");
+    expect(projectName("Website", "Northside Builders")).toBe("Website");
+    expect(projectName("Northside Builders — ", "Northside Builders")).toBe("Northside Builders — ");
+  });
+
+  it("knows when a request is waiting for the client", () => {
+    expect(needsReply({ last_author: "team", status: "in_progress" })).toBe(true);
+    expect(needsReply({ last_author: "client", status: "open" })).toBe(false);
+    expect(needsReply({ last_author: "team", status: "done" })).toBe(false);
+  });
+
+  it("takes a project request apart", () => {
+    const brief = readBrief("Asked for: Website, Dashboard\r\nBusiness: Restaurant\r\n\r\n- Website: Reservations\r\n- Dashboard: Food costs\r\n\r\nWe lose bookings by phone.\r\nWebsite is old.\r\n\r\nTimeline: Flexible");
+    expect(brief.facts).toEqual([
+      ["Asked for", "Website, Dashboard"],
+      ["Business", "Restaurant"],
+      ["Timeline", "Flexible"],
+    ]);
+    expect(brief.needs).toEqual(["Website: Reservations", "Dashboard: Food costs"]);
+    expect(brief.words).toEqual(["We lose bookings by phone.\nWebsite is old."]);
+  });
+
+  it("keeps any other text as it was written", () => {
+    expect(readBrief("Called on Monday.\n\nWants a new site.")).toEqual({ facts: [], needs: [], words: ["Called on Monday.", "Wants a new site."] });
+    expect(readBrief("")).toEqual({ facts: [], needs: [], words: [] });
+  });
+
+  it("lays phases end to end and marks today", () => {
+    const phases = [
+      { weeks: 1, status: "done" },
+      { weeks: 2, status: "in_progress" },
+      { weeks: 1, status: "planned" },
+    ] as Parameters<typeof roadmap>[0];
+    const plan = roadmap(phases, "2026-01-05", "2026-01-18");
+    expect(plan.segments.map((s) => [s.start, s.end, s.state])).toEqual([
+      ["2026-01-05", "2026-01-11", "done"],
+      ["2026-01-12", "2026-01-25", "now"],
+      ["2026-01-26", "2026-02-01", "next"],
+    ]);
+    expect(plan.current).toBe(1);
+    expect(plan.end).toBe("2026-02-01");
+    expect(plan.segments.map((s) => s.through)).toEqual([1, 6.5 / 14, 0]);
+    // Late, but not marked done: it never looks finished.
+    expect(roadmap(phases, "2026-01-05", "2026-03-01").segments[1]!.through).toBe(0.96);
+    expect(roadmap([], "2026-01-05", "2026-01-18").current).toBe(-1);
   });
 });
