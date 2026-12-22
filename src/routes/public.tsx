@@ -1414,7 +1414,7 @@ publicRoutes.get("/services", (c) => {
           <SectionHead
             eyebrow="Problems we solve"
             title="Every part of the business"
-            intro="Pick the one that sounds like your week. We build each around how your team works."
+            intro="Pick one you recognize, and we’ll build the fix around how your team works."
           />
           <nav class="chips chip-filter group-jump" aria-label="Jump to a part of the business">
             {PLAY_GROUPS.map((g) => (

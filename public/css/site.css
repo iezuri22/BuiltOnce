@@ -1290,7 +1290,7 @@ html:has(.app-sheet[open]) {
 
 .problems-compact .problem-link {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   gap: 4px 32px;
   align-items: baseline;
   padding: 16px 48px 16px 0;

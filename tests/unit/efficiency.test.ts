@@ -16,10 +16,11 @@ describe("efficiency plays", () => {
     for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
   });
 
-  it("each play names the problem and a project type that fixes it", () => {
+  it("each play says the problem in a short plain sentence, and a project type that fixes it", () => {
     for (const play of PLAYS) {
-      expect(play.problem.split(" ").length, play.key).toBeLessThanOrEqual(4);
-      expect(play.after.split(" ").length, play.key).toBeLessThanOrEqual(8);
+      expect(play.problem.split(" ").length, play.key).toBeGreaterThanOrEqual(4);
+      expect(play.problem.split(" ").length, play.key).toBeLessThanOrEqual(9);
+      expect(play.after.split(" ").length, play.key).toBeLessThanOrEqual(11);
       expect(isProjectType(play.service), play.key).toBe(true);
     }
   });
