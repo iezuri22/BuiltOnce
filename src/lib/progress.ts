@@ -153,6 +153,53 @@ export async function openTasks(db: D1Database, clientId: string): Promise<(Proj
   return results ?? [];
 }
 
+/* ---------------- What the team said it would do ---------------- */
+
+/** Only ever shown in admin. */
+export interface TeamTask {
+  id: string;
+  project_id: string;
+  title: string;
+  detail: string | null;
+  due_on: string | null;
+  done_at: string | null;
+  created_at: string;
+}
+
+export async function listTeamTasks(db: D1Database, projectId: string): Promise<TeamTask[]> {
+  const { results } = await db.prepare(`SELECT t.* FROM team_tasks t WHERE t.project_id = ? ORDER BY ${TASK_ORDER} LIMIT 200`).bind(projectId).all<TeamTask>();
+  return results ?? [];
+}
+
+/** Everything the team still has to do, across projects. */
+export async function openTeamTasks(db: D1Database): Promise<(TeamTask & { project_name: string })[]> {
+  const { results } = await db
+    .prepare(`SELECT t.*, p.name AS project_name FROM team_tasks t JOIN projects p ON p.id = t.project_id WHERE p.status != 'lost' AND t.done_at IS NULL ORDER BY ${TASK_ORDER} LIMIT 50`)
+    .all<TeamTask & { project_name: string }>();
+  return results ?? [];
+}
+
+export async function saveTeamTask(db: D1Database, projectId: string, id: string | null, input: TaskInput) {
+  await db
+    .prepare("INSERT INTO team_tasks (id, project_id, title, detail, due_on) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET title = ?3, detail = ?4, due_on = ?5 WHERE project_id = ?2")
+    .bind(id ?? randomId(), projectId, input.title, input.detail, input.due_on)
+    .run();
+}
+
+/** Ticks one off, or puts it back. Finished ones show up in the list to write the next update from. */
+export async function setTeamTaskDone(db: D1Database, projectId: string, id: string, done: boolean): Promise<boolean> {
+  const task = await db
+    .prepare(`UPDATE team_tasks SET done_at = ? WHERE id = ? AND project_id = ? AND done_at IS ${done ? "" : "NOT "}NULL RETURNING title`)
+    .bind(done ? nowIso() : null, id, projectId)
+    .first<{ title: string }>();
+  if (task && done) await logActivity(db, projectId, "task", `Done: ${task.title}`);
+  return Boolean(task);
+}
+
+export async function deleteTeamTask(db: D1Database, projectId: string, id: string) {
+  await db.prepare("DELETE FROM team_tasks WHERE id = ? AND project_id = ?").bind(id, projectId).run();
+}
+
 export function getTask(db: D1Database, projectId: string, id: string) {
   return db.prepare("SELECT * FROM project_tasks WHERE id = ? AND project_id = ?").bind(id, projectId).first<ProjectTask>();
 }

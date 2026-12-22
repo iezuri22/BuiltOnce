@@ -4,8 +4,10 @@ import type { AppEnv } from "../env";
 import { type PortalUser, clientLabel, seesBilling } from "../lib/accounts";
 import { type ActivityItem, CLIENT_PROJECT_STATUS, type RoadSegment, portalNav, projectName } from "../lib/portal";
 import type { Phase } from "../lib/types";
-import { addDays, formatDate, todayIso } from "../lib/util";
+import { addDays, formatDate, shortDate, todayIso } from "../lib/util";
 import { Head } from "./site";
+
+export { shortDate };
 
 /** The parts the client portal and the pages clients open from a link (proposals, invoices, care plans, billing) share. */
 
@@ -58,13 +60,6 @@ export function initials(name: string): string {
       .map((w) => w[0]!.toUpperCase())
       .join("") || "?"
   );
-}
-
-/** "Dec 26", with the year only when it could be mistaken for another one. */
-export function shortDate(iso: string | null | undefined): string {
-  const full = formatDate(iso);
-  const near = iso && (iso.slice(0, 4) === todayIso().slice(0, 4) || Math.abs(Date.parse(iso) - Date.now()) < 200 * 86_400_000);
-  return near ? full.replace(/, \d{4}$/, "") : full;
 }
 
 /** A moment. The server writes it in UTC; portal.js turns it into the reader's own time. */

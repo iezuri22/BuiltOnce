@@ -2820,3 +2820,403 @@ p.label {
     gap: 2px;
   }
 }
+
+/* ---------- Meetings: where the project stands, and what was found ---------- */
+
+.attach-pick[hidden] {
+  display: none !important;
+}
+
+.crumb:has(> .muted) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.stand {
+  margin-bottom: 20px;
+}
+
+.stand-lead {
+  max-width: 78ch;
+  margin: 0 0 18px;
+  color: var(--text);
+  font-size: 15.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.stand-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: 14px;
+}
+
+.stand-cols > div {
+  padding: 2px 22px;
+  border-left: 1px solid var(--line);
+}
+
+.stand-cols > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.stand-cols > div:last-child {
+  padding-right: 0;
+}
+
+.stand-cols h3 {
+  margin-bottom: 10px;
+}
+
+.stand-cols ul {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stand-cols li {
+  color: var(--text-2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.stand-cols li > .small {
+  display: block;
+}
+
+.stand-cols li.is-now {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stand-cols li.is-now .small {
+  font-weight: 500;
+}
+
+.stand-cols p {
+  margin: 0;
+}
+
+.stand-cols details ul {
+  margin-top: 9px;
+}
+
+.is-late {
+  color: var(--err);
+}
+
+.founds,
+.shifts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.founds > :first-child,
+.shifts > :first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.founds > :last-child,
+.shifts > :last-child {
+  padding-bottom: 0;
+}
+
+.found > input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 10px 0 0;
+}
+
+.found:has(> input:not(:checked)) .found-main {
+  opacity: 0.5;
+}
+
+.found:has(> input:not(:checked)) .found-main:focus-within {
+  opacity: 1;
+}
+
+.found-main {
+  display: grid;
+  gap: 8px;
+  transition: opacity 0.15s ease;
+}
+
+.found-main p {
+  margin: 0;
+}
+
+.found-main textarea {
+  field-sizing: content;
+  max-height: 320px;
+}
+
+.found-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.found-line > input:not([type="date"]) {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.found-line > select {
+  flex: none;
+  width: auto;
+}
+
+.found-line > input[type="date"] {
+  flex: none;
+  width: 150px;
+}
+
+.found-line > .found-adds,
+.found-line > .found-item {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.found-item > * {
+  display: block;
+}
+
+.found-to {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* A date only matters when it's moving. */
+.found-change:not(:has(option[value="moved"]:checked)) input[type="date"] {
+  display: none;
+}
+
+.found-quote {
+  display: block;
+  padding-left: 12px;
+  border-left: 2px solid var(--line-2);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.found-quote:hover {
+  border-color: var(--text);
+  color: var(--text-2);
+}
+
+.found-before {
+  width: fit-content;
+}
+
+.found-lists {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.shifts li {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.shifts p {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.shifts p:nth-child(2) {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.shifts p:nth-child(2) .muted {
+  font-weight: 400;
+}
+
+.shifts .found-quote {
+  margin-left: 108px;
+}
+
+.recap {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.turns {
+  display: grid;
+  gap: 10px;
+  max-height: 72vh;
+  margin: 0 -8px;
+  padding: 0 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.turns li {
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+  scroll-margin: 60px;
+}
+
+.turns li:target {
+  background: var(--info-soft);
+}
+
+.turns strong {
+  display: block;
+  font-size: 13px;
+}
+
+.turns p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1101px) {
+  .meeting-side {
+    position: sticky;
+    top: 20px;
+  }
+}
+
+/* Our own next steps, ticked off in place. */
+.ours {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ours form:first-child {
+  margin: 0;
+}
+
+.ours .item-main > a {
+  width: fit-content;
+}
+
+@media (max-width: 520px) {
+  .ours {
+    flex-wrap: wrap;
+  }
+
+  .ours .item-main {
+    flex-basis: calc(100% - 40px);
+  }
+
+  .ours .item-state {
+    order: 0;
+    margin-left: 32px;
+  }
+}
+
+.tick {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0;
+  border: 1.5px solid var(--faint);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.tick:hover {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.is-done .tick {
+  border-color: var(--ok);
+  background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+
+.ours.is-done strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .stand-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 0;
+  }
+
+  .stand-cols > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .stand-cols > div:nth-child(even) {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .stand-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .stand-cols > div {
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .stand-cols > div:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .found-line > select {
+    flex: 1 1 120px;
+  }
+
+  .shifts p {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .shifts .found-quote {
+    margin-left: 0;
+  }
+}
+
+/* What a meeting added: the thing, and what happened to it beside it. */
+.was-added li {
+  display: grid;
+  gap: 2px 20px;
+}
+@media (min-width: 640px) {
+  .was-added li:has(> .muted) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
+    align-items: baseline;
+  }
+}

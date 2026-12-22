@@ -41,6 +41,7 @@ import {
   type PhaseInput,
 } from "../../lib/services";
 import { stripeConfigured } from "../../lib/stripe";
+import { MAX_TRANSCRIPT } from "../../lib/transcript";
 import {
   PAYMENT_METHODS,
   PHASE_STATUSES,
@@ -61,10 +62,10 @@ import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, ran
 import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
 import { type RequestRow, projectRequests } from "../../lib/portal";
-import { type Progress, approval, buildProgress, listTasks, listUpdates } from "../../lib/progress";
-import { type StoredFile, type TopicCount, findTopic, listItems, markTeamSeen, projectFiles, projectLibrary, projectMessages, readUploads, saveFiles, saveRequirements, shareRequirements, topicCounts } from "../../lib/workspace";
-import { AttachField } from "../../views/files";
+import { type Progress, approval, buildProgress, listTasks, listTeamTasks, listUpdates } from "../../lib/progress";
+import { type StoredFile, type TopicCount, findTopic, listItems, markTeamSeen, projectFiles, projectLibrary, projectMessages, saveRequirements, shareRequirements, topicCounts } from "../../lib/workspace";
 import { RequestTable } from "./requests";
+import { MeetingForm, meetingRoutes, meetingUrl, readMeeting, saveMeeting } from "./meetings";
 import { FilesTab, UpdatesTab, progressAdminRoutes, readByTeam } from "./progress";
 import { type Audience, MessagesTab, MockupsTab, NoteFiles, NotifyField, ProductTab, RequirementList, workspaceAdminRoutes } from "./workspace";
 import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
@@ -77,6 +78,7 @@ function plural(n: number, word: string): string {
 export const projectRoutes = new Hono<AppEnv>();
 projectRoutes.route("/", workspaceAdminRoutes);
 projectRoutes.route("/", progressAdminRoutes);
+projectRoutes.route("/", meetingRoutes);
 
 type Form = Record<string, string | File | (string | File)[]>;
 const str = (form: Form, key: string, max = 20000): string => {
@@ -244,8 +246,8 @@ projectRoutes.get("/new", async (c) => {
             </label>
           </div>
           <label>
-            Meeting notes <span class="opt">optional, paste anything</span>
-            <textarea name="notes" rows={10} placeholder="Paste call notes, a transcript, an email thread…" />
+            Meeting transcript or notes <span class="opt">optional</span>
+            <textarea name="notes" rows={10} data-transcript placeholder="Paste a transcript, call notes or an email thread. You'll check the requirements and next steps found in it." />
           </label>
         </fieldset>
         <button class="btn" type="submit">
@@ -278,12 +280,14 @@ projectRoutes.post("/new", async (c) => {
   const type = isProjectType(str(form, "type")) ? str(form, "type") : "other";
   const status = str(form, "status") === "inquiry" ? "inquiry" : "discovery";
   const id = await createProject(db, { clientId, name, type, status });
-  const notes = str(form, "notes");
-  if (notes) {
-    await db.prepare("INSERT INTO notes (id, project_id, kind, title, body) VALUES (?, ?, 'meeting', 'Kickoff notes', ?)").bind(randomId(), id, notes).run();
-  }
   await logActivity(db, id, "project", `Project “${name}” created`);
-  return back(c, `/admin/projects/${id}?tab=${notes ? "requirements" : "overview"}`, "Project created.");
+  const notes = str(form, "notes", Infinity);
+  if (!notes) return back(c, `/admin/projects/${id}?tab=overview`, "Project created.");
+  if (notes.length > MAX_TRANSCRIPT) return back(c, `/admin/projects/${id}?tab=requirements`, "Project created.", "The transcript was too long to keep. Paste it here in two parts.");
+  const p = (await getProject(db, id))!;
+  const noteId = await saveMeeting(db, p, { body: notes, title: "First meeting", kind: "meeting", met: todayIso(), share: false, uploads: [] });
+  await readMeeting(c, p, (await db.prepare("SELECT * FROM notes WHERE id = ?").bind(noteId).first<Note>())!);
+  return back(c, meetingUrl(id, noteId), "Project created. Check what was found in the meeting.");
 });
 
 /* ---------------- Detail ---------------- */
@@ -381,13 +385,14 @@ projectRoutes.get("/:id", async (c) => {
     body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} counts={counts} noteFiles={noteFiles} progress={progress} />;
   } else if (tab === "updates") {
     const about = messages.filter((m) => /^(update|task):/.test(m.topic ?? ""));
-    const [updates, tasks, recent] = await Promise.all([
+    const [updates, tasks, ours, recent] = await Promise.all([
       listUpdates(db, p.id),
       listTasks(db, p.id),
+      listTeamTasks(db, p.id),
       db.prepare("SELECT * FROM activity WHERE project_id = ? ORDER BY id DESC LIMIT 60").bind(p.id).all<Activity>(),
       readByTeam(db, p, ["update:*", "task:*"]),
     ]);
-    body = <UpdatesTab p={p} updates={updates} tasks={tasks} messages={about} activity={recent.results ?? []} audience={audience} />;
+    body = <UpdatesTab p={p} updates={updates} tasks={tasks} ours={ours} messages={about} activity={recent.results ?? []} audience={audience} />;
   } else if (tab === "files") {
     const [files] = await Promise.all([projectLibrary(db, p), readByTeam(db, p, ["files"])]);
     body = <FilesTab p={p} files={files} audience={audience} />;
@@ -679,48 +684,32 @@ function RequirementsTab({
   return (
     <div class="grid-2 grid-wide-right">
       <section class="stack">
-        <form method="post" action={`/admin/projects/${p.id}/notes`} enctype="multipart/form-data" class="card stack" data-busy="Saving…">
-          <h2>Add notes</h2>
-          <div class="row">
-            <label>
-              Kind
-              <select name="kind">
-                <option value="meeting">Meeting</option>
-                <option value="call">Call</option>
-                <option value="email">Email</option>
-                <option value="note">Note</option>
-              </select>
-            </label>
-            <label>
-              Title <span class="opt">optional</span>
-              <input name="title" placeholder="Discovery call" />
-            </label>
-          </div>
-          <label>
-            Notes or transcript
-            <textarea name="body" rows={10} required placeholder="Paste anything: bullet notes, a call transcript, an email thread." />
-          </label>
-          <AttachField />
-          <label class="check">
-            <input type="checkbox" name="share" value="1" /> Let the client read this note
-          </label>
-          <button class="btn" type="submit">
-            Save notes
-          </button>
-        </form>
+        <MeetingForm action={`/admin/projects/${p.id}/notes`} ai={ai} />
         <section class="card" id="notes">
-          <h2>Notes ({notes.length})</h2>
+          <h2>Meetings and notes ({notes.length})</h2>
           {notes.length ? (
             notes.map((n) => (
               <details class="note" id={`note-${n.id}`} open={notes.length <= 2}>
                 <summary>
                   <Badge status={n.kind} label={n.kind} /> {n.title || "Untitled"} {n.shared_at && <Badge status="active" label="Shared" />}{" "}
+                  {n.applied_at ? <Badge status="done" label="Added" /> : n.found_json && <Badge status="open" label="To check" />}{" "}
                   {(counts.get(`note:${n.id}`)?.fresh ?? 0) > 0 && <Badge status="open" label="New comment" />}{" "}
-                  <span class="muted small">{formatDate(n.created_at)}</span>
+                  <span class="muted small">{formatDate(n.met_on ?? n.created_at)}</span>
                 </summary>
                 <div class="note-body">{n.body.trim()}</div>
                 <NoteFiles p={p} noteId={n.id} files={noteFiles.filter((f) => f.note_id === n.id)} />
                 <div class="note-actions">
+                  {n.found_json ? (
+                    <a class="small" href={meetingUrl(p.id, n.id)}>
+                      {n.applied_at ? "See what was added" : "Check what was found"}
+                    </a>
+                  ) : (
+                    <form method="post" action={`${meetingUrl(p.id, n.id)}/read`} data-busy="Reading it…">
+                      <button class="linklike" type="submit">
+                        Find requirements and next steps
+                      </button>
+                    </form>
+                  )}
                   {n.kind === "intake" ? (
                     <span class="muted small">The client wrote this and can always see it.</span>
                   ) : (
@@ -745,7 +734,7 @@ function RequirementsTab({
               </details>
             ))
           ) : (
-            <Empty>No notes yet. Paste your meeting notes on the left.</Empty>
+            <Empty>Transcripts and notes you add are kept here.</Empty>
           )}
         </section>
       </section>
@@ -762,19 +751,22 @@ function RequirementsTab({
         </div>
         {req && <BriefSharing p={p} audience={audience} />}
         <RequirementList p={p} req={req} counts={counts} progress={progress} audience={audience} />
-        <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…">
-          {ai ? (
-            <button class="btn" name="mode" value="ai" type="submit" disabled={!notes.length}>
-              ✦ Extract with Claude
-            </button>
-          ) : (
-            <span class="muted small">Add an ANTHROPIC_API_KEY to extract with Claude.</span>
-          )}
-          <button class={ai ? "btn btn-ghost" : "btn"} name="mode" value="basic" type="submit" disabled={!notes.length}>
-            Quick extract
-          </button>
-          {req && <span class="muted small">Replaces the brief. Requirements that keep their name keep their write-up and files.</span>}
-        </form>
+        {notes.length > 0 && (
+          <details class="item-edit rewrite" open={!req}>
+            <summary>{req ? "Rewrite the whole brief from every note" : "Write the brief from every note"}</summary>
+            <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…" data-confirm={req ? "Replace the whole brief with a new one?" : undefined}>
+              {ai && (
+                <button class="btn" name="mode" value="ai" type="submit">
+                  Write it with Claude
+                </button>
+              )}
+              <button class="btn btn-ghost" name="mode" value="basic" type="submit">
+                Quick extract
+              </button>
+              {req && <span class="muted small">Replaces what's here. Requirements that keep their name keep their write-up and files.</span>}
+            </form>
+          </details>
+        )}
         <form method="post" action={`/admin/projects/${p.id}/requirements`} class="stack">
           <label>
             Summary
@@ -820,27 +812,6 @@ function RequirementsTab({
     </div>
   );
 }
-
-projectRoutes.post("/:id/notes", async (c) => {
-  const p = await loadProject(c);
-  if (!p) return c.notFound();
-  const parsed = await c.req.parseBody({ all: true });
-  const form = parsed as Form;
-  const body = str(form, "body", 200000);
-  if (!body) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, "The note was empty.");
-  const uploads = await readUploads(parsed.files, { documents: true });
-  if (!Array.isArray(uploads)) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, uploads.text);
-  const noteId = randomId();
-  const kind = ["meeting", "call", "email", "note"].includes(str(form, "kind")) ? str(form, "kind") : "note";
-  await c.env.DB.prepare("INSERT INTO notes (id, project_id, kind, title, body, shared_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(noteId, p.id, kind, str(form, "title", 200) || null, body, form.share === "1" ? nowIso() : null)
-    .run();
-  await saveFiles(c.env.DB, p.id, { note: noteId }, uploads);
-  if (p.status === "inquiry") await c.env.DB.prepare("UPDATE projects SET status = 'discovery' WHERE id = ?").bind(p.id).run();
-  await touchProject(c.env.DB, p.id);
-  await logActivity(c.env.DB, p.id, "note", `Notes added${str(form, "title") ? `: ${str(form, "title", 100)}` : ""}`);
-  return back(c, `/admin/projects/${p.id}?tab=requirements`, "Notes saved. Extract requirements when you're ready.");
-});
 
 projectRoutes.post("/:id/notes/:noteId/delete", async (c) => {
   const p = await loadProject(c);
@@ -1056,7 +1027,7 @@ function PhaseRow({ ph }: { ph: PhaseInput }) {
       <div class="phase-nums">
         <label>
           Weeks
-          <input name="phase_weeks" type="number" step="0.5" min="0.5" value={String(ph.weeks)} />
+          <input name="phase_weeks" type="number" step="any" min="0.1" value={String(ph.weeks)} />
         </label>
         <label>
           Hours
@@ -1135,7 +1106,7 @@ projectRoutes.post("/:id/phases", async (c) => {
       name: name.trim().slice(0, 120),
       description: (descs[i] ?? "").trim().slice(0, 2000),
       deliverables: lines(dels[i]).join("\n"),
-      weeks: Math.max(0.5, Math.round((Number(weeks[i]) || 1) * 2) / 2),
+      weeks: Math.max(0.1, Math.round((Number(weeks[i]) || 1) * 100) / 100),
       hours: h,
       price_cents: price ?? priceFor(h, rate),
     });

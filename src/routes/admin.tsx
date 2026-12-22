@@ -7,6 +7,7 @@ import { billingRoutes } from "./admin/billing";
 import { clientRoutes } from "./admin/clients";
 import { dashboardRoutes } from "./admin/dashboard";
 import { marketingRoutes } from "./admin/marketing";
+import { newMeetingRoutes } from "./admin/meetings";
 import { projectRoutes } from "./admin/projects";
 import { requestRoutes } from "./admin/requests";
 import { settingsRoutes } from "./admin/settings";
@@ -114,6 +115,7 @@ adminRoutes.use("*", async (c, next) => {
 
 adminRoutes.route("/", dashboardRoutes);
 adminRoutes.route("/projects", projectRoutes);
+adminRoutes.route("/meetings", newMeetingRoutes);
 adminRoutes.get("/files/:fileId", async (c) => (await fileResponse(c.env.DB, c.req.param("fileId"))) ?? c.notFound());
 adminRoutes.route("/clients", clientRoutes);
 adminRoutes.route("/requests", requestRoutes);

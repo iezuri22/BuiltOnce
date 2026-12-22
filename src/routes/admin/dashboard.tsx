@@ -1,12 +1,14 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { scheduleTimeline } from "../../lib/planning";
-import { updatesDue } from "../../lib/progress";
+import { openTeamTasks, updatesDue } from "../../lib/progress";
 import { unconfirmedSignups } from "../../lib/signin";
 import type { Activity, Phase, Project } from "../../lib/types";
 import { addDays, formatDate, formatMoney, todayIso } from "../../lib/util";
 import { teamUnread } from "../../lib/workspace";
 import { AdminLayout, Badge, Empty } from "../../views/admin-layout";
+import { meetingUrl } from "./meetings";
+import { TeamTaskRow } from "./progress";
 
 export const dashboardRoutes = new Hono<AppEnv>();
 
@@ -224,6 +226,11 @@ dashboardRoutes.get("/", async (c) => {
     });
   for (const r of (waitingRequests.results ?? []) as any[])
     attention.push({ href: `/admin/requests/${r.id}`, text: `Reply: ${r.title}`, meta: `${r.project_name} · ${formatDate(r.updated_at)}`, kind: "request" });
+  const toCheck = await db
+    .prepare("SELECT n.id, n.title, n.project_id, p.name AS project_name FROM notes n JOIN projects p ON p.id = n.project_id WHERE n.found_json IS NOT NULL AND n.applied_at IS NULL AND p.status != 'lost' ORDER BY n.created_at LIMIT 8")
+    .all<{ id: string; title: string | null; project_id: string; project_name: string }>();
+  for (const n of toCheck.results ?? [])
+    attention.push({ href: meetingUrl(n.project_id, n.id), text: `Check what was found: ${n.title || "Meeting"}`, meta: n.project_name, kind: "quote" });
   for (const p of await updatesDue(db))
     attention.push({ href: `/admin/projects/${p.id}?tab=updates#add-update`, text: `Update due: ${p.name}`, meta: p.last ? `last one ${formatDate(p.last)}` : "none posted yet", kind: "quote" });
   for (const r of (inquiries.results ?? []) as any[])
@@ -256,6 +263,7 @@ dashboardRoutes.get("/", async (c) => {
   for (const r of (needsMaint.results ?? []) as any[])
     attention.push({ href: `/admin/projects/${r.id}?tab=maintenance`, text: `Offer a maintenance plan: ${r.name}`, meta: "complete", kind: "maint" });
 
+  const ours = await openTeamTasks(db);
   const soon = addDays(today, 7);
   const o = one(outstanding);
   const od = one(overdue);
@@ -267,9 +275,14 @@ dashboardRoutes.get("/", async (c) => {
       c={c}
       title="Dashboard"
       actions={
-        <a class="btn" href="/admin/projects/new">
-          New project
-        </a>
+        <>
+          <a class="btn btn-ghost" href="/admin/meetings/new">
+            Add a meeting
+          </a>
+          <a class="btn" href="/admin/projects/new">
+            New project
+          </a>
+        </>
       }
     >
       <section class="stats">
@@ -305,6 +318,20 @@ dashboardRoutes.get("/", async (c) => {
           <RevenueChart rows={revRows} />
         </section>
       </div>
+
+      {ours.length > 0 && (
+        <section class="card" id="ours">
+          <div class="card-head">
+            <h2>Our next steps</h2>
+            <span class="muted small">{ours.length} open</span>
+          </div>
+          <ul class="items">
+            {ours.slice(0, 10).map((t) => (
+              <TeamTaskRow task={t} today={today} project={t.project_name} from="dashboard" />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section class="card">
         <h2>Active projects</h2>

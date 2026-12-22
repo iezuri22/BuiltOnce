@@ -575,7 +575,7 @@ workspaceRoutes.get("/:id/requirements", async (c) => {
                             )}
                             {count && count.fresh > 0 && <Pill tone="action">New</Pill>}
                           </span>
-                          <time datetime={n.created_at}>{shortDate(n.created_at)}</time>
+                          <time datetime={n.met_on ?? n.created_at}>{shortDate(n.met_on ?? n.created_at)}</time>
                         </summary>
                         <div class="note-inside">
                           <div class="rich">{raw(renderMarkdown(n.body, { breaks: true }))}</div>

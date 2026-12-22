@@ -79,6 +79,12 @@ export interface Note {
   body: string;
   /** When it was shared with the client. Private until then. */
   shared_at: string | null;
+  /** The day of the meeting, if it was given. */
+  met_on: string | null;
+  /** What was found in it (see lib/meetings.ts), to check before any of it is added to the project. */
+  found_json: string | null;
+  /** When the checked items were added. */
+  applied_at: string | null;
   created_at: string;
 }
 

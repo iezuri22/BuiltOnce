@@ -192,6 +192,17 @@ const KNOWN_INTEGRATIONS = [
   "LinkedIn", "YouTube", "OpenAI", "Claude", "ADP", "Gusto", "UKG", "Epic", "Kantime", "WellSky", "HHAeXchange",
 ];
 
+/** Names that are also everyday words: only when they're written like a name, after a word like "use". */
+const COMMON_WORDS = new Set(["Make", "Square", "Notion", "Teams", "Zoom", "Epic", "Excel", "Outlook", "Claude"]);
+
+export function findIntegrations(text: string): string[] {
+  return KNOWN_INTEGRATIONS.filter((name) => {
+    const word = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (name === "Make") return /\b(?:[Uu]s(?:e|es|ing)|with|in|through|via|and|or|to) Make\b|\bmake\.com\b/.test(text);
+    return new RegExp(`\\b${word}\\b`, COMMON_WORDS.has(name) ? "" : "i").test(text);
+  });
+}
+
 const USER_ROLES = [
   "admin", "admins", "administrator", "staff", "employees", "employee", "client", "clients", "customer",
   "customers", "patient", "patients", "member", "members", "volunteer", "volunteers", "student", "students",
@@ -314,10 +325,7 @@ export function extractRequirementsHeuristic(text: string, must: string[] = []):
     }
   }
 
-  const lower = " " + text.toLowerCase() + " ";
-  req.integrations = KNOWN_INTEGRATIONS.filter((name) =>
-    new RegExp(`\\b${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower),
-  );
+  req.integrations = findIntegrations(text);
   req.users = uniq(
     USER_ROLES.filter((role) => new RegExp(`\\b${role}\\b`, "i").test(text)).map((r) => r.replace(/s$/, "") + "s"),
     8,

@@ -265,7 +265,7 @@ export async function proposalPage(c: Context<AppEnv>, quote: Quote, preview: bo
                     <b>{i + 1}</b>
                     <h3>{x.name}</h3>
                     <span class="phase-weeks">
-                      {x.weeks} {x.weeks === 1 ? "week" : "weeks"}
+                      {+x.weeks.toFixed(1)} {x.weeks === 1 ? "week" : "weeks"}
                     </span>
                     <strong>{formatMoney(x.price_cents)}</strong>
                   </div>

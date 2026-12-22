@@ -2,12 +2,14 @@
 /**
  * End-to-end test of the client portal in depth, on a project that's already under way: weekly updates, to-dos,
  * approving and trying requirements, comments pinned to a mockup and its versions, files, urgent requests, search,
- * who sees billing, messages that arrive on their own, and what another client can't reach.
+ * who sees billing, messages that arrive on their own, what another client can't reach, and meetings read against
+ * where the project stands.
  *
  * Usage: npm run test:e2e -- portal   (screenshots land in test-results/portal/)
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { crc32, deflateRawSync } from "node:zlib";
 import { PASSWORD, check, failures, finish, listen, loadPlaywright, mockEmail, pageMaker, startWorker, step } from "./harness.mjs";
 
 const PORT = Number(process.env.E2E_PORTAL_PORT || 8791);
@@ -57,6 +59,21 @@ process.on("SIGINT", () => {
   shutdown();
   process.exit(130);
 });
+
+/** A Word file with these paragraphs, zipped the way Word does it. */
+function docx(paragraphs) {
+  const xml = `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.map((p) => `<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr>${p && `<w:r><w:t xml:space="preserve">${p}</w:t></w:r>`}</w:p>`).join("")}</w:body></w:document>`;
+  const [name, data] = [Buffer.from("word/document.xml"), deflateRawSync(xml)];
+  const sizes = Buffer.alloc(12);
+  sizes.writeUInt32LE(crc32(xml), 0);
+  sizes.writeUInt32LE(data.length, 4);
+  sizes.writeUInt32LE(Buffer.byteLength(xml), 8);
+  const u16 = (...n) => Buffer.concat(n.map((x) => (((b) => (b.writeUInt16LE(x), b))(Buffer.alloc(2)))));
+  const u32 = (...n) => Buffer.concat(n.map((x) => (((b) => (b.writeUInt32LE(x), b))(Buffer.alloc(4)))));
+  const local = Buffer.concat([u32(0x04034b50), u16(20, 0, 8, 0, 0), sizes, u16(name.length, 0), name, data]);
+  const central = Buffer.concat([u32(0x02014b50), u16(20, 20, 0, 8, 0, 0), sizes, u16(name.length, 0, 0, 0, 0), u32(0, 0), name]);
+  return Buffer.concat([local, central, u32(0x06054b50), u16(0, 0, 1, 1), u32(central.length, local.length), u16(0)]);
+}
 
 const { chromium } = await loadPlaywright();
 let browser;
@@ -410,7 +427,122 @@ try {
   const cross = await fetch(`${BASE}${PROJECT}/requirements/approve`, { method: "POST", headers: { cookie: "bo_client=dana-session", origin: "https://evil.example" }, redirect: "manual" });
   check(cross.status === 403, "another website can't act for a client");
 
-  /* ---------- 11. Every page ---------- */
+  /* ---------- 11. Meetings ---------- */
+  step("Meetings: read against the project, checked, then added");
+  await tab("updates");
+  await askFor("Send the insurance list", day(-3));
+  await askFor("Pick a day for training", day(2));
+  const asAdmin = async (path, form) => {
+    const cookie = (await admin.context().cookies()).map((x) => `${x.name}=${x.value}`).join("; ");
+    return fetch(BASE + path, { method: form ? "POST" : "GET", headers: { cookie, origin: BASE }, body: form && new URLSearchParams(form), redirect: "manual" });
+  };
+  const paste = async (title, met, body) => {
+    await tab("requirements");
+    const form = admin.locator("#add-meeting");
+    await form.locator("[name=body]").fill(body);
+    await form.locator("[name=title]").fill(title);
+    await form.locator("[name=met_on]").fill(met);
+    await send(admin, form.getByRole("button", { name: "Find requirements and next steps" }));
+  };
+  const found = (words) => admin.locator(".found").filter({ has: admin.locator(`input[value*="${words}"], strong:text("${words}"), a:text("${words}")`) });
+  const FIRST = `WEBVTT
+
+1
+00:00:01.000 --> 00:00:04.000
+Ifeanyi Ezurike: Good morning. What else should the booking do?
+
+2
+00:00:05.000 --> 00:00:09.000
+Dana Reed: We need parents to see the waiting time at each office.
+
+3
+00:00:10.000 --> 00:00:15.000
+Dana Reed: We'd like a birthday card for every child.
+
+4
+00:00:16.000 --> 00:00:22.000
+Ifeanyi Ezurike: Okay. We'll send you a price for the waiting times on Thursday. Can you send us the office photos by Friday?`;
+  await paste("Check-in", day(-7), FIRST);
+  const firstUrl = admin.url();
+  check(/\/meetings\//.test(firstUrl) && (await found("aiting time").count()) >= 1 && !/-->|WEBVTT/.test(await text(admin)), "a caption file becomes a clean transcript with what was asked for");
+  check(await admin.getByText("goes by keywords").isVisible(), "it says when Claude isn't the one reading");
+  await admin.goto(BASE + "/admin");
+  check(await admin.locator("a", { hasText: "Check what was found: Check-in" }).isVisible(), "until it's checked, it waits on the dashboard");
+  await dana.goto(BASE + PROJECT + "/todo");
+  check(!/office photos/.test(await text(dana)), "and the client sees nothing of it");
+  await admin.goto(firstUrl);
+  await found("irthday card").locator("input[type=checkbox]").uncheck();
+  await send(admin, admin.getByRole("button", { name: "Add to the project" }));
+  check(await flash("Added: 1 new requirement, 1 to-do for the client, and 1 next step for us."), "only what's ticked is added");
+  const again = await asAdmin(`${new URL(firstUrl).pathname}/add`, { f0: "1", f0_title: "Parents see the waiting time" });
+  await tab("requirements");
+  const wanted = await admin.locator("textarea[name=features]").inputValue();
+  check(again.status === 303 && wanted.match(/waiting time/gi)?.length === 2 && !/birthday/i.test(wanted), `sending it twice adds it once, and what was left out stays out`);
+  await dana.goto(BASE + PROJECT + "/todo");
+  check(/Send us the office photos/.test(await text(dana)) && !/price for the waiting/.test(await text(dana)), "the client gets their to-do and never sees ours");
+
+  const SECOND = `Ifeanyi Ezurike: Morning. Did you get a chance to send the insurance list?
+Dana Reed: Yes, I sent it on Monday.
+Ifeanyi Ezurike: Thank you. The text reminders are finished, so you can try them.
+Dana Reed: Great. I'll pick a day for training by ${new Date(Date.now() + 9 * 86_400_000).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.
+Ifeanyi Ezurike: Okay. Which days are you open?
+Dana Reed: Monday to Friday, and every other Saturday.
+Dana Reed: We'd still like a birthday card for every child.
+Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting times yesterday.`;
+  await paste("Second check-in", day(0), SECOND);
+  const stands = await admin.locator(".stand").innerText();
+  check(/Where the project stands/.test(stands) && /Done since/.test(stands) && /Schedule/.test(stands) && /Risks/.test(stands) && /Send the insurance list\s*Client, was due/.test(stands), "the next meeting opens with where the project stands");
+  check((await found("Send the insurance list").locator("select").inputValue()) === "done" && /I sent it on Monday/.test(await found("Send the insurance list").innerText()), "a late to-do they've done is ticked off, with the words that show it");
+  check((await found("Pick a day for training").locator("select").inputValue()) === "moved" && (await found("Pick a day for training").locator("input[type=date]").inputValue()) === day(9), "one with a new date moves");
+  check((await found("Text reminders").locator("select").inputValue()) === "ready", "a finished requirement is ready for them to try");
+  check((await found("Which days are you open?").locator("textarea").inputValue()) === "Monday to Friday, and every other Saturday.", "an open question has its answer");
+  check((await found("Send a price for the waiting times").locator("select").inputValue()) === "done", "what we said we'd do last time is ticked off too");
+  const leftOut = found("irthday card");
+  check((await leftOut.getByText(/Left out on/).isVisible()) && !(await leftOut.locator("input[type=checkbox]").isChecked()), "something left out last time says so, and isn't ticked");
+  await shot(admin, "11-meeting");
+  await found("Which days are you open?").locator("textarea").fill("Weekdays, and every other Saturday.");
+  await admin.locator("textarea[name=recap]").fill("The text reminders are ready to try.");
+  await admin.locator("input[name=share_recap]").check();
+  await send(admin, admin.getByRole("button", { name: "Add to the project" }));
+  check((await flash("Added: 5 updates")) && /Weekdays, and every other Saturday/.test(await text(admin)) && /Where the project stood/.test(await text(admin)), "the updates are made and kept on record");
+  await shot(admin, "11-added");
+  await dana.goto(BASE + PROJECT + "/todo");
+  const training = await dana.locator(".task", { hasText: "Pick a day for training" }).innerText();
+  check((await dana.locator(".task-done", { hasText: "Send the insurance list" }).count()) === 1 && training.includes(`By ${new Date(`${day(9)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`), "the client's list has it crossed off, and the new date");
+  const mail = lastEmail("dana@example.com");
+  check(/The text reminders are ready to try/.test(mail?.text) && !/price for the waiting|birthday|insurance/i.test(mail?.text), "their email has the recap and nothing internal");
+  await dana.goto(BASE + PROJECT + "/requirements");
+  const notes = await text(dana);
+  check(/Recap: Second check-in/.test(notes) && !/Did you get a chance/.test(await dana.content()), "they read the recap, and the transcript stays private");
+  await tab("requirements");
+  check(!/Which days are you open/.test(await admin.locator("textarea[name=questions]").inputValue()), "an answered question comes off the open ones");
+  await tab("updates");
+  const mine = admin.locator("#ours .item", { hasText: "price for the waiting times" });
+  check(await mine.locator("button.tick[aria-label^='Put back']").isVisible(), "our finished step is crossed off");
+  await send(admin, mine.locator("button.tick"));
+  await admin.goto(BASE + "/admin");
+  await send(admin, admin.locator("#ours .item", { hasText: "price for the waiting times" }).locator("button.tick"));
+  check((await admin.locator("#ours .item", { hasText: "price for the waiting times" }).count()) === 0, "our steps can be ticked off from the dashboard");
+
+  await paste("An older call", day(-20), "Ifeanyi Ezurike: Hello.\nDana Reed: Hi. We need a map to each office.\nIfeanyi Ezurike: Okay.\nDana Reed: Thanks.");
+  check(await admin.getByText("There's a newer meeting").isVisible(), "an older meeting pasted late says there's a newer one");
+  await paste("Third check-in", day(0), "Ifeanyi Ezurike: Hello.\nDana Reed: Hi. We need a map to each office.\nIfeanyi Ezurike: Okay.\nDana Reed: Thanks.");
+  check(await admin.getByText("hasn't been added yet").isVisible(), "and a new one says when an earlier one is still waiting");
+
+  await admin.goto(BASE + "/admin/meetings/new");
+  await shot(admin, "11-new");
+  await admin.locator("[data-open-transcript] input").setInputFiles({ name: "Team_call.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: docx(["Dana Reed   0:03", "We need a map to each office.", "", "Ifeanyi Ezurike   0:09", "Got it."]) });
+  await admin.locator("[role=status]", { hasText: "Team_call.docx is in the box above." }).waitFor();
+  check((await admin.locator("textarea[name=body]").inputValue()) === "Dana Reed   0:03\nWe need a map to each office.\n\nIfeanyi Ezurike   0:09\nGot it." && (await admin.locator("input[name=title]").inputValue()) === "Team call", "a Word transcript opens in the box");
+  await admin.locator("select[name=project]").selectOption("p2");
+  await send(admin, admin.getByRole("button", { name: "Just save it" }));
+  check(/projects\/p2/.test(admin.url()) && (await flash("Saved.")), "it can be saved for later, from the dashboard, to any project");
+  await send(admin, admin.locator(".note", { hasText: "Team call" }).getByRole("button", { name: "Find requirements and next steps" }));
+  check(/p2\/meetings\//.test(admin.url()) && (await found("ap to each office").count()) === 1, "and read when there's time");
+  const meetingPath = new URL(firstUrl).pathname;
+  check((await fetch(BASE + meetingPath, { redirect: "manual" })).status === 303 && (await asAdmin(meetingPath)).status === 200 && (await asAdmin(meetingPath.replace("/p1/", "/p2/"))).status === 404, "meetings need the admin sign-in, and belong to one project");
+
+  /* ---------- 12. Every page ---------- */
   step("Every page, on a phone and in admin");
   const wide = [];
   for (const path of ["/portal", "/portal/projects", "/portal/messages", "/portal/requests", "/portal/billing", "/portal/team", "/portal/account", "/portal/search?q=booking", PROJECT, ...["todo", "updates", "requirements", "requirements/online-booking", "mockups", `mockups/${mockupId}`, "messages", "files", "product"].map((x) => `${PROJECT}/${x}`)]) {

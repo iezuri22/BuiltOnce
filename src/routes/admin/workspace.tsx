@@ -275,7 +275,7 @@ workspaceAdminRoutes.get("/:id/requirement/:reqId", async (c) => {
   return c.html(
     <AdminLayout c={c} title={isNew ? "Add a requirement" : f.title}>
       <p class="crumb">
-        <a href={`/admin/projects/${p.id}?tab=requirements`}>← {p.name}: notes and requirements</a>
+        <a href={`/admin/projects/${p.id}?tab=requirements`}>← {p.name}</a>
       </p>
       <div class="grid-wide-left">
         <form method="post" action={`/admin/projects/${p.id}/requirement/${isNew ? "new" : f.id}`} enctype="multipart/form-data" class="card stack" data-busy="Saving…">

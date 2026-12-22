@@ -97,6 +97,97 @@
     });
   });
 
+  /* ---------- Meeting transcripts ---------- */
+
+  // The server's idea of today can be tomorrow's date here.
+  document.querySelectorAll("input[data-today]").forEach(function (input) {
+    var d = new Date();
+    if (input.value === input.defaultValue)
+      input.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  });
+
+  // A Word file is a zip with the text in word/document.xml.
+  function readDocx(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var view = new DataView(buffer);
+    var end = bytes.length - 22;
+    while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) return Promise.reject(new Error("Not a Word file"));
+    var at = view.getUint32(end + 16, true);
+    for (var n = view.getUint16(end + 10, true); n > 0; n--) {
+      var nameLength = view.getUint16(at + 28, true);
+      var name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+      if (name === "word/document.xml") {
+        var local = view.getUint32(at + 42, true);
+        var from = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+        var data = new Blob([bytes.subarray(from, from + view.getUint32(at + 20, true))]);
+        var packed = view.getUint16(at + 10, true) === 8;
+        return new Response(packed ? data.stream().pipeThrough(new DecompressionStream("deflate-raw")) : data).text().then(function (xml) {
+          var doc = new DOMParser().parseFromString(xml, "application/xml");
+          return Array.from(doc.getElementsByTagName("w:p"))
+            .map(function (p) {
+              return Array.from(p.getElementsByTagName("*"))
+                .map(function (el) {
+                  return el.tagName === "w:t" ? el.textContent : el.tagName === "w:tab" && el.parentNode.tagName === "w:r" ? "\t" : el.tagName === "w:br" ? "\n" : "";
+                })
+                .join("");
+            })
+            .join("\n");
+        });
+      }
+      at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
+    return Promise.reject(new Error("No text in it"));
+  }
+
+  document.querySelectorAll("textarea[data-transcript]").forEach(function (box) {
+    var form = box.form;
+    var pick = form.querySelector("[data-open-transcript]");
+    var say = document.createElement("p");
+    say.className = "hint";
+    say.setAttribute("role", "status");
+    say.hidden = true;
+    (pick || box.parentNode).after(say);
+
+    function open(file) {
+      var word = /\.docx$/i.test(file.name);
+      if (!word && !/\.(txt|vtt|srt|md|csv|log)$/i.test(file.name) && !/^text\//.test(file.type)) {
+        say.textContent = file.name + " can't be opened here. Use a .txt, .vtt, .srt or .docx file.";
+        say.hidden = false;
+        return;
+      }
+      (word ? file.arrayBuffer().then(readDocx) : file.text()).then(
+        function (text) {
+          box.value = text.trim();
+          say.textContent = box.value ? file.name + " is in the box above." : "There's no text in " + file.name + ".";
+          say.hidden = false;
+          var title = form.querySelector("input[name=title]");
+          if (title && !title.value) title.value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 200);
+        },
+        function () {
+          say.textContent = file.name + " couldn't be read. Copy the text and paste it instead.";
+          say.hidden = false;
+        },
+      );
+    }
+
+    if (pick) {
+      pick.hidden = false;
+      pick.querySelector("input").addEventListener("change", function () {
+        if (this.files[0]) open(this.files[0]);
+        this.value = "";
+      });
+    }
+    box.addEventListener("dragover", function (e) {
+      if (Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+    });
+    box.addEventListener("drop", function (e) {
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault();
+      open(e.dataTransfer.files[0]);
+    });
+  });
+
   /* ---------- Phase editor ---------- */
 
   var dirty = false;

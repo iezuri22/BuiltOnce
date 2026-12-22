@@ -4,7 +4,7 @@ import { MAX_FILES, type StoredFile, isImage, opensInBrowser } from "../lib/work
 
 const DOCUMENTS = "image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,video/mp4,video/quicktime";
 
-const Clip = () => (
+export const Clip = () => (
   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M20 11.4l-8.3 8.3a5.2 5.2 0 0 1-7.4-7.4L12.9 3.7a3.5 3.5 0 0 1 4.9 4.9l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" />
   </svg>

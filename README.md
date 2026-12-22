@@ -5,6 +5,10 @@ The freelance site and back office for [builtonce.org](https://builtonce.org).
 The public side is the portfolio, services and published case studies. To start a project, a client creates an account in the **client portal** (`/portal`) and describes the job. The private side (`/admin`) runs each job end to end:
 
 1. **Requirements.** Paste meeting notes, call transcripts or email threads. Claude turns them into a brief: goals, must/should/could features, users, integrations, constraints, risks and open questions.
+   - **Meeting transcripts** can be pasted, or opened as .vtt, .srt, .docx, .txt or .md, on the project or from **Add a meeting** on the dashboard. Zoom, Teams, Google Meet and plain notes all work.
+   - Each one is read against the whole project: where the schedule, to-dos, requirements, risks and open questions stand, what's been finished since the last meeting, and every earlier transcript. The page to check shows where the project stands, what's different from before, what to mark done, move or close, new requirements, and next steps for the client and for us, each with the words it came from. Nothing changes until you press **Add to the project**.
+   - Clients see their own to-dos and anything you share. The transcript, our next steps, budget and risks stay in admin.
+   - Without `ANTHROPIC_API_KEY` the same page works from keywords, which misses more.
 2. **Plan and timeline.** Claude drafts phases with hours. Each phase is priced at hours × your rate, rounded to $50, and laid out on a week-by-week timeline. Everything stays editable.
 3. **Quote.** Send the client a proposal link. They read it, type their name to accept, and get one invoice per phase.
 4. **Payment.** Clients pay by card through Stripe Checkout. You can also record Zelle, check or cash payments yourself. The first phase is due on acceptance; each later invoice opens when you start that phase.
@@ -51,8 +55,8 @@ src/
   routes/client-workspace.tsx  a project's requirements and notes, mockups, messages, product and tutorials
   routes/client-progress.tsx   a project's updates, to-do list and files
   routes/portal.tsx    client links (/p, /i, /m, /b billing page) and the Stripe webhook
-  routes/admin/        dashboard, projects (workspace.tsx: messages, requirements, mockups, product; progress.tsx: updates, to-dos, files, comments on screens), clients, inbox, billing, marketing, settings
-  lib/                 auth, portal accounts, sign-in and tokens, AI, Stripe, planning, requirements, progress, search, services (DB writes)
+  routes/admin/        dashboard, projects (workspace.tsx: messages, requirements, mockups, product; meetings.tsx: transcripts, checked and added; progress.tsx: updates, to-dos, our next steps, files, comments on screens), clients, inbox, billing, marketing, settings
+  lib/                 auth, portal accounts, sign-in and tokens, AI, Stripe, planning, requirements, transcripts and meetings (transcript, meetings, compare, standing), progress, search, services (DB writes)
   content/portfolio.ts portfolio entries (edit this to change the work pages)
 migrations/            D1 schema
 public/                CSS, JS, images
@@ -100,7 +104,7 @@ npm test
 npm run test:e2e
 ```
 
-The end-to-end run has two halves that go side by side, each with its own Worker (ports 8790 and 8791), throwaway database and mock servers; `npm run test:e2e -- portal` runs one of them. It needs Playwright with Chromium. `journey` uses mock Claude, Stripe and Resend servers (it reads sign-in codes from the mock inbox) and walks the whole flow: portal sign-up confirmed by code, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, shared notes and requirements, mockup review, messages, product links and tutorials, team invites, access between clients, sign-out, code lockout, sign-in links), billing links and quick invoices for clients without the portal, webhooks (including a replayed one), marketing and the dashboard. `portal` starts from a project under way and goes through updates, to-dos, approving and trying requirements, comments on screens and versions, files, urgent requests, live messages, search, who sees billing, and everything another client mustn't reach. Screenshots go to `test-results/e2e/` and `test-results/portal/`.
+The end-to-end run has two halves that go side by side, each with its own Worker (ports 8790 and 8791), throwaway database and mock servers; `npm run test:e2e -- portal` runs one of them. It needs Playwright with Chromium. `journey` uses mock Claude, Stripe and Resend servers (it reads sign-in codes from the mock inbox) and walks the whole flow: portal sign-up confirmed by code, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, shared notes and requirements, mockup review, messages, product links and tutorials, team invites, access between clients, sign-out, code lockout, sign-in links), billing links and quick invoices for clients without the portal, webhooks (including a replayed one), marketing and the dashboard. `portal` starts from a project under way and goes through updates, to-dos, approving and trying requirements, comments on screens and versions, files, urgent requests, live messages, search, who sees billing, everything another client mustn't reach, and two meetings a week apart read against the project without Claude (`journey` does the same with mock Claude). Screenshots go to `test-results/e2e/` and `test-results/portal/`.
 
 ## Deploy to Cloudflare
 
@@ -136,7 +140,7 @@ Optional, add these when you're ready:
 
 | Secret | What it turns on |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Claude drafting for briefs, plans and marketing |
+| `ANTHROPIC_API_KEY` | Claude reading meetings, and drafting briefs, plans and marketing |
 | `STRIPE_SECRET_KEY` | Card payments and monthly maintenance billing |
 | `STRIPE_WEBHOOK_SECRET` | Marks invoices and plans paid automatically (see below) |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | Sign-in codes and sign-up confirmation for clients; portal invites, request replies, messages and anything newly shared; an email to you on new inquiries, requests, acceptances and payments |

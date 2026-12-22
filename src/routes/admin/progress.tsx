@@ -9,9 +9,11 @@ import {
   HEALTH,
   type ProjectTask,
   type ProjectUpdate,
+  type TeamTask,
   UPDATE_EVERY_DAYS,
   buildProgress,
   deleteTask,
+  deleteTeamTask,
   deleteUpdate,
   getTask,
   getUpdate,
@@ -19,9 +21,11 @@ import {
   isHealth,
   postUpdate,
   saveTask,
+  saveTeamTask,
   saveUpdate,
   setBuildStatus,
   setTaskDone,
+  setTeamTaskDone,
 } from "../../lib/progress";
 import { parseStoredRequirements } from "../../lib/requirements";
 import { getProject, logActivity } from "../../lib/services";
@@ -162,20 +166,20 @@ function UpdateCard({ p, update: u, messages, audience }: { p: ProjectWithClient
   );
 }
 
-function TaskFields({ task: t }: { task?: ProjectTask }) {
+function TaskFields({ task: t, ours = false }: { task?: Pick<ProjectTask, "title" | "due_on" | "detail">; ours?: boolean }) {
   return (
     <>
       <label>
-        What you need
-        <input name="title" maxlength={150} required value={t?.title ?? ""} placeholder="Send us your logo" />
+        {ours ? "What needs doing" : "What you need"}
+        <input name="title" maxlength={150} required value={t?.title ?? ""} placeholder={ours ? "Send the proposal" : "Send us your logo"} />
       </label>
       <label>
-        Needed by <span class="opt">optional</span>
+        {ours ? "By" : "Needed by"} <span class="opt">optional</span>
         <input type="date" name="due_on" value={t?.due_on ?? ""} />
       </label>
       <label>
         Details <span class="opt">optional</span>
-        <textarea name="detail" rows={3} maxlength={5000} placeholder="Where to find it, or what it's for">
+        <textarea name="detail" rows={3} maxlength={5000} placeholder={ours ? "" : "Where to find it, or what it's for"}>
           {t?.detail ?? ""}
         </textarea>
       </label>
@@ -227,10 +231,54 @@ function TaskCard({ p, task: t, messages, today }: { p: ProjectWithClient; task:
   );
 }
 
+/** Something the team said it would do. Only the team sees it. */
+export function TeamTaskRow({ task: t, today, project, from = "" }: { task: TeamTask; today: string; project?: string; from?: "dashboard" | "" }) {
+  const action = `/admin/projects/${t.project_id}/team-tasks/${t.id}`;
+  const late = !t.done_at && t.due_on && t.due_on < today;
+  return (
+    <li class={`item ours${t.done_at ? " is-done" : ""}`} id={`ours-${t.id}`}>
+      <form method="post" action={`${action}/done`}>
+        <input type="hidden" name="done" value={t.done_at ? "" : "1"} />
+        <input type="hidden" name="from" value={from} />
+        <button class="tick" type="submit" aria-label={t.done_at ? `Put back: ${t.title}` : `Done: ${t.title}`} title={t.done_at ? "Put it back" : "Mark as done"} />
+      </form>
+      <div class="item-main">
+        <strong>{t.title}</strong>
+        {t.detail && <span class="small">{t.detail}</span>}
+        {project && (
+          <a class="small" href={`/admin/projects/${t.project_id}?tab=updates#ours`}>
+            {project}
+          </a>
+        )}
+        {!project && (
+          <details class="item-edit">
+            <summary>Edit</summary>
+            <form method="post" action={action} class="stack">
+              <TaskFields task={t} ours />
+              <div class="inline-actions">
+                <button class="btn" type="submit">
+                  Save
+                </button>
+                <button class="linklike danger" type="submit" formaction={`${action}/delete`} formnovalidate>
+                  Delete
+                </button>
+              </div>
+            </form>
+          </details>
+        )}
+      </div>
+      <div class="item-state">
+        {late ? <Badge status="open" label={`Late, ${formatDate(t.due_on)}`} /> : <span class="muted small">{t.done_at ? `Done ${formatDate(t.done_at)}` : t.due_on ? `By ${formatDate(t.due_on)}` : ""}</span>}
+      </div>
+    </li>
+  );
+}
+
 export function UpdatesTab({
   p,
   updates,
   tasks,
+  ours,
   messages,
   activity,
   audience,
@@ -238,6 +286,7 @@ export function UpdatesTab({
   p: ProjectWithClient;
   updates: ProjectUpdate[];
   tasks: ProjectTask[];
+  ours: TeamTask[];
   messages: ProjectMessage[];
   activity: Activity[];
   audience: Audience;
@@ -306,6 +355,29 @@ export function UpdatesTab({
           <div>
             <button class="btn" type="submit">
               Add to their list
+            </button>
+          </div>
+        </form>
+      </div>
+      <div class="grid-wide-left">
+        <section class="card" id="ours">
+          <h2>Our next steps</h2>
+          {ours.length ? (
+            <ul class="items">
+              {ours.map((t) => (
+                <TeamTaskRow task={t} today={today} />
+              ))}
+            </ul>
+          ) : (
+            <Empty>What we've said we'll do. The client doesn't see this list.</Empty>
+          )}
+        </section>
+        <form method="post" action={`/admin/projects/${p.id}/team-tasks`} class="card stack">
+          <h2>Add a next step</h2>
+          <TaskFields ours />
+          <div>
+            <button class="btn" type="submit">
+              Add
             </button>
           </div>
         </form>
@@ -390,6 +462,41 @@ progressAdminRoutes.post("/:id/tasks/:taskId/done", async (c) => {
 progressAdminRoutes.post("/:id/tasks/:taskId/delete", async (c) => {
   await deleteTask(c.env.DB, c.req.param("id"), c.req.param("taskId"));
   return back(c, `${updatesUrl(c.req.param("id"))}#tasks`, "Deleted.");
+});
+
+/* What the team said it would do. */
+
+const oursUrl = (id: string) => `${updatesUrl(id)}#ours`;
+
+progressAdminRoutes.post("/:id/team-tasks", async (c) => {
+  const p = await getProject(c.env.DB, c.req.param("id"));
+  if (!p) return c.notFound();
+  const input = readTask(await c.req.parseBody());
+  if (!input.title) return back(c, oursUrl(p.id), undefined, "Say what needs doing.");
+  await saveTeamTask(c.env.DB, p.id, null, input);
+  return back(c, oursUrl(p.id), "Added to our next steps.");
+});
+
+progressAdminRoutes.post("/:id/team-tasks/:taskId", async (c) => {
+  const [id, taskId] = [c.req.param("id"), c.req.param("taskId")];
+  const input = readTask(await c.req.parseBody());
+  if (!input.title) return back(c, oursUrl(id), undefined, "Say what needs doing.");
+  if (!(await c.env.DB.prepare("SELECT 1 FROM team_tasks WHERE id = ? AND project_id = ?").bind(taskId, id).first())) return c.notFound();
+  await saveTeamTask(c.env.DB, id, taskId, input);
+  return back(c, oursUrl(id), "Saved.");
+});
+
+progressAdminRoutes.post("/:id/team-tasks/:taskId/done", async (c) => {
+  const id = c.req.param("id");
+  const form = await c.req.parseBody();
+  const done = form.done === "1";
+  await setTeamTaskDone(c.env.DB, id, c.req.param("taskId"), done);
+  return back(c, form.from === "dashboard" ? "/admin#ours" : oursUrl(id), done ? "Done." : "Back on our list.");
+});
+
+progressAdminRoutes.post("/:id/team-tasks/:taskId/delete", async (c) => {
+  await deleteTeamTask(c.env.DB, c.req.param("id"), c.req.param("taskId"));
+  return back(c, oursUrl(c.req.param("id")), "Deleted.");
 });
 
 /* ---------------- What's built ---------------- */
