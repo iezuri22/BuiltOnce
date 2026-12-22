@@ -394,7 +394,7 @@ function AppGlyph({ glyph }: { glyph: string }) {
 }
 
 const OWN_INTRO =
-  "Most teams pay every month, per person, for apps that each do part of the job. We build one platform around how you work, and it's yours.";
+  "Most teams pay every month, per person, for apps that each do part of the job. We build one platform around how you work, and it’s yours.";
 
 /** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. On Services. */
 function OwnItSection() {
@@ -622,15 +622,9 @@ function Slide({ id, class: cls, children }: { id: SlideId; class?: string; chil
   );
 }
 
-/** The small label over each title, numbered like the pages of a deck. */
+/** The small label over each title. */
 function Kicker({ id, children }: { id: SlideId; children?: any }) {
-  const i = SLIDES.findIndex(([key]) => key === id);
-  return (
-    <p class="kicker">
-      <span class="kicker-num">{String(i + 1).padStart(2, "0")}</span>
-      {children ?? SLIDES[i][1]}
-    </p>
-  );
+  return <p class="kicker">{children ?? SLIDES.find(([key]) => key === id)?.[1]}</p>;
 }
 
 /** A heading's words, each in a clipped span so they can rise into place one after another. */
@@ -703,8 +697,8 @@ var data={};try{data=JSON.parse(cv.getAttribute("data-field")||"{}");}catch(e){}
 var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var slides=[].slice.call(show.querySelectorAll(".slide")),ids=slides.map(function(s){return s.id;}),NS=ids.length;if(!NS)return;
 var W=0,H=0,dpr=1,small=false,wide=true;
-/* Colours: blue, pale blue, white, then teal, violet, pink, green, sky, deep blue and indigo for the apps. */
-var RGB=[[120,150,255],[200,214,255],[255,255,255],[45,212,191],[167,139,250],[244,114,182],[74,222,128],[56,189,248],[70,110,255],[129,140,248]];
+/* Colours: blue, pale blue, white, then a narrow run of cool tones, from teal to periwinkle, for the apps. */
+var RGB=[[120,150,255],[200,214,255],[255,255,255],[79,196,190],[146,152,238],[172,186,232],[120,204,210],[96,176,236],[70,110,255],[126,146,244]];
 var PAL=RGB.map(function(c){return "rgba("+c.join(",")+",";}),NP=PAL.length,HUES=[3,4,5,6,7,9],BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
 var N=window.innerWidth<760?1000:2400,NL=N<1200?130:260,NODES=[];
 var px=new Float32Array(N),py=new Float32Array(N),pz=new Float32Array(N),col=new Uint8Array(N),ph=new Float32Array(N),sz=new Float32Array(N),rate=new Float32Array(N),dl=new Float32Array(N);
@@ -760,7 +754,7 @@ var k=j%3,rr=0.92+Math.sin(j*12.99)*0.016,an=ph[j]+t*speed(k),o=orbit(k,Math.cos
 wave(0);orbits(0);
 /* Where each scene sits: centre (shares of the screen), size (share of its shorter side), spin and tilt. */
 var PL={intro:[0.74,0.5,0.31,0.12,0.3],problems:[0.74,0.5,0.3,0,0],own:[0.74,0.5,0.3,0,0],platform:[0.74,0.5,0.3,0.2,1.05],proof:[0.5,0.82,0.52,0,0.42],team:[0.74,0.5,0.29,0.05,0.15],talk:[0.78,0.52,0.42,0.1,1.08]};
-var AMB={intro:[96,92,255],problems:[124,92,246],own:[40,170,220],platform:[76,118,255],proof:[36,150,226],team:[110,96,250],talk:[160,86,236]};
+var AMB={intro:[66,96,226],problems:[62,90,214],own:[52,110,214],platform:[66,104,230],proof:[48,112,210],team:[62,92,220],talk:[66,92,220]};
 var slots=[];
 function place(j,name){var p=PL[name]||PL.intro,o={cx:p[0],cy:p[1],s:p[2],spin:p[3],tilt:p[4],dim:1};
 if(name==="proof"){o.cy=small?0.9:0.82;o.s=p[2]*Math.max(W,H)/Math.min(W,H);}
@@ -826,7 +820,8 @@ if(X>=CX){if(L1>=lo){l=L1;sd=-1;}else if(R1<=hi){l=R1;sd=1;}}else{if(R1<=hi){l=R
 var top;if(sd)top=Math.max(hdr+12,Math.min(Math.min(H-16,CY+Rp*1.1)-ch,Y-ch/2));
 else{if(!any||hi<lo)return null;l=Math.max(lo,Math.min(hi,X-cardW/2));top=Y-gap-ch;if(top<hdr+12){top=Y+gap;if(top+ch>H-8)return null;}}
 cpos[0]=l;cpos[1]=top;cpos[2]=sd;return cpos;}
-function nextSpot(){var best=-1,bs=1e18;for(var k=0;k<NH;k++){if(af[k]<0.85||k===spot||(wide&&(!work[k].shot||!cardAt(k,false))))continue;if(seen[k]<bs){bs=seen[k];best=k;}}return best;}
+/* The next app to spotlight: the one shown longest ago, from the front of the globe, or failing that from nearer its sides. */
+function nextSpot(){var best=-1,bs=1e18;for(var lv=0.85;lv>0.55&&best<0;lv-=0.14)for(var k=0;k<NH;k++){if(af[k]<lv||k===spot||(wide&&(!work[k].shot||!cardAt(k,false))))continue;if(seen[k]<bs){bs=seen[k];best=k;}}return best;}
 function near(k,x,y,pad){var dx=x-ax[k],dy=y-ay[k],rr=ar2[k]+pad;return af[k]>=0.3&&dx*dx+dy*dy<=rr*rr;}
 function hit(x,y){if(hov>=0&&near(hov,x,y,20))return hov;var best=-1,bz=-1;for(var k=0;k<NH;k++){if(af[k]<0.4||!near(k,x,y,10))continue;if(af[k]>bz){bz=af[k];best=k;}}
 if(best<0&&cardOn&&x>=cardX&&x<=cardX+cardW&&y>=cardY&&y<=cardY+cardH)best=cardK;return best;}
@@ -842,7 +837,7 @@ hold+=((hov>=0?0:1)-hold)*(reduce?1:1-Math.exp(-dt*(hov>=0?0.02:0.004)));
 if(live){if(hov>=0){if(spot!==hov){spot=hov;spotAt=now;seen[spot]=now;}}else if(spot<0||(!reduce&&now-spotAt>3800)||af[spot]<0.5){var nk=nextSpot();if(nk>=0){spot=nk;spotAt=now;seen[nk]=now;}}}
 var want=live&&wide&&spot>=0&&af[spot]>(spot===hov?0.25:0.5);
 if(want&&cardK!==spot){if(cardOn){cardOn=false;card.classList.remove("is-on");swapAt=now+(reduce?0:300);}if(now>=swapAt)fill(spot);}
-if(want&&cardK===spot){if(!cardH)cardH=card.offsetHeight;var cp=cardAt(spot,spot===hov);if(!cp)want=false;else{var X=ax[spot],Y=ay[spot],l=cp[0],top=cp[1],sd=cp[2];cardX=l;cardY=top;
+if(want&&cardK===spot){if(!cardH)cardH=card.offsetHeight;var cp=cardAt(spot,spot===hov);if(!cp){want=false;spotAt=-1e9;}else{var X=ax[spot],Y=ay[spot],l=cp[0],top=cp[1],sd=cp[2];cardX=l;cardY=top;
 card.style.transform="translate3d("+l.toFixed(1)+"px,"+top.toFixed(1)+"px,0)";
 if(cardOn){var x0,y0,lx,ly;if(sd){lx=sd>0?l:l+cardW;ly=Math.max(top+18,Math.min(top+cardH-18,Y));x0=X+sd*ar2[spot];y0=Y;}
 else{lx=Math.max(l+18,Math.min(l+cardW-18,X));ly=top>Y?top:top+cardH;x0=X;y0=Y+(top>Y?ar2[spot]:-ar2[spot]);}
@@ -864,8 +859,8 @@ Rp=view.s*Math.min(W,H);CX=view.cx*W;CY=view.cy*H;
 var hl=did==="problems"&&settle>0.5?(focus>=0?focus:auto):-1,dim=view.dim;
 ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 var ma=AMB[ids[j0]]||AMB.intro,mb=AMB[ids[j1]]||ma,amb=[0,1,2].map(function(c){return Math.round(ma[c]+(mb[c]-ma[c])*E);}).join(","),gR=Rp*2.2;
-var ga=ctx.createRadialGradient(CX,CY,0,CX,CY,gR);ga.addColorStop(0,"rgba("+amb+","+(0.2*dim).toFixed(3)+")");ga.addColorStop(0.5,"rgba("+amb+","+(0.07*dim).toFixed(3)+")");ga.addColorStop(1,"rgba("+amb+",0)");ctx.fillStyle=ga;ctx.fillRect(CX-gR,CY-gR,gR*2,gR*2);
-if(ptrX>-999&&!small){var gl=ctx.createRadialGradient(ptrX,ptrY,0,ptrX,ptrY,260);gl.addColorStop(0,"rgba(110,120,255,0.1)");gl.addColorStop(1,"rgba(110,120,255,0)");ctx.fillStyle=gl;ctx.fillRect(ptrX-260,ptrY-260,520,520);}
+var ga=ctx.createRadialGradient(CX,CY,0,CX,CY,gR);ga.addColorStop(0,"rgba("+amb+","+(0.16*dim).toFixed(3)+")");ga.addColorStop(0.5,"rgba("+amb+","+(0.055*dim).toFixed(3)+")");ga.addColorStop(1,"rgba("+amb+",0)");ctx.fillStyle=ga;ctx.fillRect(CX-gR,CY-gR,gR*2,gR*2);
+if(ptrX>-999&&!small){var gl=ctx.createRadialGradient(ptrX,ptrY,0,ptrX,ptrY,260);gl.addColorStop(0,"rgba(96,124,240,0.05)");gl.addColorStop(1,"rgba(96,124,240,0)");ctx.fillStyle=gl;ctx.fillRect(ptrX-260,ptrY-260,520,520);}
 ctx.globalCompositeOperation="lighter";
 for(var b=0;b<bins.length;b++)bins[b].length=0;
 var glow=[],fk=reduce?1:Math.min(1,0.2+(now-t0)/2400),kl=reduce?1:1-Math.exp(-dt*0.006);
@@ -886,7 +881,7 @@ if(lv>0.02&&pairs.length){ctx.lineWidth=0.6;ctx.strokeStyle="rgba(150,170,255,"+
 var far=Rp*Rp*0.16;for(var l=0;l<pairs.length;l+=2){var a1=pairs[l],a2=pairs[l+1],lx=sx[a1]-sx[a2],ly=sy[a1]-sy[a2];if(sa[a1]<0.35*dim||sa[a2]<0.35*dim||lx*lx+ly*ly>far)continue;ctx.moveTo(sx[a1],sy[a1]);ctx.lineTo(sx[a2],sy[a2]);}ctx.stroke();}
 for(var cc=0;cc<NP;cc++)for(var bb=0;bb<BINS;bb++){var list=bins[cc*BINS+bb];if(!list.length)continue;ctx.fillStyle=PAL[cc]+((bb+0.6)/BINS).toFixed(2)+")";
 for(var m=0;m<list.length;m++){var n=list[m],s2=sz[n]*(small?0.9:1);ctx.fillRect(sx[n]-s2/2,sy[n]-s2/2,s2,s2);}}
-for(var g=0;g<glow.length;g++){var gi=glow[g],gs=16*sa[gi];ctx.globalAlpha=clamp(sa[gi]);ctx.drawImage(sprites[col[gi]],sx[gi]-gs/2,sy[gi]-gs/2,gs,gs);}
+for(var g=0;g<glow.length;g++){var gi=glow[g],gs=11*sa[gi];ctx.globalAlpha=clamp(sa[gi]*0.7);ctx.drawImage(sprites[col[gi]],sx[gi]-gs/2,sy[gi]-gs/2,gs,gs);}
 /* The globe's own layer: arcs between the hubs, data travelling along them, and the hubs lighting up as it lands. */
 var wI=(ids[j0]==="intro"?1-E:0)+(f>0&&ids[j1]==="intro"?E:0);
 if(wI>0.02){ctx.lineWidth=1;for(var ai=0;ai<arcs.length;ai++){var arc=arcs[ai],ca=RGB[hubs[arc.a].c].join(","),cb=RGB[hubs[arc.b].c].join(","),zs=0;ctx.beginPath();
@@ -895,8 +890,8 @@ var av=(0.05+0.3*clamp((0.5-zs/17)/1.2))*wI*dim,lg=ctx.createLinearGradient(x0,y
 if(!reduce)for(var pi=0;pi<packets.length;pi++){var pk=packets[pi],pu=(now-pk.t0)/pk.dur;if(pu<0)continue;var ar=arcs[pk.arc];if(!ar){spawn(pk,now);continue;}
 var dest=pk.dir>0?ar.b:ar.a;if(pu>=1){hubs[dest].pulse=1;spawn(pk,now);continue;}
 for(var tr=3;tr>=0;tr--){var uu=pu-tr*0.035;if(uu<0)continue;arcAt(ar,pk.dir>0?uu:1-uu,qp);proj(qp[0],qp[1],qp[2],pr);var pv=clamp((0.6-pr[2])/1.1)*wI*dim;if(pv<0.03)continue;
-if(tr){ctx.globalAlpha=pv*(0.5-tr*0.12);ctx.fillStyle=PAL[hubs[dest].c]+"1)";ctx.fillRect(pr[0]-1,pr[1]-1,2,2);}else{var ps=14*pr[3];ctx.globalAlpha=pv;ctx.drawImage(sprites[hubs[dest].c],pr[0]-ps/2,pr[1]-ps/2,ps,ps);}}}
-for(var hi=0;hi<NH;hi++){var hb=hubs[hi];proj(hb.x,hb.y,hb.z,pr);var hv=(0.25+0.75*clamp((0.5-pr[2])/1.1))*wI*dim,hs=IS*1.9*(1+0.35*hb.pulse+(hi===spot&&live?0.4:0))*pr[3];ctx.globalAlpha=clamp(hv);ctx.drawImage(sprites[hb.c],pr[0]-hs/2,pr[1]-hs/2,hs,hs);
+if(tr){ctx.globalAlpha=pv*(0.5-tr*0.12);ctx.fillStyle=PAL[hubs[dest].c]+"1)";ctx.fillRect(pr[0]-1,pr[1]-1,2,2);}else{var ps=10*pr[3];ctx.globalAlpha=pv;ctx.drawImage(sprites[hubs[dest].c],pr[0]-ps/2,pr[1]-ps/2,ps,ps);}}}
+for(var hi=0;hi<NH;hi++){var hb=hubs[hi];proj(hb.x,hb.y,hb.z,pr);var hv=(0.25+0.75*clamp((0.5-pr[2])/1.1))*wI*dim,hs=IS*1.6*(1+0.25*hb.pulse+(hi===spot&&live?0.25:0))*pr[3];ctx.globalAlpha=clamp(hv*(0.3+0.3*hb.pulse));ctx.drawImage(sprites[hb.c],pr[0]-hs/2,pr[1]-hs/2,hs,hs);
 hb.pulse*=reduce?0:Math.exp(-dt*0.004);}}
 ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 live=did==="intro"&&settle>0.6&&wI>0.5;showApps(dt,wI);
@@ -914,7 +909,6 @@ function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
 /* How we help: each line lights up with its before and after drawn beside it, in turn, until the visitor points at one.
    One always shows: the first while no line is lit. */
 var rows=[].slice.call(document.querySelectorAll("#problems .problem")),screens=[].slice.call(document.querySelectorAll("#problems .problem-brief"));
-rows.forEach(function(r,j){var c="rgb("+RGB[HUES[j%HUES.length]].join(",")+")";r.style.setProperty("--c",c);if(screens[j])screens[j].style.setProperty("--c",c);});
 function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});screens.forEach(function(f,j){f.classList.toggle("is-on",j===Math.max(k,0));});}
 rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+5200;}
 r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
@@ -944,8 +938,6 @@ const COVER_BUILD = [
   ["website", "Websites"],
 ] as const;
 
-/** The scene's colours, so the list matches the globe: teal, violet, pink, green, sky, indigo, blue. */
-const BUILD_COLOURS = ["#2dd4bf", "#a78bfa", "#f472b6", "#4ade80", "#38bdf8", "#818cf8", "#7896ff"];
 
 function CoverSlide() {
   return (
@@ -971,8 +963,8 @@ function CoverSlide() {
           <div class="cover-build">
             <p>What we build</p>
             <ul>
-              {COVER_BUILD.map(([key, label], i) => (
-                <li style={`--c:${BUILD_COLOURS[i % BUILD_COLOURS.length]}`}>
+              {COVER_BUILD.map(([key, label]) => (
+                <li>
                   <a href={`/services#${key}`}>
                     <Glyph d={SERVICE_GLYPHS[key]} />
                     {label}
@@ -1077,7 +1069,7 @@ function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }
         <div class="slide-main">
           <Kicker id="proof" />
           <h2>
-            <Words text="Apps we've built" />
+            <Words text="Apps we’ve built" />
           </h2>
           <p class="lead">For a home care agency, a public agency, a consulting firm and more. Tap an app to see the problem it solved.</p>
           {proof.length > 0 && (
@@ -1130,7 +1122,7 @@ function TeamSlide() {
   );
 }
 
-/** Slide 6: the close, with the site's small print (the page footer is hidden while the show runs). */
+/** Slide 6: the close, with the site’s small print (the page footer is hidden while the show runs). */
 function CloseSlide({ email, business, owner }: { email: string; business: string; owner: string }) {
   return (
     <Slide id="talk" class="slide-close">
@@ -1138,21 +1130,18 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
         <div class="slide-main close-head">
           <Kicker id="talk" />
           <h2>
-            <Words text="What's slowing you down?" />
+            <Words text="What’s slowing you down?" />
           </h2>
           <p class="lead">
-            Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two
+            Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You’ll get a brief, a timeline and a quote within two
             business days.
           </p>
           <div class="cta-actions">
             <a href="/start" class="btn">
-              Start a project →
+              Start a project
             </a>
             <a href="/start?type=process_audit" class="btn btn-ghost">
               Book a process review
-            </a>
-            <a class="cta-mail" href={`mailto:${email}`}>
-              {email}
             </a>
           </div>
         </div>
@@ -1162,7 +1151,10 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
           <span>
             © {new Date().getUTCFullYear()} {business} · {owner}
           </span>
-          <a href="/portal/login">Client portal</a>
+          <span class="close-links">
+            <a href={`mailto:${email}`}>{email}</a>
+            <a href="/portal/login">Client portal</a>
+          </span>
         </p>
       </div>
     </Slide>
@@ -1170,7 +1162,7 @@ function CloseSlide({ email, business, owner }: { email: string; business: strin
 }
 
 /**
- * The apps on the opening globe: everything we've built that has an icon. Each card says what the app does, not its
+ * The apps on the opening globe: everything we’ve built that has an icon. Each card says what the app does, not its
  * name, over a real screenshot of it where we can publish one.
  */
 const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).map((p) => {
@@ -1178,13 +1170,13 @@ const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).map((p) => {
   return { slug: p.slug, cat: p.category, tagline: p.tagline, icon: p.icon, shot: shot?.src, frame: shot?.frame };
 });
 
-/** What the scene names: the apps on the globe, the rented apps and the team's roles. */
+/** What the scene names: the apps on the globe, the rented apps and the team’s roles. */
 const FIELD_DATA = JSON.stringify({
   work: GLOBE_WORK,
   open: "Click to see the problem it solved",
   apps: RENTED.map((app) => app.name),
   seat: "12 seats, billed monthly",
-  globe: "Apps we've built",
+  globe: "Apps we’ve built",
   globeSub: "Point at any app to see what it does",
   platform: "Your platform",
   platformSub: "One login, one database",
