@@ -32,13 +32,13 @@ const SERVICES = [
   {
     key: "process_audit",
     title: "Process reviews",
-    when: "You know something's slow but not what to fix first",
+    when: "You know something’s slow but not what to fix first",
     body: "We map how work actually moves through your business, find where the hours go and hand you a ranked list of fixes, each with the time it should save.",
   },
   {
     key: "website",
     title: "Websites",
-    when: "Customers can't find you, or don't call when they do",
+    when: "Customers can’t find you, or don’t call when they do",
     body: "Fast, accessible sites that explain what you do and turn visitors into calls, bookings and donations.",
   },
   {
@@ -97,8 +97,8 @@ function ProblemCard({ play: p }: { play: Play }) {
 const PROCESS = [
   ["Discovery call", "We talk through what you need, then turn the conversation into a clear requirements brief you can review and correct."],
   ["Plan & timeline", "You get phases, deliverables and dates on a timeline, so you know what happens when."],
-  ["Phased quote", "Every phase has a fixed price. You pay as each phase starts, never for work that hasn't begun."],
-  ["Build & launch", "Your project team works in weekly cycles: progress updates, preview links you can click, and a launch you don't have to babysit."],
+  ["Phased quote", "Every phase has a fixed price. You pay as each phase starts, never for work that hasn’t begun."],
+  ["Build & launch", "Your project team works in weekly cycles: progress updates, preview links you can click, and a launch you don’t have to babysit."],
   ["Yours to keep", "You get a finished, tested product, with the code and every login handed over. Want us on call for changes and new features? Add an optional monthly plan."],
 ];
 
@@ -305,7 +305,7 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
         <span class="hs-time" data-clock></span>
         <span>Built Once</span>
       </div>
-      <ul class="hs-grid" aria-label="Apps and tools we've built">
+      <ul class="hs-grid" aria-label="Apps and tools we’ve built">
         {apps.map((p) => (
           <li>
             <a class="hs-app" href={`/work/${p.slug}`} data-tip={p.tagline} data-app={p.slug}>
@@ -376,13 +376,13 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
 
 
 /** Past work under the problems: each one built around one team's way of working. */
-/** The kinds of app a team rents today, each from a different vendor (hence the mismatched colours), billed per person every month. */
+/** The kinds of app a team rents today, each from a different vendor, billed per person every month. */
 const RENTED = [
-  { name: "CRM", color: "#0f766e", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
-  { name: "Scheduling", color: "#6d28d9", glyph: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4" },
-  { name: "Forms & e-signatures", color: "#be185d", glyph: "M6 3.5h8.5l3.5 3.5v13.5H6zM9 12h6M9 16h3.5" },
-  { name: "Project tracker", color: "#15803d", glyph: "M4 4.5h6.5v15H4zM13.5 4.5H20v9h-6.5z" },
-  { name: "Reporting", color: "#1d4ed8", glyph: "M5 20v-6M10.5 20V5M16 20v-9M3 20h18" },
+  { name: "CRM", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
+  { name: "Scheduling", glyph: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4" },
+  { name: "Forms & e-signatures", glyph: "M6 3.5h8.5l3.5 3.5v13.5H6zM9 12h6M9 16h3.5" },
+  { name: "Project tracker", glyph: "M4 4.5h6.5v15H4zM13.5 4.5H20v9h-6.5z" },
+  { name: "Reporting", glyph: "M5 20v-6M10.5 20V5M16 20v-9M3 20h18" },
 ];
 
 function AppGlyph({ glyph }: { glyph: string }) {
@@ -420,7 +420,7 @@ function OwnCompare() {
                 <ul class="own-bill-lines">
                   {RENTED.map((app) => (
                     <li>
-                      <span class="own-icon" style={`--c:${app.color}`}>
+                      <span class="own-icon">
                         <AppGlyph glyph={app.glyph} />
                       </span>
                       <span class="own-name">{app.name}</span>
@@ -550,7 +550,7 @@ function ServiceCards() {
         return (
           <li class={wideLast && i === list.length - 1 ? "svc svc-wide" : "svc"} id={svc.key}>
             <div class="svc-main">
-              <span class={`svc-icon svc-${svc.key}`}>
+              <span class="svc-icon">
                 <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
               </span>
               <h3>{svc.title}</h3>
@@ -580,21 +580,19 @@ function ServiceCards() {
   );
 }
 
-function CtaBand({ email }: { email: string }) {
+/** The closing call on every inner page. The email is in the footer just below it. */
+function CtaBand() {
   return (
     <section class="cta-band" id="talk">
       <div class="wrap cta-inner">
-        <h2>What's slowing you down?</h2>
-        <p>Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You'll get a brief, a timeline and a quote within two business days.</p>
+        <h2>What’s slowing you down?</h2>
+        <p>Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You’ll get a brief, a timeline and a quote within two business days.</p>
         <div class="cta-actions">
           <a href="/start" class="btn">
-            Start a project →
+            Start a project
           </a>
           <a href="/start?type=process_audit" class="btn btn-ghost">
             Book a process review
-          </a>
-          <a class="cta-mail" href={`mailto:${email}`}>
-            {email}
           </a>
         </div>
       </div>
@@ -1215,11 +1213,11 @@ publicRoutes.get("/work", (c) => {
         { title: "For everyday life", items: items.filter((p) => p.everyday) },
       ].filter((g) => g.items.length > 0);
   return c.html(
-    <SiteLayout meta={meta(c, "Work", "Problems we've solved for businesses and teams: the problem, what we built, and the results.")}>
+    <SiteLayout meta={meta(c, "Work", "Problems we’ve solved for businesses and teams: the problem, what we built, and the results.")}>
       <PageBand
         eyebrow="Work"
         title="Problems, solved"
-        lead="Every project started as something slowing a team, or a person, down. Here's the problem and what we built for it."
+        lead="Every project started as something slowing a team, or a person, down. Here’s the problem and what we built for it."
         aside={
           <div class="band-apps">
             <div class="band-icons" aria-hidden="true">
@@ -1264,7 +1262,7 @@ publicRoutes.get("/work", (c) => {
           {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
         </div>
       </section>
-      <CtaBand email={c.get("settings").contact_email} />
+      <CtaBand />
     </SiteLayout>,
   );
 });
@@ -1393,13 +1391,12 @@ publicRoutes.get("/work/:slug", (c) => {
 /* ---------------- Process ---------------- */
 
 publicRoutes.get("/process", (c) => {
-  const s = c.get("settings");
   return c.html(
     <SiteLayout meta={meta(c, "Process", "How a project runs: a discovery call, a written brief, a plan with dates, a quote by phase, then build, launch and upkeep.")}>
       <PageBand
         eyebrow="Process"
         title="How it works"
-        lead="From first call to launch, you always know what's next."
+        lead="From first call to launch, you always know what’s next."
         aside={
           <ul class="band-facts">
             <li>
@@ -1436,7 +1433,7 @@ publicRoutes.get("/process", (c) => {
           </div>
         </div>
       </section>
-      <CtaBand email={s.contact_email} />
+      <CtaBand />
     </SiteLayout>,
   );
 });
@@ -1452,10 +1449,10 @@ publicRoutes.get("/services", (c) => {
       <PageBand
         eyebrow="Services"
         title="What we fix"
-        lead="Start with the problem. We'll pick the right build for it, and every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
+        lead="Start with the problem. We’ll pick the right build for it, and every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
         aside={
           <div class="band-card">
-            <span class="svc-icon svc-process_audit">
+            <span class="svc-icon">
               <Glyph d={SERVICE_GLYPHS.process_audit ?? GLYPHS.services} />
             </span>
             <h2 class="h3">Not sure what to fix first?</h2>
@@ -1473,9 +1470,9 @@ publicRoutes.get("/services", (c) => {
             title="Every part of the business"
             intro="Pick the one that sounds like your week. We build each around how your team works."
           />
-          <nav class="chips group-jump" aria-label="Jump to a part of the business">
+          <nav class="chips chip-filter group-jump" aria-label="Jump to a part of the business">
             {PLAY_GROUPS.map((g) => (
-              <a class="chip chip-quiet" href={`#group-${g.key}`}>
+              <a class="chip" href={`#group-${g.key}`}>
                 {g.name}
               </a>
             ))}
@@ -1509,7 +1506,7 @@ publicRoutes.get("/services", (c) => {
             <h2>Priced by phase</h2>
             <p class="muted">
               Every project is broken into phases (discovery, design, build, launch), each with its own deliverables and a fixed price. You pay
-              for a phase when it starts, so you're never paying far ahead of the work, and you can stop at the end of any phase.
+              for a phase when it starts, so you’re never paying far ahead of the work, and you can stop at the end of any phase.
             </p>
             {s.show_prices && (
               <p class="muted">
@@ -1532,12 +1529,12 @@ publicRoutes.get("/services", (c) => {
           <SectionHead
             eyebrow="After launch"
             title="Care plans"
-            intro="Everything we build is tested, documented and yours. If you'd like us on call for changes and new features, pick a monthly plan. Cancel anytime."
+            intro="Everything we build is tested, documented and yours. If you’d like us on call for changes and new features, pick a monthly plan. Cancel anytime."
           />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>
       </section>
-      <CtaBand email={s.contact_email} />
+      <CtaBand />
     </SiteLayout>,
   );
 });
@@ -1592,7 +1589,7 @@ function StartForm({ values, error, type, verify }: { values: Record<string, str
         {verify ? "Continue" : "Create account and send"}
       </button>
       <p class="muted small">
-        {verify ? "No password. We'll email you a code to confirm it's you. " : "No password needed. "}
+        {verify ? "No password. We’ll email you a code to confirm it’s you. " : "No password needed. "}
         Already a client? <a href="/portal/login">Sign in</a>.
       </p>
     </form>
@@ -1609,9 +1606,8 @@ publicRoutes.get("/start", (c) => {
       <section class="page-head">
         <div class="wrap start-grid">
           <div>
-            <p class="eyebrow">Start a project</p>
             <h1>Start a project</h1>
-            <p class="lead muted">No spec needed. Describe the problem in your own words and we'll turn it into a plan.</p>
+            <p class="lead muted">No spec needed. Describe the problem in your own words and we’ll turn it into a plan.</p>
             <ol class="mini-steps">
               <li>
                 <strong>Create your portal account</strong> and tell us about the project. About three minutes.
@@ -1664,7 +1660,7 @@ publicRoutes.post("/start", async (c) => {
   else if (!verify && (await emailTaken(db, email)))
     error = (
       <>
-        There's already a portal account for {email}. <a href={loginLink}>Sign in</a> to start a new project.
+        There’s already a portal account for {email}. <a href={loginLink}>Sign in</a> to start a new project.
       </>
     );
 
@@ -1673,11 +1669,11 @@ publicRoutes.post("/start", async (c) => {
     // Nothing is created until they confirm the email: then the account and project are made (lib/signin.ts).
     const sent = await sendSignupConfirmation(c, details);
     if (sent === "sent") return c.redirect(`/portal/check?for=signup&email=${encodeURIComponent(email)}`, 303);
-    if (sent === "limited") error = "We've sent several emails to that address in the last hour. Use the newest one, or try again later.";
+    if (sent === "limited") error = "We’ve sent several emails to that address in the last hour. Use the newest one, or try again later.";
     else if (await emailTaken(db, email))
       error = (
         <>
-          We couldn't send the confirmation email just now. Try again in a minute, or write to <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
+          We couldn’t send the confirmation email just now. Try again in a minute, or write to <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>.
         </>
       );
     // Otherwise email failed for a new address: don't lose the lead, make the account now (below).
@@ -1711,7 +1707,7 @@ publicRoutes.get("/start/thanks", (c) => {
           <p class="eyebrow">Received</p>
           <h1>Got it, thanks</h1>
           <p class="lead muted">
-            We'll read it closely and reply within two business days with a few questions and times to talk. In the meantime, have a look at
+            We’ll read it closely and reply within two business days with a few questions and times to talk. In the meantime, have a look at
             some recent work.
           </p>
           <a class="btn" href="/work">
@@ -1725,6 +1721,18 @@ publicRoutes.get("/start/thanks", (c) => {
 
 /* ---------------- Insights (published marketing content) ---------------- */
 
+/** The opening of a post as plain text: no headings, list marks or link addresses. */
+function excerpt(markdown: string, max: number): string {
+  const text = markdown
+    .replace(/^\s*#.*$/gm, "")
+    .replace(/^\s*(?:[-*>]|\d+\.)\s+/gm, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clampText(text, max);
+}
+
 publicRoutes.get("/insights", async (c) => {
   const { results } = await c.env.DB.prepare(
     "SELECT * FROM content WHERE status = 'published' AND kind IN ('case_study', 'article') AND slug IS NOT NULL ORDER BY published_at DESC LIMIT 50",
@@ -1735,15 +1743,16 @@ publicRoutes.get("/insights", async (c) => {
       <PageBand
         eyebrow="Insights"
         title="Case studies & notes"
-        lead="How projects came together, and what we've learned building software for small teams."
+        lead="How projects came together, and what we’ve learned building software for small teams."
       />
       <section class="section section-first">
-        <div class="wrap post-list">
+        <div class="wrap">
+          <div class="post-list">
           {posts.map((p) => (
             <a class="post" href={`/insights/${p.slug}`}>
               <span class="chip">{p.kind === "case_study" ? "Case study" : "Article"}</span>
               <h2 class="h3">{p.title}</h2>
-              <p class="muted">{clampText(p.body.replace(/[#*_\[\]()>-]/g, "").replace(/\s+/g, " "), 180)}</p>
+              <p class="muted">{excerpt(p.body, 180)}</p>
               <span class="muted small">{formatDate(p.published_at, "long")}</span>
             </a>
           ))}
@@ -1752,6 +1761,7 @@ publicRoutes.get("/insights", async (c) => {
               Nothing published yet. Meanwhile, <a href="/work">browse the work</a>.
             </p>
           )}
+          </div>
         </div>
       </section>
     </SiteLayout>,
@@ -1762,7 +1772,7 @@ publicRoutes.get("/insights/:slug", async (c) => {
   const post = await c.env.DB.prepare("SELECT * FROM content WHERE slug = ? AND status = 'published'").bind(c.req.param("slug")).first<Content>();
   if (!post) return c.notFound();
   return c.html(
-    <SiteLayout meta={meta(c, post.title, clampText(post.body.replace(/[#*_\[\]()>]/g, "").replace(/\s+/g, " "), 160), { type: "article" })}>
+    <SiteLayout meta={meta(c, post.title, excerpt(post.body, 160), { type: "article" })}>
       <article class="section">
         <div class="wrap narrow prose">
           <a href="/insights" class="link-back">

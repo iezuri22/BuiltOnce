@@ -46,7 +46,7 @@ export function Head({ meta }: { meta: SiteMeta }) {
       <meta property="og:url" content={url} />
       <meta property="og:image" content={meta.siteUrl.replace(/\/$/, "") + "/img/og.png"} />
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="theme-color" content="#fafaf8" />
+      <meta name="theme-color" content={meta.path === "/" ? "#0a1633" : "#fbfcfe"} />
       <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -145,12 +145,14 @@ export function SiteLayout({ meta, htmlClass, children }: { meta: SiteMeta; html
                 {s.instagram_url && <a href={s.instagram_url}>Instagram</a>}
               </div>
             </div>
-            <div class="wrap footer-base">
-              <span>
-                © {year} {s.business_name} · {s.owner_name}
-                {s.location ? ` · ${s.location}` : ""}
-              </span>
-              <span>Websites, apps, automations &amp; AI</span>
+            <div class="wrap">
+              <div class="footer-base">
+                <span>
+                  © {year} {s.business_name} · {s.owner_name}
+                  {s.location ? ` · ${s.location}` : ""}
+                </span>
+                <span>Websites, apps, automations &amp; AI</span>
+              </div>
             </div>
           </footer>
         </body>

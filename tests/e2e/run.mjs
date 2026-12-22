@@ -923,6 +923,8 @@ try {
   await admin.waitForLoadState();
   await pub.goto(BASE + "/insights");
   check(await pub.getByText(CASE_STUDY.title).isVisible(), "published case study is listed on /insights");
+  const summary = await pub.locator(".post p").first().textContent();
+  check(/^Families had to call/.test(summary) && !/The challenge|What I built|[#*]/.test(summary), "its summary reads as prose, without headings or markdown");
   await pub.getByText(CASE_STUDY.title).click();
   check(await pub.locator(".prose h3", { hasText: "The challenge" }).isVisible(), "case study page renders its markdown");
   const sitemap = await (await fetch(BASE + "/sitemap.xml")).text();

@@ -193,7 +193,7 @@ The scene tilts with the mouse, and its points move out of the pointer's way. On
 
 The sections and their order are `SLIDES` in `src/routes/public.tsx`, next to the components for each section. The script that runs the scrolling is `SHOW_JS` in the same file. The scene is `FIELD_JS`, and what it shows is `GLOBE_WORK` and `FIELD_DATA`. The globe's styles are under "Home: the apps on the globe" in `public/css/site.css`. The styles are under "Home: full-screen sections over one live scene" in `public/css/site.css`.
 
-The public site and client portal are set in Hanken Grotesk. The home page is deep navy (`--navy`) throughout, with the header laid over it; inner pages open with a navy band.
+The public site and client portal are set in Hanken Grotesk. The home page is deep navy (`--navy`) throughout, with the header laid over it. Inner pages open and close with a navy band, with cool greys between, page titles in a regular weight, and one blue for icons and accents.
 
 ## Problems we solve
 

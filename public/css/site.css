@@ -1,21 +1,21 @@
 /* Built Once: public site and client portal.
-   Black and white with one brand blue (buttons, the hero band, the closing band and accents);
+   Navy, white and cool greys with one brand blue for buttons and accents;
    the rest of the colour comes from the app icons and screenshots.
    Client documents (proposals, invoices, plans) are set as white sheets. */
 
 :root {
   color-scheme: light;
-  --bg: #fafaf8;
-  --bg-2: #f2f1ed;
+  --bg: #fbfcfe;
+  --bg-2: #f3f6fb;
   --surface: #ffffff;
-  --surface-2: #f0efea;
-  --surface-3: #e5e3dd;
-  --line: #e3e1db;
-  --line-2: #ccc9c1;
-  --text: #121110;
-  --text-2: #36342f;
-  --muted: #625e57;
-  --faint: #6c675f;
+  --surface-2: #eef2f8;
+  --surface-3: #e1e7f1;
+  --line: #dde3ee;
+  --line-2: #bfc8d9;
+  --text: #0c1530;
+  --text-2: #2c3651;
+  --muted: #53607c;
+  --faint: #5f6a85;
   --brand: #1238c4;
   --brand-hover: #0d2b9e;
   --brand-tint: #eef2fd;
@@ -80,7 +80,7 @@ a:hover {
 }
 
 ::selection {
-  background: #141414;
+  background: var(--navy);
   color: #fff;
 }
 
@@ -132,6 +132,7 @@ strong {
   font-size: clamp(1.05rem, 1.4vw, 1.2rem);
   line-height: 1.5;
   color: var(--text-2);
+  text-wrap: pretty;
 }
 
 .muted {
@@ -159,7 +160,9 @@ strong {
 .eyebrow {
   display: block;
   margin: 0 0 14px;
-  font: 600 0.9rem/1.3 var(--sans);
+  font: 600 0.8rem/1.35 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--brand);
 }
 
@@ -386,8 +389,6 @@ strong {
   color: var(--text);
 }
 
-
-
 .site-nav {
   display: flex;
   align-items: center;
@@ -469,8 +470,8 @@ strong {
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
   color: var(--text);
-  font-size: 2rem;
-  font-weight: 800;
+  font-size: 1.35rem;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -530,12 +531,32 @@ strong {
 
 /* ---------- Sections ---------- */
 
+/* Page and section titles: regular weight, calm spacing, as on the home page. */
+.page-head h1,
+.page-band h1,
+.cta-band h2,
+.section-head h2,
+.two-col h2,
+.case-main h2,
+.post h2,
+.prose h1,
+.prose h2 {
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.section-head h2,
+.two-col h2 {
+  font-size: clamp(1.8rem, 2.7vw, 2.4rem);
+}
+
 .section {
   padding: 96px 0;
 }
 
 .section-tight {
-  padding: 16px 0 96px;
+  padding: 64px 0 96px;
 }
 
 .section-tint {
@@ -549,9 +570,9 @@ strong {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
   align-items: end;
-  gap: 16px 48px;
+  gap: 14px 48px;
   margin-bottom: 40px;
-  padding-bottom: 20px;
+  padding-bottom: 24px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -583,9 +604,8 @@ strong {
 }
 
 .page-head h1 {
-  font-size: clamp(2.3rem, 4.2vw, 3.5rem);
-  line-height: 1;
-  margin-bottom: 0.3em;
+  margin-bottom: 0.4em;
+  font-size: clamp(2.2rem, 3.8vw, 3.3rem);
 }
 
 .page-head .lead {
@@ -601,30 +621,10 @@ strong {
 
 /* ---------- Home: intro and home screen ---------- */
 
-/* Dark bands and slides: deep navy under a faint drafting grid, lit by the brand blue from one corner. */
+/* Dark bands: deep navy with one soft lift of blue, as behind the home page. */
 .page-band,
 .cta-band {
-  --grid: rgba(255, 255, 255, 0.03);
-  --grid-major: rgba(255, 255, 255, 0.06);
-  background-color: var(--navy);
-  background-image:
-    radial-gradient(80% 100% at 100% 0%, rgba(18, 56, 196, 0.5), transparent 62%),
-    linear-gradient(var(--grid-major) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size:
-    auto,
-    120px 120px,
-    120px 120px,
-    24px 24px,
-    24px 24px;
-  background-position:
-    0 0,
-    -1px -1px,
-    -1px -1px,
-    -1px -1px,
-    -1px -1px;
+  background: radial-gradient(70% 140% at 82% 30%, #14276b, transparent 72%) var(--navy);
 }
 
 .hero-actions {
@@ -720,7 +720,7 @@ strong {
     max-width: 220px;
     padding: 8px 11px;
     border-radius: 10px;
-    background: #141414;
+    background: var(--navy);
     color: #fff;
     font-size: 0.8rem;
     font-weight: 500;
@@ -997,7 +997,7 @@ html:has(.app-sheet[open]) {
   height: 52px;
   border-radius: 13px;
   background: #fff;
-  color: #141414;
+  color: var(--navy);
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.1);
   transition:
     background 0.15s ease,
@@ -1020,26 +1020,40 @@ html:has(.app-sheet[open]) {
 
 /* ---------- Work: grid of figures ---------- */
 
+/* Each card's parts share the row's lines, so titles and text start level across the row. */
 .work-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 48px 24px;
+  column-gap: 28px;
+}
+
+@media (min-width: 1180px) {
+  .work-group .work-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .work-group + .work-group {
-  margin-top: 80px;
+  margin-top: 40px;
 }
 
 .work-group-title {
-  margin: 0 0 24px;
-  padding-bottom: 14px;
+  margin: 0 0 28px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
-  font-size: 1.3rem;
-  letter-spacing: -0.015em;
+  font-size: 1.4rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .work-card {
-  display: block;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
+  margin-bottom: 52px;
   color: var(--text);
   text-decoration: none;
 }
@@ -1066,57 +1080,53 @@ html:has(.app-sheet[open]) {
 }
 
 .work-body {
-  display: grid;
-  gap: 6px;
-  padding-top: 14px;
-}
-
-.work-card .work-pain {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
-.work-pain span {
-  margin-right: 2px;
-  color: var(--brand);
-  font-weight: 650;
+  display: contents;
 }
 
 .work-title {
-  max-width: 26ch;
-  margin: 0;
+  max-width: 28ch;
+  margin: 8px 0 0;
   font-size: 1.2rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 .work-card:hover .work-title {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.14em;
+  color: var(--brand);
+}
+
+.work-card .work-pain {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.work-pain span {
+  color: var(--text-2);
+  font-weight: 600;
 }
 
 .work-num {
   margin-right: 10px;
   color: var(--brand);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .work-meta {
-  font: 500 0.82rem/1.3 var(--sans);
+  margin-top: 10px;
   color: var(--faint);
+  font: 500 0.82rem/1.3 var(--sans);
 }
 
-/* Media frames. --h is the project's hue, kept to a faint cast so dark frames never turn muddy. */
+/* Media frames: one cool tint behind every screenshot and icon. */
 .media {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 10px;
   border: 1px solid var(--line);
-  background: hsl(var(--h, 220) 16% 92%);
+  background: #e9eef7;
 }
 
 .media-art svg {
@@ -1245,39 +1255,76 @@ html:has(.app-sheet[open]) {
   transform: translateX(3px);
 }
 
-/* Services: the full list, a row of cards per part of the business. */
+/* Services: the full list. Each part of the business on the left, its problems as ruled rows on the right. */
 .group-jump {
-  margin: -12px 0 40px;
+  margin: 0 0 48px;
+}
+
+.problem-set {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  gap: 20px 56px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line-2);
+  scroll-margin-top: 84px;
 }
 
 .problem-set + .problem-set {
-  margin-top: 48px;
-}
-
-.problem-set-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-  margin-bottom: 16px;
+  margin-top: 44px;
 }
 
 .problem-set-head h3 {
-  margin: 0;
-  font-size: 1.3rem;
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+  font-weight: 500;
 }
 
 .problem-set-head p {
+  max-width: 30ch;
   margin: 0;
   color: var(--muted);
 }
 
+.problems-compact {
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin-top: -16px;
+}
+
+.problems-compact .problem + .problem {
+  border-top: 1px solid var(--line);
+}
+
 .problems-compact .problem-link {
-  padding: 18px 48px 18px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 4px 32px;
+  align-items: baseline;
+  padding: 16px 48px 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
 .problems-compact .problem-title {
-  font-size: 1.05rem;
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.problems-compact .problem-link:hover .problem-title {
+  color: var(--brand);
+}
+
+.problems-compact .problem-go {
+  top: 50%;
+  right: 8px;
+  translate: 0 -50%;
+}
+
+.problems-compact .problem:target .problem-link {
+  background: var(--brand-tint);
+  box-shadow: 0 0 0 1px var(--brand-tint), -16px 0 0 var(--brand-tint);
 }
 
 .more-problems {
@@ -1296,8 +1343,8 @@ html:has(.app-sheet[open]) {
 .own-built {
   display: flex;
   flex-direction: column;
-  padding: 26px 28px;
-  border-radius: 18px;
+  padding: 28px 30px;
+  border-radius: 10px;
 }
 
 .own-rent {
@@ -1306,27 +1353,26 @@ html:has(.app-sheet[open]) {
 }
 
 .own-built {
-  background: var(--brand);
+  background: radial-gradient(90% 120% at 100% 0%, #14276b, transparent 75%) var(--navy);
   color: #fff;
 }
 
 .own-label {
   margin: 0 0 14px;
   color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .own-built .own-label {
-  color: rgba(255, 255, 255, 0.72);
+  color: #a9b9ee;
 }
 
-/* The rented stack as a monthly bill: a slightly tilted receipt with a torn edge. */
+/* The rented stack as a monthly bill: a receipt with a torn edge. */
 .own-bill-wrap {
-  filter: drop-shadow(0 10px 18px rgba(20, 20, 20, 0.1));
-  transform: rotate(-1.2deg);
+  filter: drop-shadow(0 6px 14px rgba(10, 22, 51, 0.08));
 }
 
 .own-bill {
@@ -1368,8 +1414,8 @@ html:has(.app-sheet[open]) {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--c);
-  color: #fff;
+  background: var(--brand-tint);
+  color: var(--brand);
 }
 
 .own-icon svg,
@@ -1426,14 +1472,15 @@ html:has(.app-sheet[open]) {
 .own-built h3 {
   margin: 0 0 18px;
   color: #fff;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   line-height: 1.2;
+  font-weight: 500;
 }
 
 .own-one {
   margin-bottom: 20px;
   padding: 12px 14px 14px;
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
 }
@@ -1533,9 +1580,7 @@ html:has(.app-sheet[open]) {
 }
 
 .page-head .case-h1 {
-  max-width: 22ch;
-  font-size: clamp(2.1rem, 3.8vw, 3.2rem);
-  line-height: 1.02;
+  max-width: 24ch;
 }
 
 .case-icon {
@@ -1582,10 +1627,11 @@ html:has(.app-sheet[open]) {
 }
 
 .stat strong {
-  font-size: clamp(2.6rem, 4.4vw, 3.8rem);
-  font-weight: 800;
-  line-height: 0.9;
+  font-size: clamp(2.2rem, 3.4vw, 3rem);
+  font-weight: 400;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .stat span {
@@ -1606,8 +1652,8 @@ html:has(.app-sheet[open]) {
 }
 
 .case-main h2 {
-  margin-top: 1.6em;
-  font-size: clamp(2rem, 3.4vw, 2.8rem);
+  margin: 1.9em 0 0.5em;
+  font-size: clamp(1.6rem, 2.3vw, 2rem);
 }
 
 .case-main h2:first-child {
@@ -1624,7 +1670,7 @@ html:has(.app-sheet[open]) {
   position: sticky;
   top: 104px;
   padding-top: 20px;
-  border-top: 2px solid var(--text);
+  border-top: 1px solid var(--line-2);
 }
 
 .case-side dl {
@@ -1712,14 +1758,14 @@ html:has(.app-sheet[open]) {
 
 .checks-big li {
   margin: 0;
-  padding: 20px 0 20px 34px;
+  padding: 18px 0 18px 34px;
   border-bottom: 1px solid var(--line);
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   color: var(--text);
 }
 
 .checks-big li::before {
-  top: 1.75em;
+  top: 1.65em;
 }
 
 .checks-big li:first-child {
@@ -1785,7 +1831,7 @@ html:has(.app-sheet[open]) {
   place-items: center;
   width: 48px;
   height: 48px;
-  border-radius: 13px;
+  border-radius: 10px;
   background: var(--brand-tint);
   color: var(--brand);
 }
@@ -1816,9 +1862,9 @@ html:has(.app-sheet[open]) {
 .hero-card {
   padding: 36px;
   border: 1px solid var(--line-2);
-  border-radius: 16px;
+  border-radius: 10px;
   background: #fff;
-  color: #161512;
+  color: var(--text);
 }
 
 .hero-card-head {
@@ -1830,7 +1876,7 @@ html:has(.app-sheet[open]) {
 
 .hero-card-head .eyebrow {
   margin: 0;
-  color: #6b665c;
+  color: var(--muted);
 }
 
 .hero-card .chip-ok {
@@ -1840,9 +1886,9 @@ html:has(.app-sheet[open]) {
 
 .hero-card-title {
   margin: 18px 0 24px;
-  font-size: 1.9rem;
-  font-weight: 800;
-  line-height: 0.95;
+  font-size: 1.6rem;
+  font-weight: 500;
+  line-height: 1.15;
 }
 
 .hero-timeline {
@@ -1853,11 +1899,11 @@ html:has(.app-sheet[open]) {
 }
 
 .hero-timeline span {
-  background: #dcd7cc;
+  background: var(--line);
 }
 
 .hero-timeline .done {
-  background: #161512;
+  background: var(--text);
 }
 
 .hero-timeline .active {
@@ -1876,24 +1922,24 @@ html:has(.app-sheet[open]) {
   align-items: center;
   gap: 12px;
   padding: 13px 0;
-  border-top: 1px solid #dcd7cc;
+  border-top: 1px solid var(--line);
   font-size: 0.95rem;
 }
 
 .hero-phases .muted {
-  color: #6b665c;
+  color: var(--muted);
 }
 
 .hero-phases .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  border: 1.5px solid #a8a296;
+  border: 1.5px solid #94a0b8;
 }
 
 .hero-phases .dot.paid {
-  background: #161512;
-  border-color: #161512;
+  background: var(--text);
+  border-color: var(--text);
 }
 
 .hero-phases .dot.active {
@@ -1908,7 +1954,7 @@ html:has(.app-sheet[open]) {
 .hp-status {
   text-align: right;
   font: 0.75rem/1 var(--mono);
-  color: #8a857a;
+  color: var(--faint);
 }
 
 .hp-status.paid {
@@ -1926,12 +1972,12 @@ html:has(.app-sheet[open]) {
   gap: 8px;
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 2px solid #161512;
+  border-top: 2px solid var(--text);
   font-size: 0.92rem;
 }
 
 .hero-card-foot .muted {
-  color: #6b665c;
+  color: var(--muted);
 }
 
 .tiers {
@@ -1945,7 +1991,7 @@ html:has(.app-sheet[open]) {
   flex-direction: column;
   padding: 28px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 10px;
   background: #fff;
 }
 
@@ -1963,9 +2009,9 @@ html:has(.app-sheet[open]) {
 
 .tier-name {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.4rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 .tier-tag {
@@ -2010,7 +2056,7 @@ html:has(.app-sheet[open]) {
 
 .cta-band .btn.btn-ghost {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.36);
   color: #fff;
 }
 
@@ -2031,13 +2077,13 @@ html:has(.app-sheet[open]) {
 .cta-band .btn {
   background: #fff;
   border-color: #fff;
-  color: var(--brand);
+  color: var(--navy);
 }
 
 .cta-band .btn:hover {
   background: var(--brand-tint);
   border-color: var(--brand-tint);
-  color: var(--brand-hover);
+  color: var(--navy);
 }
 
 .cta-inner {
@@ -2046,43 +2092,23 @@ html:has(.app-sheet[open]) {
 }
 
 .cta-band h2 {
-  max-width: 16ch;
-  margin-bottom: 0.4em;
-  font-size: clamp(2.3rem, 4.6vw, 3.8rem);
-  line-height: 1;
-}
-
-.cta-band h2 em {
-  font-style: normal;
-  color: var(--accent);
+  max-width: 14ch;
+  margin-bottom: 24px;
+  font-size: clamp(2.3rem, 3.9vw, 3.5rem);
 }
 
 .cta-band p {
   max-width: 52ch;
-  margin-bottom: 36px;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 1.15rem;
+  margin-bottom: 34px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 1.12rem;
 }
 
 .cta-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 32px;
-}
-
-.cta-mail {
-  color: #fff;
-  font-size: clamp(1.1rem, 2vw, 1.4rem);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
-
-.cta-mail:hover {
-  color: var(--accent-text);
+  gap: 12px;
 }
 
 /* ---------- Forms ---------- */
@@ -2116,7 +2142,7 @@ textarea::placeholder {
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: #a8a296;
+  border-color: #94a0b8;
 }
 
 select {
@@ -2205,7 +2231,7 @@ label.check input {
 }
 
 .start-grid h1 {
-  font-size: clamp(3rem, 6.4vw, 5.8rem);
+  max-width: none;
 }
 
 .intake {
@@ -2213,7 +2239,7 @@ label.check input {
   gap: 22px;
   padding: 36px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 10px;
   background: var(--surface);
 }
 
@@ -2355,14 +2381,12 @@ label.check input {
   grid-column: 2;
   grid-row: 1 / span 2;
   margin: 0;
-  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
   transition: color 0.15s ease;
 }
 
 .post:hover h2 {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.14em;
+  color: var(--brand);
 }
 
 .post p {
@@ -2384,7 +2408,7 @@ label.check input {
 }
 
 .prose h1 {
-  font-size: clamp(2.8rem, 6.4vw, 5rem);
+  font-size: clamp(2.2rem, 3.8vw, 3.3rem);
   margin-bottom: 0.5em;
 }
 
@@ -2394,7 +2418,7 @@ label.check input {
 }
 
 .prose h2 {
-  font-size: 2.4rem;
+  font-size: 1.9rem;
 }
 
 .prose h3 {
@@ -2510,7 +2534,7 @@ label.check input {
 .doc input:hover,
 .doc select:hover,
 .doc textarea:hover {
-  border-color: #a8a296;
+  border-color: #94a0b8;
 }
 
 .doc .btn-ghost {
@@ -2844,6 +2868,15 @@ label.check input {
   .work-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .problems-compact,
+  .problem-set {
+    grid-template-columns: 1fr;
+  }
+
+  .problems-compact {
+    margin-top: -8px;
+  }
 }
 
 @media (max-width: 760px) {
@@ -2868,7 +2901,7 @@ label.check input {
   }
 
   .section-tight {
-    padding: 8px 0 80px;
+    padding: 44px 0 80px;
   }
 
   .page-head {
@@ -2966,10 +2999,18 @@ label.check input {
     grid-template-columns: 1fr;
   }
 
-  .work-grid {
-    gap: 40px;
+  .work-card {
+    margin-bottom: 40px;
   }
 
+  .problem-set {
+    gap: 12px;
+  }
+
+  .problems-compact .problem-link {
+    grid-template-columns: 1fr;
+    padding: 14px 40px 14px 0;
+  }
 
   .footer-grid {
     grid-template-columns: 1fr;
@@ -3210,74 +3251,57 @@ label.check input {
 }
 
 .page-band .eyebrow {
-  color: rgba(255, 255, 255, 0.78);
+  color: #a9b9ee;
 }
 
 .page-band h1 {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   color: #fff;
-  font-size: clamp(2.3rem, 4.2vw, 3.5rem);
-  line-height: 1;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.3rem, 3.9vw, 3.5rem);
 }
 
 .page-band .lead {
-  max-width: 42ch;
+  max-width: 46ch;
   margin: 0;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .section-first {
   padding-top: 64px;
 }
 
-/* Work: a small stack of app icons over the counts. */
+/* Work: a row of app icons over the counts. */
 .band-icons {
   display: flex;
-  margin: 0 0 28px;
-  padding-left: 6px;
+  gap: 14px;
+  margin: 0 0 30px;
 }
 
 .band-icons img {
   width: 52px;
   height: 52px;
   border-radius: 12px;
-  box-shadow:
-    0 0 0 3px var(--brand),
-    0 10px 24px rgba(4, 16, 72, 0.28);
-}
-
-.band-icons img + img {
-  margin-left: -8px;
-}
-
-.band-icons img:nth-child(odd) {
-  transform: rotate(-4deg);
-}
-
-.band-icons img:nth-child(even) {
-  transform: rotate(3deg) translateY(-4px);
 }
 
 .band-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 40px;
+  gap: 14px 48px;
   margin: 0;
   padding: 24px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.24);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
   list-style: none;
   color: rgba(255, 255, 255, 0.78);
 }
 
 .band-stats strong {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
   color: #fff;
-  font-size: 1.7rem;
-  font-weight: 700;
+  font-size: 2.2rem;
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 .work-filter {
@@ -3289,7 +3313,7 @@ label.check input {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.24);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .band-facts li {
@@ -3298,24 +3322,23 @@ label.check input {
   gap: 16px;
   align-items: baseline;
   padding: 18px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
   color: rgba(255, 255, 255, 0.82);
 }
 
 .band-facts strong {
   color: #fff;
-  font-size: 1.45rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 /* Services: the process review offer sits on the band as a white card. */
 .band-card {
   padding: 30px;
-  border-radius: 16px;
+  border-radius: 10px;
   background: #fff;
   color: var(--text);
-  box-shadow: 0 20px 44px rgba(4, 16, 72, 0.28);
 }
 
 .band-card :focus-visible {
@@ -3345,7 +3368,7 @@ label.check input {
   flex-direction: column;
   padding: 28px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 10px;
   background: #fff;
 }
 
@@ -3353,41 +3376,16 @@ label.check input {
   display: grid;
   flex: none;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--brand);
-  color: #fff;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.14);
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--brand-tint);
+  color: var(--brand);
 }
 
 .svc-icon svg {
   width: 26px;
   height: 26px;
-}
-
-.svc-website {
-  background: #0e7490;
-}
-
-.svc-mobile_app {
-  background: #6d28d9;
-}
-
-.svc-dashboard {
-  background: #047857;
-}
-
-.svc-automation {
-  background: #1f2937;
-}
-
-.svc-ai_tool {
-  background: #a21caf;
-}
-
-.svc-elearning {
-  background: #be123c;
 }
 
 .svc h3 {
@@ -3402,8 +3400,8 @@ label.check input {
 
 .svc .svc-when {
   margin: 0 0 10px;
-  color: var(--text);
-  font-weight: 600;
+  color: var(--text-2);
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -3548,10 +3546,18 @@ label.check input {
     padding-top: 48px;
   }
 
+  .band-icons {
+    gap: 12px;
+  }
+
   .band-icons img {
-    width: 48px;
-    height: 48px;
-    border-radius: 11px;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .band-stats {
+    column-gap: 28px;
   }
 
   .band-facts li {
@@ -3617,7 +3623,7 @@ label.check input {
   gap: 10px;
   margin: 0;
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -5503,10 +5509,6 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
 .slide-close .lead {
   max-width: 50ch;
   margin-bottom: 36px;
-}
-
-.slide-close .cta-actions {
-  gap: 12px;
 }
 
 .close-base {
