@@ -7,7 +7,7 @@ import type { ProjectType } from "../lib/requirements";
  * names it, because every build is designed around the client and shouldn't read
  * as a copy of another.
  *
- * Services lists every play by group.
+ * Services lists every play by group, except those marked outreachOnly.
  * Admin → Marketing → Plays shows all of them, with the signs that a prospect
  * needs one and a pitch line for outreach.
  */
@@ -50,7 +50,8 @@ export interface Play {
   pitch: string;
   /** Words in prospect notes that suggest this play. */
   keywords: string[];
-
+  /** Kept for outreach in the admin, left off the public Services page. */
+  outreachOnly?: boolean;
 }
 
 export const PLAYS: Play[] = [
@@ -73,6 +74,7 @@ export const PLAYS: Play[] = [
     fits: "Consultants, agencies, B2B services, real estate, anyone who networks",
     pitch: "Every lead could get a follow-up drafted from your notes the same day, with a nudge when someone goes quiet.",
     keywords: ["leads", "sales", "events", "networking", "conference", "follow up", "follow-up", "inquiries", "pipeline"],
+    outreachOnly: true,
   },
   {
     key: "quotes",

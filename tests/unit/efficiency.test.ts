@@ -12,8 +12,8 @@ describe("efficiency plays", () => {
     expect(PLAYS.filter((p) => p.proof).length).toBeGreaterThan(PLAYS.length / 2);
   });
 
-  it("covers every part of the business", () => {
-    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
+  it("Services covers every part of the business", () => {
+    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key && !p.outreachOnly).length, g.key).toBeGreaterThanOrEqual(2);
   });
 
   it("each play names the problem and a project type that fixes it", () => {
