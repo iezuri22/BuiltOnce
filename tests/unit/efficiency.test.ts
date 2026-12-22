@@ -13,7 +13,7 @@ describe("efficiency plays", () => {
   });
 
   it("covers every part of the business", () => {
-    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
+    for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key), g.key).toHaveLength(3);
   });
 
   it("each play says the problem in a short plain sentence, and a project type that fixes it", () => {
@@ -41,6 +41,19 @@ describe("efficiency plays", () => {
     expect(suggestPlay("Bills every visit and re-types invoices into QuickBooks").key).toBe("billing");
     expect(suggestPlay("Shifts are covered by group text and call-outs leave gaps").key).toBe("shifts");
     expect(suggestPlay("Timesheets are on paper and payroll takes a whole day").key).toBe("timesheets");
+  });
+
+  it("is worded for any business owner, never just for care", () => {
+    const onSite = PLAYS.filter((p) => p.group !== "general");
+    expect(onSite.map((p) => p.problem + " " + p.after).join(" ")).not.toMatch(/\b(care|caregivers?|patients?|famil(y|ies)|nurses?)\b/i);
+  });
+
+  it("knows what an agency owner is asking for", () => {
+    expect(suggestPlay("State survey in March, files in binders").key).toBe("audit");
+    expect(suggestPlay("Keeps going over authorized hours").key).toBe("approved");
+    expect(suggestPlay("Office chases missing notes from field staff").key).toBe("notes");
+    expect(suggestPlay("Spends on Facebook ads every month").key).toBe("ads");
+    expect(suggestPlay("Old developer still has the domain and logins").key).toBe("ownsite");
   });
 
   it("pitches a platform they own when nothing matches", () => {

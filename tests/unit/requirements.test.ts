@@ -65,6 +65,8 @@ describe("guessProjectType", () => {
     expect(guessProjectType("Our caregivers need an LMS for state-required lessons")).toBe("elearning");
     expect(guessProjectType("Automate our invoices so we stop manual entry into QuickBooks")).toBe("automation");
     expect(guessProjectType("An AI assistant that summarizes our meeting notes")).toBe("ai_tool");
+    expect(guessProjectType("Run Google Ads for us, our ad spend is wasted")).toBe("advertising");
+    expect(guessProjectType("Just a quick fix to the contact form")).toBe("small_job");
     expect(guessProjectType("")).toBe("other");
   });
 });

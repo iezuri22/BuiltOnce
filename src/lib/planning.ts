@@ -24,6 +24,14 @@ const TEMPLATES: Record<ProjectType, PhaseDraft[]> = {
     { name: "Build", description: "Build the responsive site with forms, SEO basics and analytics.", deliverables: ["Working site on a preview link", "Contact/booking forms", "SEO + analytics setup"], weeks: 2, hours: 30 },
     { name: "Launch & handoff", description: "Final QA, domain and hosting, launch, and a walkthrough so you can edit content.", deliverables: ["Live site", "Training session", "Handoff notes"], weeks: 0.5, hours: 6 },
   ],
+  advertising: [
+    { name: "Goals & setup", description: "Agree on who you want to reach and what to spend each month, then set up the ad accounts in your name with call and form tracking.", deliverables: ["Ad accounts in your name", "Call and form tracking", "Campaign plan"], weeks: 1, hours: 8 },
+    { name: "Ads & landing page", description: "Write and design the ads and the page they lead to, for you to approve before anything runs.", deliverables: ["Ads ready to run", "Landing page"], weeks: 1, hours: 12 },
+    { name: "Launch & tune", description: "Run the ads for the first month, stop what isn't working and put the money behind what is.", deliverables: ["Live ads", "Weekly results", "Cost of each call and new client"], weeks: 4, hours: 12 },
+  ],
+  small_job: [
+    { name: "The fix", description: "Agree on exactly what needs doing, do it, and check it with you before it goes live.", deliverables: ["The finished change", "A short note on what changed"], weeks: 0.5, hours: 3 },
+  ],
   web_app: [
     { name: "Discovery & requirements", description: "Turn goals into a prioritized feature list, user roles and data model.", deliverables: ["Requirements doc", "User flows", "Data model"], weeks: 1, hours: 10 },
     { name: "UX & clickable prototype", description: "Design the main screens and test them with you before code is written.", deliverables: ["Clickable prototype", "Design system", "Sign-off on scope"], weeks: 2, hours: 24 },

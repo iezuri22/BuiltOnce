@@ -3,6 +3,7 @@ import { clampText, lines } from "./util";
 
 export const PROJECT_TYPES = {
   website: "Website",
+  advertising: "Advertising / getting found",
   web_app: "Web app / portal",
   mobile_app: "Mobile app",
   dashboard: "Dashboard / reporting",
@@ -10,6 +11,7 @@ export const PROJECT_TYPES = {
   ai_tool: "AI integration / AI tool",
   elearning: "E-learning / training platform",
   process_audit: "Process review / where is the time going?",
+  small_job: "Small job / quick fix",
   other: "Something else",
 } as const;
 export type ProjectType = keyof typeof PROJECT_TYPES;
@@ -97,6 +99,8 @@ const TYPE_SIGNALS: [ProjectType, RegExp][] = [
   ["ai_tool", /\b(ai|chat ?bot|gpt|claude|llm|machine learning|summari[sz]e|assistant)\b/i],
   ["automation", /\b(automat\w*|zapier|workflow|sync|integrat\w*|spreadsheet|manual(ly)? (entry|process))\b/i],
   ["web_app", /\b(portal|log ?in|sign ?in|accounts?|platform|web app|database|booking|scheduling|crm)\b/i],
+  ["advertising", /\b(advertis\w*|google ads|facebook ads|instagram ads|social ads|search ads|ads|ad (campaign|spend|budget)s?|ppc|paid search)\b/i],
+  ["small_job", /\b((quick|small|minor|little|tiny) (fix(es)?|jobs?|changes?|updates?|tweaks?|edits?|thing)|one[- ]page (site|website)|typos?)\b/i],
   ["website", /\b(website|landing page|seo|home ?page|web ?site|pages|redesign)\b/i],
 ];
 

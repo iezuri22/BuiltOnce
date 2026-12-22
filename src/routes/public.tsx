@@ -27,54 +27,61 @@ function meta(c: Context<AppEnv>, title: string, description: string, extra: Par
   };
 }
 
+/** What a client can come to us for: the service, what they end up with, and an everyday example. */
 const SERVICES = [
   {
-    key: "process_audit",
-    title: "Process reviews",
-    when: "You know something’s slow but not what to fix first",
-    body: "We map how work actually moves through your business, find where the hours go and hand you a ranked list of fixes, each with the time it should save.",
+    key: "web_app",
+    name: "Platforms & portals",
+    gain: "Run everything from one place",
+    body: "Scheduling, paperwork, clients and billing in one system you own. Hire ten more people and the bill stays the same.",
   },
   {
     key: "website",
-    title: "Websites",
-    when: "Customers can’t find you, or don’t call when they do",
-    body: "Fast, accessible sites that explain what you do and turn visitors into calls, bookings and donations.",
+    name: "Websites",
+    gain: "Own a website you’re proud of",
+    body: "It opens fast, people can find it, and you can change it any time. If someone else holds the logins, we’ll help you get them back.",
   },
   {
-    key: "web_app",
-    title: "Business platforms & portals",
-    when: "You pay monthly for apps that each do part of the job",
-    body: "One system for the way you work: customers, staff, scheduling, projects and money. You own it, so there are no per-seat fees as you grow.",
-  },
-  {
-    key: "mobile_app",
-    title: "Mobile apps",
-    when: "Your customers or crew live on their phones",
-    body: "iPhone and Android apps your customers or staff open every day, from first sketch to App Store.",
-  },
-  {
-    key: "dashboard",
-    title: "Dashboards & reporting",
-    when: "Leaders keep asking where things stand",
-    body: "Your numbers in one place, refreshed on their own, with the right view for leadership, staff and funders.",
+    key: "advertising",
+    name: "Advertising",
+    gain: "Get more calls from the right people",
+    body: "Be the one they find when they need someone this week. You’ll see which ads made the phone ring, so you know where to spend.",
   },
   {
     key: "automation",
-    title: "Automations",
-    when: "People copy and paste between systems all day",
-    body: "We connect the tools you already pay for so work moves on its own: forms into records, records into invoices, reminders out on time.",
+    name: "Automations",
+    gain: "Stop typing the same thing twice",
+    body: "A new client fills in one form, and their file, the schedule and the first invoice are ready when you sit down.",
   },
   {
-    key: "ai_tool",
-    title: "AI integrations",
-    when: "The same drafts, summaries and sorting eat the day",
-    body: "AI inside the tools you already use, with a person approving what goes out. Not sure where it fits? Start with a process review.",
+    key: "mobile_app",
+    name: "Mobile apps",
+    gain: "Let your team work from their phones",
+    body: "They check tomorrow’s schedule, clock in and send you a photo from the job without calling the office.",
+  },
+  {
+    key: "dashboard",
+    name: "Dashboards",
+    gain: "Know how the week is going",
+    body: "Hours worked, what’s been billed and who still owes you, on one page. You don’t have to ask anyone for it.",
   },
   {
     key: "elearning",
-    title: "Training & e-learning",
-    when: "New staff shadow for weeks to learn the job",
-    body: "Training platforms people actually finish: courses, step-by-step lessons, quizzes, progress tracking and certificates, for staff, customers or members.",
+    name: "Training",
+    gain: "Get new people ready sooner",
+    body: "They learn the job in short lessons before the first day, and whoever usually trains them gets that time back.",
+  },
+  {
+    key: "ai_tool",
+    name: "AI tools",
+    gain: "Get through the paperwork faster",
+    body: "Meeting notes written up, long documents summed up, replies ready to send. You read it over before anything goes out.",
+  },
+  {
+    key: "small_job",
+    name: "Small jobs",
+    gain: "Get that one thing fixed",
+    body: "The contact form that stopped sending. The page with last year’s prices. Tell us what it is, and you’ll get one price.",
   },
 ];
 
@@ -378,7 +385,7 @@ const RENTED = [
   { name: "CRM", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
   { name: "Scheduling", glyph: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4" },
   { name: "Forms & e-signatures", glyph: "M6 3.5h8.5l3.5 3.5v13.5H6zM9 12h6M9 16h3.5" },
-  { name: "Project tracker", glyph: "M4 4.5h6.5v15H4zM13.5 4.5H20v9h-6.5z" },
+  { name: "Training", glyph: "M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6" },
   { name: "Reporting", glyph: "M5 20v-6M10.5 20V5M16 20v-9M3 20h18" },
 ];
 
@@ -391,7 +398,7 @@ function AppGlyph({ glyph }: { glyph: string }) {
 }
 
 const OWN_INTRO =
-  "Most teams pay every month, per person, for apps that each do part of the job. We build one platform around how you work, and it’s yours.";
+  "You’re probably paying every month, per person, for apps that each do part of the job. Get one system built around how you work, and keep it.";
 
 /** Owning beats renting: one platform built for the client in place of a stack of per-seat subscriptions. On Services. */
 function OwnItSection() {
@@ -482,14 +489,16 @@ function OwnCompare() {
 }
 
 const PILLARS = [
-  ["A dedicated team", "Every project gets its own team, from the first call to launch: strategy, design, build and testing."],
-  ["Learns your business", "We start with how work really moves through your team, then fix the slowest parts first."],
-  ["Here after launch", "You own everything we build. When you want a change or a new feature, the team that built it is a message away."],
+  ["One team, start to finish", "You work with the same people from the first call to launch, so you only have to explain things once."],
+  ["Built around your day", "Show us how the work really gets done. We’ll start with the part that takes up the most of your time."],
+  ["Here after launch", "It’s yours to keep. When you want something changed, you can message the people who built it."],
 ];
 
 const SERVICE_GLYPHS: Record<string, string> = {
   process_audit: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8",
   website: "M3 5h18v14H3zM3 9h18M6.5 7h.01M9 7h.01",
+  advertising: "M4 10v4h3.5L16 18.5v-13L7.5 10zM19 9.5a4 4 0 0 1 0 5M7.5 14l1.4 5.5h2.6l-1-4",
+  small_job: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-8 8l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 8-8z",
   web_app: "M3 4h18v16H3zM9 4v16M12.5 9h5M12.5 13h5",
   mobile_app: "M7 2.5h10v19H7zM11 18h2",
   dashboard: "M4 20v-9M10 20V5M16 20v-6M2 20h20",
@@ -551,24 +560,25 @@ function AppStats({ class: cls }: { class: string }) {
 }
 
 function ServiceCards() {
-  const list = SERVICES.filter((svc) => svc.key !== "process_audit");
   // A card left alone on the last row of both the 3- and 2-column grids spans the row instead.
-  const wideLast = list.length % 3 === 1 && list.length % 2 === 1;
+  const wideLast = SERVICES.length % 3 === 1 && SERVICES.length % 2 === 1;
   return (
     <ul class="svc-grid">
-      {list.map((svc, i) => {
+      {SERVICES.map((svc, i) => {
         const proof = (SERVICE_PROOF[svc.key] ?? []).flatMap((slug) => {
           const item = portfolioBySlug(slug);
           return item ? [item] : [];
         });
         return (
-          <li class={wideLast && i === list.length - 1 ? "svc svc-wide" : "svc"} id={svc.key}>
+          <li class={wideLast && i === SERVICES.length - 1 ? "svc svc-wide" : "svc"} id={svc.key}>
             <div class="svc-main">
-              <span class="svc-icon">
-                <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
-              </span>
-              <h3>{svc.title}</h3>
-              <p class="svc-when">{svc.when}</p>
+              <p class="svc-name">
+                <span class="svc-icon">
+                  <Glyph d={SERVICE_GLYPHS[svc.key] ?? GLYPHS.services} />
+                </span>
+                {svc.name}
+              </p>
+              <h3>{svc.gain}</h3>
               <p>{svc.body}</p>
             </div>
             <div class="svc-side">
@@ -584,7 +594,7 @@ function ServiceCards() {
               </div>
             )}
             <a class="svc-link" href={`/start?type=${svc.key}`}>
-              Start a project<span class="sr-only">: {svc.title}</span> <span aria-hidden="true">→</span>
+              Start a project<span class="sr-only">: {svc.name}</span> <span aria-hidden="true">→</span>
             </a>
             </div>
           </li>
@@ -928,15 +938,17 @@ size();if(reduce)paint();else start();
 })();`;
 
 /** Slide 1: what we do, over a turning sphere of the parts of a business. */
-/** The cover's list of what we build, in short: [service key, label]. Each links to that service on /services. */
+/** The cover's list of what we do, in short: [service key, label]. Each links to that service on /services. */
 const COVER_BUILD = [
   ["web_app", "Platforms & portals"],
+  ["website", "Websites"],
+  ["advertising", "Advertising"],
+  ["automation", "Automations"],
   ["mobile_app", "Mobile apps"],
   ["dashboard", "Dashboards"],
-  ["automation", "Automations"],
+  ["elearning", "Training"],
   ["ai_tool", "AI tools"],
-  ["elearning", "Training platforms"],
-  ["website", "Websites"],
+  ["small_job", "Small fixes"],
 ] as const;
 
 
@@ -945,13 +957,13 @@ function CoverSlide() {
     <Slide id="intro" class="slide-cover">
       <div class="wrap slide-body">
         <div class="slide-main">
-          <p class="kicker">For small businesses, agencies and nonprofits</p>
+          <p class="kicker">For agencies, small businesses and nonprofits</p>
           <h1>
             <Words text="Custom software for your business" />
           </h1>
           <p class="lead">
-            We replace spreadsheets, copy-and-paste and a stack of subscriptions with one system built around how your team works. You own it
-            outright.
+            Get scheduling, paperwork and billing out of spreadsheets and into one system you own. Need a better website, more calls or one
+            thing fixed? We do that too.
           </p>
           <div class="hero-actions">
             <a href="/start" class="btn">
@@ -962,7 +974,7 @@ function CoverSlide() {
             </a>
           </div>
           <div class="cover-build">
-            <p>What we build</p>
+            <p>We can help with</p>
             <ul>
               {COVER_BUILD.map(([key, label]) => (
                 <li>
@@ -1001,7 +1013,7 @@ function OwnSlide() {
               <ul>
                 <li>{RENTED.length} apps, each doing part of the job</li>
                 <li>Billed per seat, every month</li>
-                <li>Every hire adds a seat to each</li>
+                <li>Every new hire raises the bill</li>
               </ul>
             </div>
             <div class="is-ours">
@@ -1033,7 +1045,7 @@ function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }
           <h2>
             <Words text="Apps we’ve built" />
           </h2>
-          <p class="lead">For a home care agency, a public agency, a consulting firm and more. Tap an app to see the problem it solved.</p>
+          <p class="lead">Made for agencies, consultants and small teams. Tap an app to see the problem it solved.</p>
           {proof.length > 0 && (
             <ul class="proof" aria-label="By the numbers">
               {proof.map((p) => (
@@ -1064,7 +1076,7 @@ function TeamSlide() {
         <div class="slide-main">
           <Kicker id="team" />
           <h2>
-            <Words text="A team on every project" />
+            <Words text="You get a whole team" />
           </h2>
           <ol class="pillars-list">
             {PILLARS.map(([title, body], i) => (
@@ -1475,20 +1487,20 @@ publicRoutes.get("/services", (c) => {
   const s = c.get("settings");
   return c.html(
     <SiteLayout
-      meta={meta(c, "Services", "The problems we solve for small teams, and the websites, apps, dashboards, automations and training platforms we build to fix them.")}
+      meta={meta(c, "Services", "The problems we solve for agencies and small teams, from one-off fixes, websites and advertising to custom platforms, apps and automations.")}
     >
       <PageBand
         live
         eyebrow="Services"
-        title="What we fix"
-        lead="Start with the problem. We’ll pick the right build for it, and every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
+        title="Less work for you"
+        lead="Find what’s taking up your time. We’ll fix it, whether it’s a whole system or one broken form, and you’ll know the price before we start."
         aside={
           <div class="band-card">
             <span class="svc-icon">
               <Glyph d={SERVICE_GLYPHS.process_audit ?? GLYPHS.services} />
             </span>
             <h2 class="h3">Not sure what to fix first?</h2>
-            <p>Start with a process review. We map how work moves through your business and hand you a ranked list of fixes, each with the time it should save.</p>
+            <p>Walk us through a normal week. You’ll get a list of what to fix first, and how much time each one should give you back.</p>
             <a class="btn" href="/start?type=process_audit">
               Book a process review
             </a>
@@ -1499,8 +1511,8 @@ publicRoutes.get("/services", (c) => {
         <div class="wrap">
           <SectionHead
             eyebrow="Problems we solve"
-            title="Every part of the business"
-            intro="Pick one you recognize, and we’ll build the fix around how your team works."
+            title="Sound familiar?"
+            intro="Pick one and tell us about it. If yours isn’t here, tell us anyway."
           />
         </div>
         <nav class="group-bar" aria-label="Jump to a part of the business">
@@ -1531,7 +1543,7 @@ publicRoutes.get("/services", (c) => {
       </section>
       <section class="section section-tint">
         <div class="wrap">
-          <SectionHead eyebrow="What we build" title="The right tool for the job" intro="Most fixes are one of these, or a few working together." />
+          <SectionHead eyebrow="How we help" title="What changes for you" intro="You might need one of these, or a few working together." />
           <ServiceCards />
         </div>
       </section>
@@ -1540,10 +1552,10 @@ publicRoutes.get("/services", (c) => {
         <div class="wrap two-col">
           <div>
             <p class="eyebrow">Pricing</p>
-            <h2>Priced by phase</h2>
+            <h2>Know the price first</h2>
             <p class="muted">
-              Every project is broken into phases (discovery, design, build, launch), each with its own deliverables and a fixed price. You pay
-              for a phase when it starts, so you’re never paying far ahead of the work, and you can stop at the end of any phase.
+              You see the full price before any work starts. A small job is one price. A bigger project is split into phases, and you pay for
+              each one as it starts, so you’re never paying far ahead and you can stop at the end of any phase.
             </p>
             {s.show_prices && (
               <p class="muted">
@@ -1553,11 +1565,11 @@ publicRoutes.get("/services", (c) => {
             )}
           </div>
           <ul class="checks checks-big">
-            <li>A written requirements brief before any quote</li>
-            <li>A timeline with real dates</li>
-            <li>One round of revisions in every phase</li>
-            <li>You own it outright, with no per-seat fees</li>
-            <li>Card or bank payment, online</li>
+            <li>You check the plan in writing before we quote</li>
+            <li>You know what happens when, with real dates</li>
+            <li>You can ask for a round of changes in every phase</li>
+            <li>You own it, with no fee per person</li>
+            <li>You pay online, by card or bank</li>
           </ul>
         </div>
       </section>
@@ -1566,7 +1578,7 @@ publicRoutes.get("/services", (c) => {
           <SectionHead
             eyebrow="After launch"
             title="Care plans"
-            intro="Everything we build is tested, documented and yours. If you’d like us on call for changes and new features, pick a monthly plan. Cancel anytime."
+            intro="You get it finished, tested and in your name. If you’d like someone on call for changes and new features, pick a monthly plan. Cancel anytime."
           />
           <TierCards showPrices={s.show_prices} tiers={s.maintenance_tiers} />
         </div>

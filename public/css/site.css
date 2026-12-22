@@ -3608,8 +3608,9 @@ label.check input {
 }
 
 .svc h3 {
-  margin: 18px 0 6px;
-  font-size: 1.2rem;
+  margin: 18px 0 8px;
+  font-size: 1.28rem;
+  line-height: 1.25;
 }
 
 .svc p {
@@ -3617,11 +3618,13 @@ label.check input {
   color: var(--muted);
 }
 
-.svc .svc-when {
-  margin: 0 0 10px;
+.svc .svc-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: var(--text-2);
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
 .svc-proof {
@@ -3724,6 +3727,11 @@ label.check input {
 
   .svc-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* An odd card out fills the last row of the two-column grid. */
+  .svc:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

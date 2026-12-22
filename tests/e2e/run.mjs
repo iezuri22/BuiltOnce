@@ -411,17 +411,17 @@ try {
   await pub.click("#talk a[href='/start?type=process_audit']");
   check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
-  check((await pub.locator("#problems .problem").count()) === 23 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
+  check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists the problems we solve, by part of the business");
   check((await pub.locator("#own .own-bill-lines li").count()) === 5, "services also shows owning a platform against renting per-seat apps");
   const bar = () =>
     pub.evaluate(() => ({
       now: document.querySelector(".group-bar a[aria-current]")?.textContent,
       gap: Math.round(document.querySelector(".group-bar").getBoundingClientRect().top - document.querySelector(".site-header").getBoundingClientRect().bottom),
     }));
-  await pub.click(".group-bar a[href='#group-money']");
-  await pub.waitForFunction(() => document.querySelector(".group-bar a[aria-current]")?.textContent === "Money", null, { timeout: 5000 }).catch(() => {});
+  await pub.click(".group-bar a[href='#group-office']");
+  await pub.waitForFunction(() => document.querySelector(".group-bar a[aria-current]")?.textContent === "Back office", null, { timeout: 5000 }).catch(() => {});
   const pinned = await bar();
-  check(pinned.now === "Money" && Math.abs(pinned.gap) <= 1, "the parts of the business stay pinned under the header, with the one on screen marked");
+  check(pinned.now === "Back office" && Math.abs(pinned.gap) <= 1, "the parts of the business stay pinned under the header, with the one on screen marked");
   await pub.evaluate(() => document.getElementById("own").scrollIntoView({ behavior: "instant" }));
   await pub.waitForTimeout(400);
   check((await bar()).gap < -20, "the pinned bar leaves with its section");
@@ -436,6 +436,7 @@ try {
     await pub.waitForTimeout(60);
   }
   check((await pub.locator(".rise").count()) > 40 && (await pub.locator(".rise:not(.is-in)").count()) === 0, "every part of services shows once it's reached");
+  check((await pub.locator("#advertising, #small_job").count()) === 2, "services offers advertising and small jobs");
   await pub.click("#problem-reporting .problem-link");
   check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
   await pub.goto(BASE + "/work");

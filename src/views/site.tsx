@@ -29,7 +29,7 @@ export function Head({ meta }: { meta: SiteMeta }) {
     description: meta.settings.tagline,
     email: meta.settings.contact_email,
     areaServed: "US",
-    serviceType: ["Web design", "Web app development", "Mobile app development", "Dashboards", "Automation", "AI tools"],
+    serviceType: ["Web design", "Search engine optimization", "Advertising", "Web app development", "Mobile app development", "Dashboards", "Automation", "AI tools"],
   };
   return (
     <head>
