@@ -1221,13 +1221,6 @@ html:has(.app-sheet[open]) {
   box-shadow: 0 0 0 4px var(--brand-tint);
 }
 
-.problem-group {
-  margin-bottom: 6px;
-  color: var(--brand);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
 .problem-title {
   margin: 0 0 4px;
   font-size: 1.1rem;
@@ -2954,30 +2947,6 @@ label.check input {
   .problems {
     grid-template-columns: 1fr;
   }
-
-  /* Home on phones: one swipeable row instead of six stacked cards. */
-  .problems-swipe {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 84%;
-    gap: 12px;
-    margin: 0 -20px;
-    padding: 0 20px 6px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding: 0 20px;
-    scrollbar-width: none;
-  }
-
-  .problems-swipe::-webkit-scrollbar {
-    display: none;
-  }
-
-  .problems-swipe .problem {
-    scroll-snap-align: start;
-  }
-
 
   /* Narrow cells: let a long name take a second line instead of "VitalTouch ..." */
   .hs-name {
@@ -5073,321 +5042,6 @@ html:not(.show-on) main > .show > .slide:first-child .slide-inner {
   color: #a9b9ee;
 }
 
-/* How we help: one ruled line each, lit in turn. One highlight for the lit line and its drawing. */
-.slide-problems {
-  --c: #4fd1c5;
-}
-
-.slide-problems .slide-main {
-  max-width: min(680px, 100%);
-}
-
-.slide-problems h2 {
-  margin-bottom: 28px;
-}
-
-.problems-lines {
-  grid-template-columns: 1fr;
-  gap: 0;
-  margin-top: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.problems-lines .problem-link {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 3px 20px;
-  align-items: baseline;
-  padding: clamp(14px, 2.2vh, 20px) 40px clamp(14px, 2.2vh, 20px) 0;
-  border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 0;
-  background: none;
-  color: #fff;
-}
-
-.problems-lines .problem-link::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background: var(--c, #9fb4ff);
-  transition: width 0.6s var(--ease);
-}
-
-.problems-lines .problem.is-lit .problem-link::before,
-.problems-lines .problem-link:hover::before {
-  width: 100%;
-}
-
-.problems-lines .problem-group {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 0.86rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-}
-
-.problems-lines .problem-title {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.66);
-  font-size: clamp(1.2rem, 1.6vw, 1.4rem);
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  transition: color 0.3s ease;
-}
-
-.problems-lines .problem.is-lit .problem-title,
-.problems-lines .problem-link:hover .problem-title {
-  color: #fff;
-}
-
-.problems-lines .problem.is-lit .problem-group,
-.problems-lines .problem-link:hover .problem-group {
-  color: var(--c, #b4c4ff);
-}
-
-.problems-lines .problem-go {
-  top: 50%;
-  right: 6px;
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 1.1rem;
-  translate: 0 -50%;
-  transition: color 0.3s ease;
-}
-
-.problems-lines .problem.is-lit .problem-go,
-.problems-lines .problem-link:hover .problem-go {
-  color: var(--c, #b4c4ff);
-}
-
-/* Beside how we help: a before and after, drawn, for the line that's lit. */
-.problems-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
-  gap: clamp(40px, 5vw, 80px);
-  align-items: center;
-}
-
-.problem-briefs {
-  display: grid;
-  justify-self: end;
-  width: 100%;
-  max-width: 500px;
-}
-
-.problem-brief {
-  grid-area: 1 / 1;
-  align-self: center;
-  padding: 18px;
-  border: 1px solid rgba(170, 192, 255, 0.28);
-  border-radius: 12px;
-  background: linear-gradient(155deg, rgba(58, 84, 170, 0.42), rgba(14, 26, 72, 0.58));
-  box-shadow:
-    0 28px 70px rgba(2, 6, 20, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(18px) saturate(1.4);
-  opacity: 0;
-  translate: 0 10px;
-  transition:
-    opacity 0.5s ease,
-    translate 0.7s var(--ease);
-  pointer-events: none;
-}
-
-.problem-brief.is-on {
-  opacity: 1;
-  translate: none;
-}
-
-.help-art {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.help-pane {
-  padding: 14px 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  background: rgba(6, 12, 34, 0.45);
-}
-
-.help-pane.is-after {
-  border-color: color-mix(in srgb, var(--c, #9fb4ff) 55%, transparent);
-}
-
-.help-pane-label {
-  display: block;
-  margin-bottom: 10px;
-  color: rgba(255, 255, 255, 0.66);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.is-after .help-pane-label {
-  color: var(--c, #9fb4ff);
-}
-
-.help-art svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-/* Before is grey outlines; after is white paper with the line's colour. */
-.help-art .sheet {
-  fill: #121d45;
-  stroke: rgba(255, 255, 255, 0.3);
-  stroke-width: 1.5;
-}
-
-.help-art .ln {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.28);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.help-art .dash {
-  stroke-width: 1.5;
-  stroke-dasharray: 3 4;
-}
-
-.help-art .dot {
-  fill: rgba(255, 255, 255, 0.28);
-}
-
-.help-art .cell {
-  fill: rgba(255, 255, 255, 0.22);
-}
-
-.help-art .hole {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.35);
-  stroke-dasharray: 3 3;
-}
-
-.help-art .glyph {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.4);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
-
-.is-after .sheet {
-  fill: #fff;
-  stroke: none;
-}
-
-.is-after .sheet + .ln,
-.is-after .sheet ~ .ln {
-  stroke: rgba(18, 17, 16, 0.16);
-}
-
-.is-after .glyph {
-  stroke: var(--c, #9fb4ff);
-  stroke-width: 2;
-}
-
-.help-art .acc {
-  fill: var(--c, #9fb4ff);
-}
-
-.help-art .acc-s {
-  fill: none;
-  stroke: var(--c, #9fb4ff);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.help-art .tick {
-  fill: none;
-  stroke: #0a1633;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.help-art .ring {
-  fill: #121d45;
-  stroke: rgba(255, 255, 255, 0.35);
-  stroke-width: 2;
-}
-
-/* Each time a line lights up, its after builds: lines draw, bars rise, ticks land one by one. */
-.help-art :is(.pop, .grow) {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-
-.help-art .grow {
-  transform-origin: 50% 100%;
-}
-
-.problem-brief.is-on .pop {
-  animation: help-pop 0.45s var(--ease) both;
-  animation-delay: calc(0.45s + var(--i, 0) * 0.14s);
-}
-
-.problem-brief.is-on .grow {
-  animation: help-grow 0.6s var(--ease) both;
-  animation-delay: calc(0.35s + var(--i, 0) * 0.1s);
-}
-
-.problem-brief.is-on .draw {
-  stroke-dasharray: 1;
-  animation: help-draw 0.8s var(--ease) 0.3s both;
-}
-
-@keyframes help-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-}
-
-@keyframes help-grow {
-  from {
-    transform: scaleY(0);
-  }
-}
-
-@keyframes help-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (max-width: 1080px) {
-  .problems-grid {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    gap: 36px;
-  }
-}
-
-@media (max-width: 900px) {
-  .problems-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
-  }
-
-  .problem-briefs {
-    justify-self: start;
-  }
-}
-
 /* Owning against renting, as two short columns. */
 .own-vs {
   display: grid;
@@ -5770,7 +5424,7 @@ html.is-scrolled .scroll-cue {
 }
 
 /* Each section's content rises in, in reading order, as it comes into view; headings rise word by word. */
-.show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .problem-briefs) {
+.show-on .slide :is(.slide-main > :not(h1, h2), .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
   opacity: 0;
   translate: 0 18px;
   transition:
@@ -5778,7 +5432,7 @@ html.is-scrolled .scroll-cue {
     translate 0.8s var(--ease);
 }
 
-.show-on .slide.is-seen :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .problem-briefs) {
+.show-on .slide.is-seen :is(.slide-main > :not(h1, h2), .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen) {
   opacity: 1;
   translate: none;
   transition-delay: calc(var(--d, 0) * 70ms + 200ms);
@@ -5796,24 +5450,24 @@ html.is-scrolled .scroll-cue {
   --d: 5;
 }
 
-.slide-body > :is(.home-screen, .problem-briefs),
-:is(.problems, .own-vs, .pillars-list, .proof) > :nth-child(1) {
+.slide-body > .home-screen,
+:is(.own-vs, .pillars-list, .proof) > :nth-child(1) {
   --d: 3;
 }
 
-:is(.problems, .own-vs, .pillars-list, .proof) > :nth-child(2) {
+:is(.own-vs, .pillars-list, .proof) > :nth-child(2) {
   --d: 4;
 }
 
-:is(.problems, .own-vs, .pillars-list, .proof) > :nth-child(3) {
+:is(.own-vs, .pillars-list, .proof) > :nth-child(3) {
   --d: 5;
 }
 
-:is(.problems, .own-vs, .pillars-list, .proof) > :nth-child(4) {
+:is(.own-vs, .pillars-list, .proof) > :nth-child(4) {
   --d: 6;
 }
 
-:is(.problems, .own-vs, .pillars-list, .proof) > :nth-child(n + 5) {
+:is(.own-vs, .pillars-list, .proof) > :nth-child(n + 5) {
   --d: 7;
 }
 
@@ -5874,15 +5528,6 @@ html.is-scrolled .scroll-cue {
     display: none;
   }
 
-  .problems-lines .problem-link {
-    grid-template-columns: 38px minmax(0, 1fr);
-    padding-right: 28px;
-  }
-
-  .problems-lines .problem-group {
-    font-size: 0.8rem;
-  }
-
   .own-vs {
     gap: 20px;
   }
@@ -5914,20 +5559,15 @@ html.is-scrolled .scroll-cue {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .show-on .slide :is(.slide-main > :not(h1, h2), .slide-main > .problems > li, .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen, .slide-body > .problem-briefs),
+  .show-on .slide :is(.slide-main > :not(h1, h2), .own-vs > *, .pillars-list > li, .proof > li, .slide-body > .home-screen),
   .show-on .slide .w > span {
     opacity: 1;
     translate: none;
     transition: none;
   }
 
-  .problems-lines .problem-link::before,
   .show-on .site-header {
     transition: none;
-  }
-
-  .problem-brief.is-on :is(.pop, .grow, .draw) {
-    animation: none;
   }
 
   .scroll-cue i::after {

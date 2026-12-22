@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { PORTFOLIO, portfolioBySlug } from "../../content/portfolio";
-import { HELPS, PLAYS, playByKey, suggestPlay, type Play } from "../../content/efficiency";
+import { PLAYS, playByKey, suggestPlay, type Play } from "../../content/efficiency";
 import type { AppEnv } from "../../env";
 import { AIError, CONTENT_KINDS, aiConfigured, draftMarketingAI, type ContentKind, type MarketingDraft } from "../../lib/ai";
 import { mailtoLink } from "../../lib/email";
@@ -251,13 +251,11 @@ marketingRoutes.get("/", async (c) => {
       </div>
     );
   } else if (tab === "plays") {
-    const home = new Set(HELPS.flatMap((h) => h.plays));
-    const onSite = PLAYS.filter((p) => home.has(p.key)).length;
     const usesAi = PLAYS.filter((p) => p.ai).length;
     body = (
       <div class="plays-admin">
         <p class="plays-intro">
-          Problems you've already solved, ready to pitch. <span class="muted">{PLAYS.length} plays · {onSite} behind the home page · {usesAi} use AI</span>
+          Problems you've already solved, ready to pitch. <span class="muted">{PLAYS.length} plays · {usesAi} use AI</span>
         </p>
         <ul class="play-list">
           {PLAYS.map((p) => {
@@ -273,7 +271,6 @@ marketingRoutes.get("/", async (c) => {
                   <div class="play-main">
                     <h2>
                       {p.problem}
-                      {home.has(p.key) && <span class="tag">On home page</span>}
                       {p.ai && <span class="tag tag-ai">Uses AI</span>}
                     </h2>
                     <p class="play-fix">{p.after}</p>

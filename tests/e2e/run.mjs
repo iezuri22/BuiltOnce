@@ -336,7 +336,6 @@ try {
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
   check(!(await pub.locator("#app-sheet").evaluate((d) => d.open)), "Escape closes the preview");
   await pub.goto(BASE + "/");
-  check((await pub.locator("#problems .problem").count()) === 6, "home leads with six ways we help");
   const field = JSON.parse(await pub.locator(".show-canvas").getAttribute("data-field"));
   check(
     (await pub.locator(".show-canvas").isVisible()) &&
@@ -371,26 +370,11 @@ try {
   check(await pub.locator("#app-sheet").evaluate((d) => d.open), "clicking an app on the globe opens its preview");
   await pub.keyboard.press("Escape");
   await pub.locator("#app-sheet").waitFor({ state: "hidden" });
-  check(new Set(await pub.locator("#problems .problem-title").allTextContents()).size === 6, "each way we help is different");
-  check(
-    (await pub.locator("#problems .problem-brief").count()) === 6 &&
-      (await pub.locator("#problems .problem-brief.is-on").count()) === 1 &&
-      (await pub.locator("#problems .problem-brief").evaluateAll((els) =>
-        els.every((el) => el.querySelectorAll(".help-pane svg").length === 2 && (el.querySelector(".help-art")?.getAttribute("aria-label") || "").length > 40),
-      )) &&
-      (await pub.locator("#problems .problem-fix").count()) === 0 &&
-      !/VitalTouch|Follow-Up|War Room/.test(await pub.locator("#problems .problem-briefs").textContent()),
-    "each way we help has a drawn before and after, one shown at a time, described for screen readers and naming no app",
-  );
-  check(
-    (await pub.locator("#problems .problem-link").count()) === 6 && !/Running in/.test(await pub.locator("#problems").textContent()),
-    "home problems each link to a start and name no past client",
-  );
   check(
     (await pub.locator("#own .own-vs li").count()) === 6 && (await pub.locator("#own .own-link").getAttribute("href")) === "/start?type=web_app",
     "home shows owning a platform against renting per-seat apps",
   );
-  check((await pub.locator("#proof .hs-app").count()) > 0, "the apps sit under the problems as proof");
+  check((await pub.locator("#proof .hs-app").count()) > 0, "the apps we have built are shown as proof");
   check((await pub.locator("#process, .service-rows, .tiers").count()) === 0, "home leaves process, services and plans to their own pages");
   await pub.goto(BASE + "/process");
   check((await pub.locator(".process li").count()) === 5 && (await pub.locator(".hero-card").count()) === 1, "process page shows the steps and an example proposal");
@@ -400,28 +384,22 @@ try {
   const activeSlide = () => pub.locator(".slide.is-active").getAttribute("id");
   const reach = (id) => pub.waitForFunction((want) => document.querySelector(".slide.is-active")?.id === want, id, { timeout: 5000 }).then(() => true, () => false);
   check(
-    (await pub.locator(".slide").count()) === 6 && (await pub.locator(".show-nav, .show-tabs").count()) === 0 && (await pub.locator(".slide.is-active").count()) === 1,
-    "home is one scrolling page of six sections, with no slide controls",
+    (await pub.locator(".slide").count()) === 5 && (await pub.locator(".show-nav, .show-tabs").count()) === 0 && (await pub.locator(".slide.is-active").count()) === 1,
+    "home is one scrolling page of five sections, with no slide controls",
   );
-  const [screenH, introH, problemsTop] = await pub.evaluate(() => [window.innerHeight, document.getElementById("intro").offsetHeight, document.getElementById("problems").getBoundingClientRect().top]);
-  check((await activeSlide()) === "intro" && introH >= screenH - 1 && problemsTop >= screenH - 1, "the first section fills the screen and the next waits below it");
+  const [screenH, introH, nextTop] = await pub.evaluate(() => [window.innerHeight, document.getElementById("intro").offsetHeight, document.getElementById("own").getBoundingClientRect().top]);
+  check((await activeSlide()) === "intro" && introH >= screenH - 1 && nextTop >= screenH - 1, "the first section fills the screen and the next waits below it");
   await pub.mouse.move(200, 300);
   await pub.mouse.wheel(0, screenH);
-  check((await reach("problems")) && (await pub.waitForURL(/\/#problems$/).then(() => true, () => false)), "scrolling moves to the next section and the address follows");
+  check((await reach("own")) && (await pub.waitForURL(/\/#own$/).then(() => true, () => false)), "scrolling moves to the next section and the address follows");
   check(await pub.evaluate(() => document.documentElement.classList.contains("is-scrolled")), "the header gains its backing once the page moves");
-  await pub.hover("#problems .problem:nth-child(3) .problem-link");
-  check(
-    (await pub.locator("#problems .problem:nth-child(3)").evaluate((el) => el.classList.contains("is-lit"))) &&
-      (await pub.locator("#problems .problem-brief:nth-child(3)").evaluate((el) => el.classList.contains("is-on"))),
-    "pointing at a way we help lights it up and shows its before and after",
-  );
   await pub.evaluate(() => document.getElementById("proof").scrollIntoView({ behavior: "instant" }));
   check(await reach("proof"), "the scene follows the page to the work");
   await pub.waitForTimeout(2400);
   check((await pub.locator("#proof .proof strong").allTextContents()).includes("4,200+"), "the work's figures count up to their real values");
   await pub.goto(BASE + "/");
   await pub.click(".scroll-cue");
-  check(await reach("problems"), "the scroll cue takes the visitor to the next section");
+  check(await reach("own"), "the scroll cue takes the visitor to the next section");
   await pub.goto(BASE + "/#team");
   check(
     await pub

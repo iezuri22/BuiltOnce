@@ -2,8 +2,7 @@ import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
-import { HELPS, PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
-import { HelpArt } from "./help-art";
+import { PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
@@ -374,8 +373,6 @@ function HomeScreen({ items, email, bookingUrl }: { items: typeof PORTFOLIO; ema
   );
 }
 
-
-/** Past work under the problems: each one built around one team's way of working. */
 /** The kinds of app a team rents today, each from a different vendor, billed per person every month. */
 const RENTED = [
   { name: "CRM", glyph: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
@@ -600,10 +597,9 @@ function CtaBand() {
   );
 }
 
-/** The home page: six full-screen sections, scrolled in the ordinary way over one live scene. [id, label] */
+/** The home page: five full-screen sections, scrolled in the ordinary way over one live scene. [id, label] */
 const SLIDES = [
   ["intro", "Overview"],
-  ["problems", "How we help"],
   ["own", "Own your software"],
   ["proof", "Our work"],
   ["team", "Working with us"],
@@ -645,7 +641,7 @@ function Words({ text }: { text: string }) {
  *  The page scrolls as any page does; each section fills the screen. As a section comes into view its content
  *  rises in (and again each time it comes back), figures marked data-count count up, and the section on screen is
  *  marked is-active and named in the address (/#own opens on it). A section scrolled up past the top fades and
- *  lags a little behind. The scene reads show.scenePos, which runs from 0 to 5 as the page scrolls from the first
+ *  lags a little behind. The scene reads show.scenePos, which runs from 0 to 4 as the page scrolls from the first
  *  section to the last. Reduced motion keeps the reveals and drops the movement. */
 const SHOW_JS = `(function(){
 var show=document.getElementById("show");if(!show)return;
@@ -684,7 +680,7 @@ frame();
 
 /** The live scene behind the page: a few thousand coloured points on a canvas fixed behind the sections, which move
  *  from one shape to the next as the page scrolls. A turning globe of twelve named parts of a business, each with a
- *  coloured hub and data travelling between them; a soft cloud behind how we help; five
+ *  coloured hub and data travelling between them; five
  *  rented apps that merge into one platform; a wave under the work; three orbits round one team; and a spiral for
  *  the close. It tilts with the mouse and the points move out of the pointer's way. The names it shows come from
  *  the canvas's data-field. Reduced motion draws each shape still; a hidden tab stops drawing. */
@@ -700,7 +696,7 @@ var RGB=[[120,150,255],[200,214,255],[255,255,255],[79,196,190],[146,152,238],[1
 var PAL=RGB.map(function(c){return "rgba("+c.join(",")+",";}),NP=PAL.length,HUES=[3,4,5,6,7,9],BINS=5,R=Math.random,PI=Math.PI,TAU=PI*2,F=3.2;
 var N=window.innerWidth<760?1000:2400,NL=N<1200?130:260,NODES=[];
 var px=new Float32Array(N),py=new Float32Array(N),pz=new Float32Array(N),col=new Uint8Array(N),ph=new Float32Array(N),sz=new Float32Array(N),rate=new Float32Array(N),dl=new Float32Array(N);
-var ux=new Float32Array(N),uy=new Float32Array(N),uz=new Float32Array(N),lit=new Float32Array(N),sx=new Float32Array(N),sy=new Float32Array(N),sa=new Float32Array(N);
+var ux=new Float32Array(N),uy=new Float32Array(N),uz=new Float32Array(N),sx=new Float32Array(N),sy=new Float32Array(N),sa=new Float32Array(N);
 function gauss(){return (R()+R()+R()-1.5)/1.5;}
 function clamp(v){return v<0?0:v>1?1:v;}
 function ease(v){return v*v*(3-2*v);}
@@ -712,8 +708,8 @@ u=R()*2-1;a=R()*TAU;q=Math.sqrt(1-u*u);ux[i]=q*Math.cos(a);uy[i]=u;uz[i]=q*Math.
 while(NODES.length<NL){var pick=(R()*N)|0;if(NODES.indexOf(pick)<0)NODES.push(pick);}
 /* Every scene is worked out once as a shape: a place and a colour for each point. Scrolling between two sections
    moves each point from one shape to the next, a little early or late, swinging out on the way. */
-function Shape(){return {x:new Float32Array(N),y:new Float32Array(N),z:new Float32Array(N),c:new Uint8Array(N),g:new Int8Array(N),pairs:[]};}
-function put(s,i,x,y,z,c,g){s.x[i]=x;s.y[i]=y;s.z[i]=z;s.c[i]=c;s.g[i]=g;}
+function Shape(){return {x:new Float32Array(N),y:new Float32Array(N),z:new Float32Array(N),c:new Uint8Array(N),pairs:[]};}
+function put(s,i,x,y,z,c){s.x[i]=x;s.y[i]=y;s.z[i]=z;s.c[i]=c;}
 /* Links: a few hundred of the points are each joined to their two nearest neighbours in a shape. */
 function link(s){var pairs=[];for(var a=0;a<NL;a++){var b1=1e9,b2=1e9,j1=-1,j2=-1,ia=NODES[a];for(var b=0;b<NL;b++){if(b===a)continue;var ib=NODES[b],dx=s.x[ia]-s.x[ib],dy=s.y[ia]-s.y[ib],dz=s.z[ia]-s.z[ib],d=dx*dx+dy*dy+dz*dz;
 if(d<b1){b2=b1;j2=j1;b1=d;j1=b;}else if(d<b2){b2=d;j2=b;}}
@@ -729,19 +725,18 @@ out[0]=(A.x*wa+B.x*wb)*lift;out[1]=(A.y*wa+B.y*wb)*lift;out[2]=(A.z*wa+B.z*wb)*l
 var packets=[];function spawn(p,t){var r2=(R()*arcs.length)|0;p.arc=r2;p.dir=R()<0.5?1:-1;p.t0=t+R()*700;p.dur=1100+R()*900;return p;}
 for(var pk=0;pk<(N<1200?9:16);pk++)packets.push(spawn({},performance.now()-R()*1500));
 var T={};
-T.intro=Shape();(function(s){for(var i=0;i<N;i++){if(i%11===0){var k=((i/11)|0)%NH,h=hubs[k];put(s,i,h.x+gauss()*0.04,h.y+gauss()*0.04,h.z+gauss()*0.04,R()<0.3?2:h.c,k);continue;}
+T.intro=Shape();(function(s){for(var i=0;i<N;i++){if(i%11===0){var k=((i/11)|0)%NH,h=hubs[k];put(s,i,h.x+gauss()*0.04,h.y+gauss()*0.04,h.z+gauss()*0.04,R()<0.3?2:h.c);continue;}
 var p=sphere(i,N),j=1+gauss()*0.012,best=9,bk=0;for(var k2=0;k2<NH;k2++){var h2=hubs[k2],dx=p[0]-h2.x,dy=p[1]-h2.y,dz=p[2]-h2.z,d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;bk=k2;}}
-put(s,i,p[0]*j,p[1]*j,p[2]*j,R()<0.94*Math.exp(-best/0.55)?hubs[bk].c:(R()<0.8?0:(R()<0.5?1:8)),bk);}link(s);})(T.intro);
-T.problems=Shape();(function(s){for(var i=0;i<N;i++){var k=i%HUES.length;put(s,i,gauss()*0.62,gauss()*0.5,gauss()*0.45,R()<0.55?HUES[k]:(R()<0.6?0:1),-1);}link(s);})(T.problems);
-T.own=Shape();(function(s){for(var i=0;i<N;i++){if(i%4===3){put(s,i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1,-1);continue;}
-var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;put(s,i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,HUES[k%HUES.length],k);}})(T.own);
-T.platform=Shape();(function(s){for(var i=0;i<N;i++){if(i%7===3){var p=sphere(i,N);put(s,i,p[0]*0.2,p[1]*0.2,p[2]*0.2,R()<0.6?2:1,-1);continue;}
-var k=i%napps,a=(k+R())/napps*TAU,b=R()*TAU,rr=0.66+0.16*Math.cos(b);put(s,i,Math.cos(a)*rr,Math.sin(b)*0.16,Math.sin(a)*rr,R()<0.72?HUES[k%HUES.length]:(R()<0.6?0:1),k);}link(s);})(T.platform);
+put(s,i,p[0]*j,p[1]*j,p[2]*j,R()<0.94*Math.exp(-best/0.55)?hubs[bk].c:(R()<0.8?0:(R()<0.5?1:8)));}link(s);})(T.intro);
+T.own=Shape();(function(s){for(var i=0;i<N;i++){if(i%4===3){put(s,i,gauss()*1.5,gauss()*1.3,gauss()*0.5,1);continue;}
+var k=i%napps,c=ring(k,napps,0.76),rr=0.16*Math.sqrt(R()),b=R()*TAU;put(s,i,c[0]+Math.cos(b)*rr,c[1]+Math.sin(b)*rr,gauss()*0.05,HUES[k%HUES.length]);}})(T.own);
+T.platform=Shape();(function(s){for(var i=0;i<N;i++){if(i%7===3){var p=sphere(i,N);put(s,i,p[0]*0.2,p[1]*0.2,p[2]*0.2,R()<0.6?2:1);continue;}
+var k=i%napps,a=(k+R())/napps*TAU,b=R()*TAU,rr=0.66+0.16*Math.cos(b);put(s,i,Math.cos(a)*rr,Math.sin(b)*0.16,Math.sin(a)*rr,R()<0.72?HUES[k%HUES.length]:(R()<0.6?0:1));}link(s);})(T.platform);
 var COLS=N<1200?36:64,ROWS=Math.ceil(N/COLS);
-T.proof=Shape();(function(s){for(var i=0;i<N;i++){var c=i%COLS,x=(c/(COLS-1)-0.5)*2.4;s.c[i]=R()<0.34?(x<-0.45?3:(x<0.35?7:4)):((c*7+((i/COLS)|0)*3)%23===0?1:0);s.g[i]=-1;}})(T.proof);
-T.team=Shape();(function(s){for(var j=0;j<N;j++){if(j%8===0){s.c[j]=R()<0.6?2:1;s.g[j]=-1;continue;}var k=j%3;s.c[j]=R()<0.82?[3,4,7][k]:1;s.g[j]=k;}})(T.team);
-T.talk=Shape();(function(s){for(var i=0;i<N;i++){if(i%6===0){put(s,i,gauss()*0.12,gauss()*0.05,gauss()*0.12,R()<0.5?2:1,-1);continue;}
-var arm=i%3,d=Math.pow(R(),0.75),a=arm/3*TAU+d*4.2+gauss()*0.28*(1-d*0.5),rr=0.08+d*0.95;put(s,i,Math.cos(a)*rr,gauss()*0.035,Math.sin(a)*rr,d<0.3?1:(R()<0.75?[4,7,5][arm]:0),arm);}})(T.talk);
+T.proof=Shape();(function(s){for(var i=0;i<N;i++){var c=i%COLS,x=(c/(COLS-1)-0.5)*2.4;s.c[i]=R()<0.34?(x<-0.45?3:(x<0.35?7:4)):((c*7+((i/COLS)|0)*3)%23===0?1:0);}})(T.proof);
+T.team=Shape();(function(s){for(var j=0;j<N;j++){if(j%8===0){s.c[j]=R()<0.6?2:1;continue;}var k=j%3;s.c[j]=R()<0.82?[3,4,7][k]:1;}})(T.team);
+T.talk=Shape();(function(s){for(var i=0;i<N;i++){if(i%6===0){put(s,i,gauss()*0.12,gauss()*0.05,gauss()*0.12,R()<0.5?2:1);continue;}
+var arm=i%3,d=Math.pow(R(),0.75),a=arm/3*TAU+d*4.2+gauss()*0.28*(1-d*0.5),rr=0.08+d*0.95;put(s,i,Math.cos(a)*rr,gauss()*0.035,Math.sin(a)*rr,d<0.3?1:(R()<0.75?[4,7,5][arm]:0));}})(T.talk);
 /* The two shapes that move as well as turn: the wave under the work, and the team's three orbits round one centre. */
 function orbit(k,x,y){var tl=1.22,turn=k*PI/3+0.35,y2=y*Math.cos(tl),z2=y*Math.sin(tl),c=Math.cos(turn),s=Math.sin(turn);return [x*c-y2*s,x*s+y2*c,z2];}
 function orbitAt(k,a){return orbit(k,Math.cos(a)*0.92,Math.sin(a)*0.92);}
@@ -751,8 +746,8 @@ function orbits(t){var s=T.team;for(var j=0;j<N;j++){if(j%8===0){var p=sphere(j,
 var k=j%3,rr=0.92+Math.sin(j*12.99)*0.016,an=ph[j]+t*speed(k),o=orbit(k,Math.cos(an)*rr,Math.sin(an)*rr);s.x[j]=o[0];s.y[j]=o[1];s.z[j]=o[2];}}
 wave(0);orbits(0);
 /* Where each scene sits: centre (shares of the screen), size (share of its shorter side), spin and tilt. */
-var PL={intro:[0.74,0.5,0.31,0.12,0.3],problems:[0.74,0.5,0.3,0,0],own:[0.74,0.5,0.3,0,0],platform:[0.74,0.5,0.3,0.2,1.05],proof:[0.5,0.82,0.52,0,0.42],team:[0.74,0.5,0.29,0.05,0.15],talk:[0.78,0.52,0.42,0.1,1.08]};
-var AMB={intro:[66,96,226],problems:[62,90,214],own:[52,110,214],platform:[66,104,230],proof:[48,112,210],team:[62,92,220],talk:[66,92,220]};
+var PL={intro:[0.74,0.5,0.31,0.12,0.3],own:[0.74,0.5,0.3,0,0],platform:[0.74,0.5,0.3,0.2,1.05],proof:[0.5,0.82,0.52,0,0.42],team:[0.74,0.5,0.29,0.05,0.15],talk:[0.78,0.52,0.42,0.1,1.08]};
+var AMB={intro:[66,96,226],own:[52,110,214],platform:[66,104,230],proof:[48,112,210],team:[62,92,220],talk:[66,92,220]};
 var slots=[];
 function place(j,name){var p=PL[name]||PL.intro,o={cx:p[0],cy:p[1],s:p[2],spin:p[3],tilt:p[4],dim:1};
 if(name==="proof"){o.cy=small?0.9:0.82;o.s=p[2]*Math.max(W,H)/Math.min(W,H);}
@@ -788,7 +783,7 @@ if(id==="team")(data.roles||[]).forEach(function(n,k){list.push({orbit:[0,1,2,0]
 list.forEach(function(t,k){var el=document.createElement("span");el.className="field-tag"+(t.off?" is-cap":"");if(t.c!=null)el.style.setProperty("--c","rgb("+RGB[t.c].join(",")+")");
 var b=document.createElement("b");b.textContent=t.name||"";el.appendChild(b);if(t.sub){var s=document.createElement("small");s.textContent=t.sub;el.appendChild(s);}
 labels.appendChild(el);t.el=el;t.at0=reduce?0:now+(merged?400:700)+k*90;tags.push(t);});}
-var view=null,ry=0,mx=0,my=0,smx=0,smy=0,ptrX=-9999,ptrY=-9999,focus=-1,auto=-1,autoAt=0,last=0,raf=0,running=false,now=performance.now(),t0=now,dom=-1;
+var view=null,ry=0,mx=0,my=0,smx=0,smy=0,ptrX=-9999,ptrY=-9999,last=0,raf=0,running=false,now=performance.now(),t0=now;
 var qa=[0,0,0,0,0],qb=[0,0,0,0,0],qp=[0,0,0],pr=[0,0,0,0];
 var cy1=1,sy1=0,cx1=1,sx1=0,CX=0,CY=0,Rp=1;
 function proj(x,y,z,o){var x1=x*cy1-z*sy1,z1=x*sy1+z*cy1,y1=y*cx1-z1*sx1,z2=y*sx1+z1*cx1,p=F/(F+z2);o[0]=CX+x1*Rp*p;o[1]=CY+y1*Rp*p;o[2]=z2;o[3]=p;return o;}
@@ -844,24 +839,22 @@ ctx.fillStyle=PAL[hubs[spot].c]+"1)";ctx.beginPath();ctx.arc(lx,ly,2.5,0,TAU);ct
 if(want!==cardOn){cardOn=want;card.classList.toggle("is-on",want);}}
 function draw(dt){var t=now,pos=+show.scenePos||0;if(reduce)pos=Math.round(pos);pos=Math.max(0,Math.min(NS-1,pos));
 var j0=Math.max(0,Math.min(NS-2,Math.floor(pos))),j1=Math.min(NS-1,j0+1),f=NS<2?0:pos-j0,E=ease(f),d=f<0.5?j0:j1,did=ids[d],settle=clamp(1-Math.abs(f-Math.round(f))*4);
-if(d!==dom){dom=d;focus=-1;auto=-1;autoAt=now+1200;mark(-1);}
 if(ids[j0]!=="own"&&ids[j1]!=="own"){ownMix=0;ownT=0;}else if(did==="own"&&settle>0.9&&!reduce){ownT+=dt;if(ownT>3500)ownMix=Math.min(1,ownMix+dt/1600);}
 var merged=did==="own"&&ownMix>=0.5,key=did+(merged?"+":"");if(key!==tagKey){tagKey=key;linkAt=now;makeTags(did,merged);}
 if(ids[j0]==="proof"||ids[j1]==="proof")wave(t);if(ids[j0]==="team"||ids[j1]==="team")orbits(t);
 var tv=mixo(placeAt(j0),placeAt(j1),E);if(!view)view=tv;var kv=reduce?1:1-Math.exp(-dt*0.008);for(var vk in tv)view[vk]+=(tv[vk]-view[vk])*kv;
 ry+=view.spin*dt*0.001*hold;var hw=clamp(1-tv.spin/0.06);if(hw>0){var home=Math.round(ry/TAU)*TAU;ry+=(home-ry)*(reduce?1:1-Math.exp(-dt*0.0025*hw));}
 if(!live||ptrX<=textR){smx+=(mx-smx)*(1-Math.exp(-dt*0.003));smy+=(my-smy)*(1-Math.exp(-dt*0.003));}
-if(did==="problems"&&settle>0.95&&focus<0&&now>autoAt){auto=(auto+1)%Math.max(1,rows.length);autoAt=now+5200;mark(auto);}
 var rotY=ry+smx*(did==="proof"?0.12:0.35),rotX=view.tilt+smy*0.16;cy1=Math.cos(rotY);sy1=Math.sin(rotY);cx1=Math.cos(rotX);sx1=Math.sin(rotX);
 Rp=view.s*Math.min(W,H);CX=view.cx*W;CY=view.cy*H;
-var hl=did==="problems"&&settle>0.5?(focus>=0?focus:auto):-1,dim=view.dim;
+var dim=view.dim;
 ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 var ma=AMB[ids[j0]]||AMB.intro,mb=AMB[ids[j1]]||ma,amb=[0,1,2].map(function(c){return Math.round(ma[c]+(mb[c]-ma[c])*E);}).join(","),gR=Rp*2.2;
 var ga=ctx.createRadialGradient(CX,CY,0,CX,CY,gR);ga.addColorStop(0,"rgba("+amb+","+(0.16*dim).toFixed(3)+")");ga.addColorStop(0.5,"rgba("+amb+","+(0.055*dim).toFixed(3)+")");ga.addColorStop(1,"rgba("+amb+",0)");ctx.fillStyle=ga;ctx.fillRect(CX-gR,CY-gR,gR*2,gR*2);
 if(ptrX>-999&&!small){var gl=ctx.createRadialGradient(ptrX,ptrY,0,ptrX,ptrY,260);gl.addColorStop(0,"rgba(96,124,240,0.05)");gl.addColorStop(1,"rgba(96,124,240,0)");ctx.fillStyle=gl;ctx.fillRect(ptrX-260,ptrY-260,520,520);}
 ctx.globalCompositeOperation="lighter";
 for(var b=0;b<bins.length;b++)bins[b].length=0;
-var glow=[],fk=reduce?1:Math.min(1,0.2+(now-t0)/2400),kl=reduce?1:1-Math.exp(-dt*0.006);
+var glow=[],fk=reduce?1:Math.min(1,0.2+(now-t0)/2400);
 for(var i=0;i<N;i++){pt(j0,i,qa);var x=qa[0],y=qa[1],z=qa[2],c=qa[3],fa=qa[4];
 if(f>0){pt(j1,i,qb);var e=reduce?(f<0.5?0:1):ease(clamp((f-dl[i]*0.4)/0.6));
 if(e>=1){x=qb[0];y=qb[1];z=qb[2];c=qb[3];fa=qb[4];}else if(e>0){var bu=Math.sin(e*PI)*0.3;x+=(qb[0]-x)*e+ux[i]*bu;y+=(qb[1]-y)*e+uy[i]*bu;z+=(qb[2]-z)*e+uz[i]*bu;if(e>=0.5)c=qb[3];fa+=(qb[4]-fa)*e;}}
@@ -869,7 +862,6 @@ var k2=reduce?1:1-Math.exp(-dt*0.001*rate[i]*fk);px[i]+=(x-px[i])*k2;py[i]+=(y-p
 var w=reduce?0:0.006;proj(px[i]+Math.sin(t*0.0011+ph[i])*w,py[i]+Math.cos(t*0.0013+ph[i]*1.7)*w,pz[i],pr);var X=pr[0],Y=pr[1],z2=pr[2];
 var dx=X-ptrX,dy=Y-ptrY,d2=dx*dx+dy*dy;if(d2<12100){var dd=Math.sqrt(d2)||1,fr=1-dd/110;fr=fr*fr*34;X+=dx/dd*fr;Y+=dy/dd*fr;}
 var al=(0.18+0.82*clamp((1.2-z2)/2.4))*fa;
-if(hl>=0){lit[i]+=((T.problems.g[i]===hl?1:0)-lit[i])*kl;al*=0.55+lit[i]*0.8;}else lit[i]=0;
 al*=dim;sx[i]=X;sy[i]=Y;sa[i]=al;
 if(al<0.03||X<-20||X>W+20||Y<-20||Y>H+20)continue;
 if(sz[i]>2&&al>0.5&&did!=="proof")glow.push(i);
@@ -897,19 +889,13 @@ for(var q=0;q<tags.length;q++){var tg=tags[q],x=tg.x,y=tg.y,z=tg.z;if(tg.orbit!=
 proj(x,y,z,pr);var X=pr[0],Y=pr[1],vis=1;
 if(tg.off)Y+=tg.off*Rp;else vis=clamp((0.12-pr[2])*3)*clamp((X-(CX-1.02*Rp))/(0.3*Rp));
 vis*=settle;var on=now>=tg.at0&&vis>0.04,left=!tg.off&&X+200>W-24;
-tg.el.classList.toggle("is-left",left);tg.el.classList.toggle("is-lit",(hl>=0&&tg.k===hl)||(tg.hub!=null&&hubs[tg.hub].pulse>0.45));
+tg.el.classList.toggle("is-left",left);tg.el.classList.toggle("is-lit",tg.hub!=null&&hubs[tg.hub].pulse>0.45);
 tg.el.style.transform="translate3d("+X.toFixed(1)+"px,"+Y.toFixed(1)+"px,0)";tg.el.style.opacity=on?(0.3+0.7*vis).toFixed(2):"0";
 if(on&&!tg.off){ctx.strokeStyle=tg.c!=null?PAL[tg.c]+(0.9*vis).toFixed(2)+")":"rgba(210,222,255,"+(0.8*vis).toFixed(2)+")";ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(X,Y,3.5,0,TAU);ctx.stroke();}}}
 function paint(){now=performance.now();draw(0);}
 function loop(ts){raf=0;if(!running)return;var dt=last?Math.min(64,ts-last):16;last=ts;now=ts;draw(dt);raf=requestAnimationFrame(loop);}
 function start(){if(running||reduce||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(loop);}
 function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
-/* How we help: each line lights up with its before and after drawn beside it, in turn, until the visitor points at one.
-   One always shows: the first while no line is lit. */
-var rows=[].slice.call(document.querySelectorAll("#problems .problem")),screens=[].slice.call(document.querySelectorAll("#problems .problem-brief"));
-function mark(k){rows.forEach(function(r,j){r.classList.toggle("is-lit",j===k);});screens.forEach(function(f,j){f.classList.toggle("is-on",j===Math.max(k,0));});}
-rows.forEach(function(r,j){function on(){focus=j;mark(j);if(reduce)paint();}function off(){focus=-1;auto=j;autoAt=now+5200;}
-r.addEventListener("pointerenter",on);r.addEventListener("focusin",on);r.addEventListener("pointerleave",off);r.addEventListener("focusout",off);});
 /* Over the globe the scene stops following the pointer, so an app stays where the visitor is reaching for it. */
 window.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;mx=e.clientX/W*2-1;my=e.clientY/H*2-1;ptrX=e.clientX;ptrY=e.clientY;ptrT=e.target;if(reduce&&!raf)raf=requestAnimationFrame(function(){raf=0;paint();});},{passive:true});
 document.addEventListener("click",function(e){if(e.defaultPrevented||e.button||!live||document.querySelector("dialog[open]")||interactive(e.target))return;var k=hit(e.clientX,e.clientY),w=work[k];if(!w)return;
@@ -973,7 +959,7 @@ function CoverSlide() {
           </div>
         </div>
       </div>
-      <a href="#problems" class="scroll-cue">
+      <a href="#own" class="scroll-cue">
         <span>Scroll</span>
         <i aria-hidden="true" />
       </a>
@@ -981,46 +967,7 @@ function CoverSlide() {
   );
 }
 
-/** Slide 2: how we help, as the client would put it, with a before and after drawn beside each. */
-function ProblemsSlide() {
-  return (
-    <Slide id="problems" class="slide-problems">
-      <div class="wrap slide-body problems-grid">
-        <div class="slide-main">
-          <Kicker id="problems" />
-          <h2>
-            <Words text="Where we save your team time" />
-          </h2>
-          <ul class="problems problems-lines">
-            {HELPS.map((h, j) => (
-              <li class="problem" id={`help-${h.key}`}>
-                <a class="problem-link" href={`/start?type=${h.service}`}>
-                  <span class="problem-group">{String(j + 1).padStart(2, "0")}</span>
-                  <h3 class="problem-title">{h.title}</h3>
-                  <span class="problem-go" aria-hidden="true">
-                    →
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <a class="link-arrow" href="/services#problems">
-            All {PLAYS.length} problems we solve <span aria-hidden="true">→</span>
-          </a>
-        </div>
-        <div class="problem-briefs">
-          {HELPS.map((h, j) => (
-            <div class={`problem-brief${j === 0 ? " is-on" : ""}`} data-for={h.key}>
-              <HelpArt k={h.key} label={`${h.today} ${h.help}`} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </Slide>
-  );
-}
-
-/** Slide 3: owning one platform against renting a stack of per-seat apps, while the scene merges the apps into one. */
+/** Slide 2: owning one platform against renting a stack of per-seat apps, while the scene merges the apps into one. */
 function OwnSlide() {
   return (
     <Slide id="own">
@@ -1058,7 +1005,7 @@ function OwnSlide() {
   );
 }
 
-/** Slide 4: the work, as figures that count up and a home screen of the apps. */
+/** Slide 3: the work, as figures that count up and a home screen of the apps. */
 function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }) {
   const proof = PROOF.filter((p) => portfolioBySlug(p.slug)?.numbers?.includes(p.source));
   return (
@@ -1092,7 +1039,7 @@ function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }
   );
 }
 
-/** Slide 5: how an engagement runs, beside three orbits round one centre. */
+/** Slide 4: how an engagement runs, beside three orbits round one centre. */
 function TeamSlide() {
   return (
     <Slide id="team">
@@ -1120,7 +1067,7 @@ function TeamSlide() {
   );
 }
 
-/** Slide 6: the close, with the site’s small print (the page footer is hidden while the show runs). */
+/** Slide 5: the close, with the site’s small print (the page footer is hidden while the show runs). */
 function CloseSlide({ email, business, owner }: { email: string; business: string; owner: string }) {
   return (
     <Slide id="talk" class="slide-close">
@@ -1187,7 +1134,6 @@ publicRoutes.get("/", (c) => {
     <SiteLayout meta={meta(c, `${s.business_name} — ${s.owner_name}`, s.tagline)} htmlClass="home-dark">
       <div class="show" id="show">
         <CoverSlide />
-        <ProblemsSlide />
         <OwnSlide />
         <ProofSlide email={s.contact_email} bookingUrl={s.booking_url} />
         <TeamSlide />

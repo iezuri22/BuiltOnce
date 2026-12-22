@@ -7,8 +7,7 @@ import type { ProjectType } from "../lib/requirements";
  * names it, because every build is designed around the client and shouldn't read
  * as a copy of another.
  *
- * The home page leads with HELPS: six broad ways we help, from the client's side,
- * each drawing on a few of these plays. Services lists every play by group.
+ * Services lists every play by group.
  * Admin → Marketing → Plays shows all of them, with the signs that a prospect
  * needs one and a pitch line for outreach.
  */
@@ -469,73 +468,6 @@ export const PLAYS: Play[] = [
     fits: "Shops, makers, food businesses, service providers with packages",
     pitch: "Customers could order and pay online any time, not only when someone picks up the phone.",
     keywords: ["online store", "ecommerce", "e-commerce", "shop", "orders", "sell online", "online orders"],
-  },
-];
-
-/** One way we help, as the client would put it: shown on the home page beside a short before and after. */
-export interface Help {
-  key: string;
-  /** What the client gets, as a short phrase. */
-  title: string;
-  /** How, in a few words. */
-  /** Where they are now. */
-  today: string;
-  /** What we do about it. */
-  help: string;
-  /** The project type Start a project opens with. */
-  service: ProjectType;
-  /** The plays it draws on. */
-  plays: string[];
-}
-
-export const HELPS: Help[] = [
-  {
-    key: "audit",
-    title: "Stay ready for an audit",
-    today: "Policies, certifications and training records are spread across folders, inboxes and binders.",
-    help: "We bring them into one place that sends updates, collects sign-offs and reminds people before anything expires.",
-    service: "web_app",
-    plays: ["policies", "reminders", "training"],
-  },
-  {
-    key: "onboard",
-    title: "Bring new people up to speed",
-    today: "Every new hire means the same forms, the same questions and weeks of shadowing.",
-    help: "We set up onboarding and training for each role, so new people learn how you work without pulling others off theirs.",
-    service: "elearning",
-    plays: ["training", "hiring"],
-  },
-  {
-    key: "hours",
-    title: "Get hours back every week",
-    today: "Details get typed into several tools, and paperwork gets chased by email.",
-    help: "We move your forms online and connect your tools, so information is entered once and goes where it’s needed.",
-    service: "automation",
-    plays: ["intake", "connected", "timesheets"],
-  },
-  {
-    key: "numbers",
-    title: "Trust your numbers",
-    today: "Reports are rebuilt by hand from lists that don’t agree.",
-    help: "We clean up your records and build dashboards that keep themselves up to date.",
-    service: "dashboard",
-    plays: ["cleanup", "reporting", "spending"],
-  },
-  {
-    key: "found",
-    title: "Be found and described correctly",
-    today: "Your website, email, listings and AI answers each say something a little different about you.",
-    help: "We bring everything onto one domain and keep the details consistent, so search engines and AI assistants get you right.",
-    service: "website",
-    plays: ["presence"],
-  },
-  {
-    key: "grow",
-    title: "Grow without adding admin",
-    today: "More customers usually means more admin, more subscriptions and more people to manage it all.",
-    help: "We build software around how you already work, so you can take on more without the overhead growing with it.",
-    service: "web_app",
-    plays: ["outgrown", "updates", "booking"],
   },
 ];
 

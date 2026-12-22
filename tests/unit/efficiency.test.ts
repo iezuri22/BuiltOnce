@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HELPS, PLAY_GROUPS, PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
-import { HELP_ART_KEYS } from "../../src/routes/help-art";
+import { PLAY_GROUPS, PLAYS, playByKey, suggestPlay } from "../../src/content/efficiency";
 import { PORTFOLIO } from "../../src/content/portfolio";
 import { templateDraft } from "../../src/lib/marketing";
 import { isProjectType } from "../../src/lib/requirements";
@@ -13,16 +12,8 @@ describe("efficiency plays", () => {
     expect(PLAYS.filter((p) => p.proof).length).toBeGreaterThan(PLAYS.length / 2);
   });
 
-  it("covers every part of the business, and each way we help on the home page draws on real plays", () => {
+  it("covers every part of the business", () => {
     for (const g of PLAY_GROUPS) expect(PLAYS.filter((p) => p.group === g.key).length, g.key).toBeGreaterThanOrEqual(2);
-    expect(HELPS).toHaveLength(6);
-    for (const h of HELPS) {
-      expect(isProjectType(h.service), h.key).toBe(true);
-      expect(h.plays.length, h.key).toBeGreaterThan(0);
-      for (const k of h.plays) expect(playByKey(k), `${h.key}: ${k}`).toBeDefined();
-      expect(h.title.split(" ").length, h.key).toBeLessThanOrEqual(6);
-      expect(HELP_ART_KEYS, `${h.key} has a before and after drawn`).toContain(h.key);
-    }
   });
 
   it("each play names the problem and a project type that fixes it", () => {
@@ -40,7 +31,6 @@ describe("efficiency plays", () => {
 
   it("keys are unique", () => {
     expect(new Set(PLAYS.map((p) => p.key)).size).toBe(PLAYS.length);
-    expect(new Set(HELPS.map((h) => h.key)).size).toBe(HELPS.length);
   });
 
   it("matches a prospect to the most relevant play", () => {
