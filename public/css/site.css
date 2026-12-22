@@ -1193,7 +1193,7 @@ html:has(.app-sheet[open]) {
 }
 
 .problem {
-  scroll-margin-top: 96px;
+  scroll-margin-top: calc(var(--header-h, 73px) + var(--bar-h, 57px) + 20px);
 }
 
 .problem-link {
@@ -1249,17 +1249,88 @@ html:has(.app-sheet[open]) {
 }
 
 /* Services: the full list. Each part of the business on the left, its problems as ruled rows on the right. */
-.group-jump {
-  margin: 0 0 48px;
+.group-bar {
+  position: sticky;
+  top: var(--header-h, 73px);
+  z-index: 20;
+  margin: -24px 0 32px;
+  border-bottom: 1px solid transparent;
+  background: var(--bg);
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.group-bar.is-stuck {
+  border-bottom-color: var(--line);
+  box-shadow: 0 10px 24px -18px rgba(10, 22, 51, 0.35);
+}
+
+.group-bar-row {
+  position: relative;
+  display: flex;
+  gap: 32px;
+}
+
+.group-bar a {
+  flex: none;
+  padding: 17px 0;
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color 0.25s ease;
+}
+
+.group-bar a:hover,
+.group-bar a[aria-current] {
+  color: var(--text);
+}
+
+.group-bar i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--brand);
+  transition:
+    width 0.45s var(--ease),
+    transform 0.45s var(--ease);
 }
 
 .problem-set {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
   gap: 20px 56px;
+  position: relative;
   padding-top: 26px;
   border-top: 1px solid var(--line-2);
-  scroll-margin-top: 84px;
+  scroll-margin-top: calc(var(--header-h, 73px) + var(--bar-h, 57px) + 20px);
+}
+
+/* The rule over the group on screen draws in. */
+.problem-set::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--brand);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.7s var(--ease);
+}
+
+.problem-set.is-now::before {
+  transform: none;
+}
+
+.problem-set-head {
+  position: sticky;
+  top: calc(var(--header-h, 73px) + var(--bar-h, 57px) + 24px);
+  align-self: start;
 }
 
 .problem-set + .problem-set {
@@ -1303,10 +1374,24 @@ html:has(.app-sheet[open]) {
   margin: 0;
   font-size: 1.08rem;
   font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.problems-compact .problem-fix {
+  text-wrap: pretty;
+}
+
+/* Pointing at a row quiets the others in its group. */
+.problems-compact:hover .problem-title {
+  color: var(--muted);
 }
 
 .problems-compact .problem-link:hover .problem-title {
   color: var(--brand);
+}
+
+.problems-compact .problem-link:hover .problem-go {
+  transform: translateX(6px);
 }
 
 .problems-compact .problem-go {
@@ -1324,7 +1409,114 @@ html:has(.app-sheet[open]) {
   margin-top: 28px;
 }
 
+/* Services: each part rises in once as it's reached. */
+.motion .rise {
+  opacity: 0;
+  translate: 0 22px;
+}
+
+.motion .rise.is-in {
+  opacity: 1;
+  translate: none;
+  transition:
+    opacity 0.6s ease calc(var(--d, 0) * 70ms),
+    translate 0.8s var(--ease) calc(var(--d, 0) * 70ms);
+}
+
+.motion .svc .svc-icon path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.motion .svc.is-in .svc-icon path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1.3s ease calc(var(--d, 0) * 70ms + 250ms);
+}
+
+@media print {
+  .motion .rise {
+    opacity: 1;
+    translate: none;
+  }
+}
+
 /* ---------- Own your software ---------- */
+
+/* The slider over the bill: the question, the track and the number. */
+.own-size {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px 32px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.own-size[hidden] {
+  display: none;
+}
+
+.own-size label {
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.own-size-n {
+  min-width: 2.2ch;
+  font-size: 1.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+
+.own-size input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+
+.own-size input:active {
+  cursor: grabbing;
+}
+
+.own-size input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--brand) var(--f, 20%), var(--line-2) var(--f, 20%));
+}
+
+.own-size input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--brand) var(--f, 20%), var(--line-2) var(--f, 20%));
+}
+
+.own-size input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(10, 22, 51, 0.18);
+}
+
+.own-size input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(10, 22, 51, 0.18);
+}
 
 .own {
   display: grid;
@@ -1448,6 +1640,11 @@ html:has(.app-sheet[open]) {
   color: var(--muted);
 }
 
+.own-bill-total strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .own-fee {
   color: var(--muted);
   font-size: 0.85rem;
@@ -1550,6 +1747,20 @@ html:has(.app-sheet[open]) {
 }
 
 @media (max-width: 760px) {
+  .own-size {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+
+  .own-size label {
+    font-size: 1.05rem;
+  }
+
+  .own-size input {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
   .own {
     grid-template-columns: 1fr;
   }
@@ -2867,6 +3078,28 @@ label.check input {
     grid-template-columns: 1fr;
   }
 
+  .problem-set-head {
+    position: static;
+  }
+
+  /* One line that slides sideways, keeping the group on screen in view. */
+  .group-bar-row {
+    --gutter: 40px;
+    gap: 24px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .group-bar-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .group-bar a {
+    padding: 14px 0;
+  }
+
   .problems-compact {
     margin-top: -8px;
   }
@@ -2974,6 +3207,10 @@ label.check input {
 
   .problem-set {
     gap: 12px;
+  }
+
+  .group-bar-row {
+    --gutter: 20px;
   }
 
   .problems-compact .problem-link {
@@ -3200,8 +3437,18 @@ label.check input {
 /* ---------- Inner pages: a shorter band of the hero blue ---------- */
 
 .page-band {
+  position: relative;
+  overflow: hidden;
   padding: 60px 0 68px;
   color: #fff;
+}
+
+.band-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .page-band :focus-visible {
@@ -3209,6 +3456,7 @@ label.check input {
 }
 
 .page-band-grid {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 40px 72px;
@@ -3237,6 +3485,7 @@ label.check input {
 
 .section-first {
   padding-top: 64px;
+  scroll-margin-top: 40px;
 }
 
 /* Work: a row of app icons over the counts. */
@@ -3339,6 +3588,7 @@ label.check input {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #fff;
+  scroll-margin-top: 96px;
 }
 
 .svc-icon {

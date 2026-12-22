@@ -61,7 +61,7 @@ export const PLAYS: Play[] = [
     problem: "Quotes take days to send",
     service: "web_app",
     before: "Estimates rebuilt in Word from scratch and sent days after the visit",
-    after: "Build quotes from your price list and get them signed online",
+    after: "Quotes built from your price list, signed online",
     ai: false,
     signs: [
       "Quotes or estimates built in Word or Excel",
@@ -133,7 +133,7 @@ export const PLAYS: Play[] = [
     problem: "Staff retype paper forms into the computer",
     service: "web_app",
     before: "PDF forms, re-typing and chasing signatures",
-    after: "Customers fill out forms online, straight into your records",
+    after: "Forms filled out online, saved to your records",
     proof: "vitaltouch-ops",
     ai: false,
     signs: [
@@ -243,7 +243,7 @@ export const PLAYS: Play[] = [
     problem: "Schedules get worked out over group text",
     service: "web_app",
     before: "Shifts and coverage worked out in group texts and spreadsheets",
-    after: "One schedule everyone sees, with open shifts flagged early",
+    after: "One schedule for everyone that shows open shifts",
     ai: false,
     signs: ["Shifts planned in spreadsheets or group chats", "Last-minute call-outs leave gaps", "Managers don’t know who’s available"],
     fits: "Home care and healthcare, restaurants, retail, cleaning and field crews",

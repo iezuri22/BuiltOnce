@@ -413,6 +413,29 @@ try {
   await pub.goto(BASE + "/services");
   check((await pub.locator("#problems .problem").count()) === 23 && (await pub.locator(".problem-set").count()) === 7, "services lists every problem we solve, by part of the business");
   check((await pub.locator("#own .own-bill-lines li").count()) === 5, "services also shows owning a platform against renting per-seat apps");
+  const bar = () =>
+    pub.evaluate(() => ({
+      now: document.querySelector(".group-bar a[aria-current]")?.textContent,
+      gap: Math.round(document.querySelector(".group-bar").getBoundingClientRect().top - document.querySelector(".site-header").getBoundingClientRect().bottom),
+    }));
+  await pub.click(".group-bar a[href='#group-money']");
+  await pub.waitForFunction(() => document.querySelector(".group-bar a[aria-current]")?.textContent === "Money", null, { timeout: 5000 }).catch(() => {});
+  const pinned = await bar();
+  check(pinned.now === "Money" && Math.abs(pinned.gap) <= 1, "the parts of the business stay pinned under the header, with the one on screen marked");
+  await pub.evaluate(() => document.getElementById("own").scrollIntoView({ behavior: "instant" }));
+  await pub.waitForTimeout(400);
+  check((await bar()).gap < -20, "the pinned bar leaves with its section");
+  await pub.waitForFunction(() => document.querySelector(".own-size-n")?.textContent === "12", null, { timeout: 5000 }).catch(() => {});
+  await pub.locator("#team-size").fill("30");
+  check(
+    (await pub.locator("[data-total]").innerText()) === "150" && (await pub.locator("[data-seats]").first().innerText()) === "30 seats" && /^30 people/.test(await pub.locator(".own-fee").innerText()),
+    "the team size slider counts the seats on the bill",
+  );
+  for (let y = 0; y < 9000; y += 600) {
+    await pub.evaluate((v) => scrollTo({ top: v, behavior: "instant" }), y);
+    await pub.waitForTimeout(60);
+  }
+  check((await pub.locator(".rise").count()) > 40 && (await pub.locator(".rise:not(.is-in)").count()) === 0, "every part of services shows once it's reached");
   await pub.click("#problem-reporting .problem-link");
   check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
   await pub.goto(BASE + "/work");

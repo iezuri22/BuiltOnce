@@ -201,7 +201,7 @@ const GLYPHS = {
 function Glyph({ d }: { d: string }) {
   return (
     <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-      <path d={d} />
+      <path d={d} pathLength="1" />
     </svg>
   );
 }
@@ -405,9 +405,20 @@ function OwnItSection() {
   );
 }
 
-/** The bill for a stack of rented apps beside the one platform that replaces them. */
+/** The team size the bill opens with; the slider over it changes this. */
+const SEATS = 12;
+
+/** The bill for a stack of rented apps beside the one platform that replaces them. The slider needs SERVICES_JS. */
 function OwnCompare() {
   return (
+    <>
+    <div class="own-size" hidden>
+      <label for="team-size">How many people are on your team?</label>
+      <input id="team-size" type="range" min="1" max="60" value={String(SEATS)} autocomplete="off" />
+      <span class="own-size-n" aria-hidden="true">
+        {SEATS}
+      </span>
+    </div>
     <div class="own">
           <div class="own-rent">
             <p class="own-label">Renting</p>
@@ -421,13 +432,15 @@ function OwnCompare() {
                         <AppGlyph glyph={app.glyph} />
                       </span>
                       <span class="own-name">{app.name}</span>
-                      <span class="own-qty">12 seats</span>
+                      <span class="own-qty" data-seats>
+                        {SEATS} seats
+                      </span>
                     </li>
                   ))}
                 </ul>
                 <p class="own-bill-total">
-                  <span>Renews</span>
-                  <strong>every month</strong>
+                  <span>Seats you pay for every month</span>
+                  <strong data-total>{SEATS * RENTED.length}</strong>
                 </p>
               </div>
             </div>
@@ -441,7 +454,9 @@ function OwnCompare() {
             <div class="own-one">
               <p class="own-one-head">
                 <span>Your platform</span>
-                <span class="own-fee">yours to keep</span>
+                <span class="own-fee">
+                  <span data-people>{SEATS} people</span>, no seat fees
+                </span>
               </p>
               <ul class="own-parts">
                 {RENTED.map((app) => (
@@ -462,6 +477,7 @@ function OwnCompare() {
             </a>
           </div>
     </div>
+    </>
   );
 }
 
@@ -502,9 +518,10 @@ const STEP_GLYPHS = [
 ];
 
 /** Inner pages open on a shorter band of the same blue as the home hero. */
-function PageBand({ eyebrow, title, lead, aside }: { eyebrow: string; title: string; lead: string; aside?: any }) {
+function PageBand({ eyebrow, title, lead, aside, live }: { eyebrow: string; title: string; lead: string; aside?: any; live?: boolean }) {
   return (
     <section class={aside ? "page-band has-aside" : "page-band"}>
+      {live && <canvas class="band-scene" aria-hidden="true" />}
       <div class="wrap page-band-grid">
         <div class="page-band-copy">
           <p class="eyebrow">{eyebrow}</p>
@@ -1120,7 +1137,7 @@ const FIELD_DATA = JSON.stringify({
   work: GLOBE_WORK,
   open: "Click to see the problem it solved",
   apps: RENTED.map((app) => app.name),
-  seat: "12 seats, billed monthly",
+  seat: `${SEATS} seats, billed monthly`,
   globe: "Apps we’ve built",
   globeSub: "Point at any app to see what it does",
   platform: "Your platform",
@@ -1386,6 +1403,74 @@ publicRoutes.get("/process", (c) => {
 
 /* ---------------- Services ---------------- */
 
+/** What moves on Services. The group names stay pinned under the header, with the group on screen underlined; each
+ *  part of the page rises in once as it's reached; the bill counts seats for the team size on its slider; and points
+ *  drift behind the band. Without it everything simply shows. Reduced motion keeps the bar and the slider. */
+const SERVICES_JS = `(function(){
+var root=document.documentElement,reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,seen="IntersectionObserver" in window;
+function all(s,el){return [].slice.call((el||document).querySelectorAll(s));}
+/* The pinned bar. A group is the one on screen once its rule passes just under the bar. */
+(function(){
+var bar=document.querySelector(".group-bar"),header=document.querySelector(".site-header"),row=bar&&bar.querySelector(".group-bar-row");if(!row||!header)return;
+var links=all("a",row),sets=links.map(function(a){return document.getElementById(a.getAttribute("href").slice(1));}),line=row.querySelector("i"),cur=-1,queued=false;
+function under(){var a=links[cur];line.style.width=a.offsetWidth+"px";line.style.transform="translateX("+a.offsetLeft+"px)";}
+function frame(){queued=false;var hh=header.offsetHeight,bh=bar.offsetHeight,k=0;
+bar.classList.toggle("is-stuck",bar.getBoundingClientRect().top<=hh+1);
+sets.forEach(function(s,j){if(s.getBoundingClientRect().top<=hh+bh+64)k=j;});
+if(k===cur)return;cur=k;links.forEach(function(a,j){if(j===k)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current");});
+sets.forEach(function(s,j){s.classList.toggle("is-now",j===k);});under();
+if(row.scrollWidth>row.clientWidth)row.scrollTo({left:links[k].offsetLeft-(row.clientWidth-links[k].offsetWidth)/2,behavior:reduce?"auto":"smooth"});}
+function queue(){if(!queued){queued=true;requestAnimationFrame(frame);}}
+function measure(){root.style.setProperty("--header-h",header.offsetHeight+"px");root.style.setProperty("--bar-h",bar.offsetHeight+"px");frame();under();}
+window.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",measure);window.addEventListener("load",measure);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measure);
+measure();
+})();
+/* The bill, for any size of team. It runs up from one person the first time it comes into view. */
+var runBill=function(){};
+(function(){
+var box=document.querySelector(".own-size");if(!box)return;
+var input=box.querySelector("input"),num=box.querySelector(".own-size-n"),seats=all("[data-seats]"),total=document.querySelector("[data-total]"),people=document.querySelector("[data-people]"),max=+input.max,touched=false;
+function show(n){num.textContent=n;seats.forEach(function(el){el.textContent=n+(n===1?" seat":" seats");});total.textContent=n*seats.length;people.textContent=n+(n===1?" person":" people");input.style.setProperty("--f",((n-1)/(max-1)*100).toFixed(2)+"%");}
+input.addEventListener("input",function(){touched=true;show(+input.value);});
+box.hidden=false;show(+input.value);
+runBill=function(){var end=+input.value,t0=0;if(touched)return;
+function step(ts){if(touched)return;if(!t0)t0=ts;var p=Math.min(1,(ts-t0)/1500),n=Math.max(1,Math.round(end*(1-Math.pow(1-p,3))));input.value=n;show(n);if(p<1)requestAnimationFrame(step);}
+requestAnimationFrame(step);};
+})();
+/* Each part rises in once, in reading order. */
+if(!reduce&&seen){root.classList.add("motion");
+var io=new IntersectionObserver(function(list){list.forEach(function(e){if(!e.isIntersecting)return;io.unobserve(e.target);e.target.classList.add("is-in");if(e.target.classList.contains("own-rent"))runBill();});},{rootMargin:"0px 0px -8% 0px"});
+var add=function(el,d){if(!el)return;el.classList.add("rise");el.style.setProperty("--d",d);io.observe(el);};
+all(".section-head,.two-col > div,.own-size").forEach(function(el){add(el,0);});
+all(".problem-set").forEach(function(s){add(s.querySelector(".problem-set-head"),0);all(".problem",s).forEach(function(el,j){add(el,j+1);});});
+all(".svc").forEach(function(el,j){add(el,j%3);});
+all(".own > *").forEach(function(el,j){add(el,j*2);});
+all(".checks-big > li").forEach(function(el,j){add(el,j);});
+all(".tiers > *").forEach(function(el,j){add(el,j);});}
+/* The band: a field of points rolling away into the distance, which lifts under the pointer. */
+(function(){
+var cv=document.querySelector(".band-scene"),ctx=cv&&cv.getContext&&cv.getContext("2d");if(!ctx)return;
+var band=cv.parentNode,W=0,H=0,dpr=1,COLS=0,ROWS=18,raf=0,near=true,mx=-999,my=-999,lift=0,want=0,COL=["#96afff","#c8d6ff","#4fc4be"];
+function size(){W=band.offsetWidth;H=band.offsetHeight;dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);COLS=Math.round(Math.max(60,Math.min(170,W/8.5)));}
+function draw(t){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);lift+=(want-lift)*0.08;
+for(var r=ROWS-1;r>=0;r--){var z=r/(ROWS-1),p=1/(1+z*1.9),base=H*(1.02-(1-p)*0.98),s=1.1+1.6*p;
+for(var c=0;c<COLS;c++){var u=c/(COLS-1)-0.5,X=W/2+u*W*3*p;if(X<-4||X>W+4)continue;
+var Y=base+(Math.sin(u*11+z*3+t*0.0007)*20+Math.cos(z*8+u*5-t*0.0009)*13)*p;
+if(lift>0.01){var dx=X-mx,dy=Y-my,d=Math.sqrt(dx*dx+dy*dy);if(d<170){var q=1-d/170;Y-=q*q*34*lift;}}
+var k=(c*7+r*5)%13;ctx.globalAlpha=(0.22+0.68*p)*(0.38+0.62*Math.max(0,Math.min(1,X/W*2-0.55)));ctx.fillStyle=COL[k===0?2:k<4?1:0];ctx.fillRect(X-s/2,Y-s/2,s,s);}}
+ctx.globalAlpha=1;}
+function loop(t){raf=0;draw(t);go();}
+function go(){if(!raf&&near&&!reduce&&!document.hidden)raf=requestAnimationFrame(loop);}
+function refit(){size();draw(performance.now());}
+band.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;var b=band.getBoundingClientRect();mx=e.clientX-b.left;my=e.clientY-b.top;want=1;},{passive:true});
+band.addEventListener("pointerleave",function(){want=0;});
+window.addEventListener("resize",refit);document.addEventListener("visibilitychange",go);
+if(seen)new IntersectionObserver(function(l){near=l[l.length-1].isIntersecting;go();}).observe(band);
+refit();go();
+})();
+})();`;
+
 publicRoutes.get("/services", (c) => {
   const s = c.get("settings");
   return c.html(
@@ -1393,6 +1478,7 @@ publicRoutes.get("/services", (c) => {
       meta={meta(c, "Services", "The problems we solve for small teams, and the websites, apps, dashboards, automations and training platforms we build to fix them.")}
     >
       <PageBand
+        live
         eyebrow="Services"
         title="What we fix"
         lead="Start with the problem. We’ll pick the right build for it, and every project gets a dedicated team, a written brief, a timeline and a fixed price per phase."
@@ -1416,13 +1502,18 @@ publicRoutes.get("/services", (c) => {
             title="Every part of the business"
             intro="Pick one you recognize, and we’ll build the fix around how your team works."
           />
-          <nav class="chips chip-filter group-jump" aria-label="Jump to a part of the business">
-            {PLAY_GROUPS.map((g) => (
-              <a class="chip" href={`#group-${g.key}`}>
-                {g.name}
-              </a>
-            ))}
-          </nav>
+        </div>
+        <nav class="group-bar" aria-label="Jump to a part of the business">
+          <div class="wrap">
+            <div class="group-bar-row">
+              {PLAY_GROUPS.map((g) => (
+                <a href={`#group-${g.key}`}>{g.name}</a>
+              ))}
+              <i aria-hidden="true" />
+            </div>
+          </div>
+        </nav>
+        <div class="wrap">
           {PLAY_GROUPS.map((g) => (
             <div class="problem-set" id={`group-${g.key}`}>
               <div class="problem-set-head">
@@ -1481,6 +1572,7 @@ publicRoutes.get("/services", (c) => {
         </div>
       </section>
       <CtaBand />
+      <script>{raw(SERVICES_JS)}</script>
     </SiteLayout>,
   );
 });
