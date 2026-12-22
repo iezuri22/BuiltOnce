@@ -56,6 +56,40 @@
   });
   openNew();
 
+  // On a phone the project's pages slide sideways. Bring the one being read into view.
+  var here = document.querySelector(".project-tabs [aria-current]");
+  if (here) here.parentNode.scrollLeft = here.offsetLeft - (here.parentNode.clientWidth - here.offsetWidth) / 2;
+
+  // A phone screen shown the full width of the page would be enormous.
+  [].forEach.call(document.querySelectorAll(".screen img"), function (img) {
+    var size = function () {
+      if (img.naturalWidth <= 1320 && img.naturalHeight > img.naturalWidth * 1.4) img.parentNode.classList.add("screen-phone");
+    };
+    if (img.complete) size();
+    else img.addEventListener("load", size);
+  });
+
+  // A conversation opens at what's new, or at the end.
+  var chat = document.querySelector(".chat-scroll");
+  if (chat) {
+    var fresh = chat.querySelector(".chat-new");
+    chat.scrollTop = fresh ? fresh.offsetTop - 16 : chat.scrollHeight;
+  }
+
+  // Ctrl or Command with Enter sends a message, and the box grows as it's typed in.
+  [].forEach.call(document.querySelectorAll("textarea[data-send]"), function (box) {
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && box.value.trim()) {
+        e.preventDefault();
+        box.form.requestSubmit();
+      }
+    });
+    box.addEventListener("input", function () {
+      box.style.height = "auto";
+      box.style.height = Math.min(box.scrollHeight + 2, 200) + "px";
+    });
+  });
+
   [].forEach.call(document.querySelectorAll("[data-print]"), function (btn) {
     btn.hidden = false;
     btn.addEventListener("click", function () {

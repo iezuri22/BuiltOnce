@@ -13,6 +13,7 @@ import {
   requestMessages,
 } from "../../lib/portal";
 import { logActivity } from "../../lib/services";
+import { teamUnread } from "../../lib/workspace";
 import { formatDate, nowIso } from "../../lib/util";
 import { AdminLayout, Badge, Empty, Tabs, back } from "../../views/admin-layout";
 
@@ -72,9 +73,9 @@ export function RequestTable({ rows, showClient = true }: { rows: RequestRow[]; 
 requestRoutes.get("/", async (c) => {
   const q = c.req.query("tab");
   const tab = q === "open" || q === "all" ? q : "waiting";
-  const rows = await listRequests(c.env.DB, tab);
+  const [rows, unread] = await Promise.all([listRequests(c.env.DB, tab), teamUnread(c.env.DB)]);
   return c.html(
-    <AdminLayout c={c} title="Requests">
+    <AdminLayout c={c} title="Inbox">
       <Tabs
         base="/admin/requests"
         current={tab}
@@ -84,14 +85,32 @@ requestRoutes.get("/", async (c) => {
           ["all", "All"],
         ]}
       />
+      {tab === "waiting" && unread.length > 0 && (
+        <section class="card">
+          <h2>New messages</h2>
+          <ul class="attention">
+            {unread.map((m) => (
+              <li class="att-request">
+                <a href={`/admin/projects/${m.project_id}?tab=messages`}>
+                  {m.author_name}: {m.body}
+                </a>
+                <span class="muted">
+                  {m.project_name} · {formatDate(m.created_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section class="card">
+        <h2>Requests</h2>
         {rows.length ? (
           <RequestTable rows={rows} />
         ) : (
           <Empty>
             {tab === "waiting"
               ? "Nothing waiting on a reply."
-              : "Clients send requests from their portal: changes, bugs and questions. They show up here."}
+              : "Clients send changes and problems from their portal. They show up here."}
           </Empty>
         )}
       </section>

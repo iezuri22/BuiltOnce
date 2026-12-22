@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { raw } from "hono/html";
 import type { AppEnv } from "../env";
 import { type PortalUser, clientLabel } from "../lib/accounts";
-import { type ActivityItem, type RoadSegment, portalNav, projectName } from "../lib/portal";
+import { type ActivityItem, CLIENT_PROJECT_STATUS, type RoadSegment, portalNav, projectName } from "../lib/portal";
 import type { Phase } from "../lib/types";
 import { addDays, formatDate, todayIso } from "../lib/util";
 import { Head } from "./site";
@@ -14,7 +14,12 @@ export const PORTAL_CSS = "/css/portal.css";
 const ICONS = {
   overview: "M4 13h7V4H4zM13 20h7v-9h-7zM4 20h7v-4H4zM13 8h7V4h-7z",
   projects: "M3.5 6.5h6l2 2.5h9v10h-17z",
-  requests: "M4 5h16v11H9.5L5 20v-4H4zM8.5 9h7M8.5 12h4.5",
+  requests: "M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17",
+  messages: "M4 5h16v11H9.5L5 20v-4H4zM8.5 9h7M8.5 12h4.5",
+  mockup: "M3.5 4.5h17v15h-17zM3.5 15.5l5-5 4.5 4.5 2.5-2.5 5 5M15 8.8h.01",
+  link: "M13.5 4.5h6v6M19.5 4.5l-8.5 8.5M17 14v5.5H4.5V7H10",
+  tutorial: "M3.5 5h17v14h-17zM10.3 9v6l5-3z",
+  file: "M6 3.5h8l4 4v13H6zM14 3.5v4h4",
   billing: "M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8zM9 8h6M9 12h6",
   team: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 4.4a3.4 3.4 0 0 1 0 6.3M18 14.9c2 .7 3.2 2.4 3.5 5.1",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.6-3.7 3.4-5.5 7.5-5.5s6.9 1.8 7.5 5.5",
@@ -72,6 +77,16 @@ export function Pill({ tone, children }: { tone: Tone; children: any }) {
   return <span class={`pill pill-${tone}`}>{children}</span>;
 }
 
+/** A project's status in the client's words. */
+export const ProjectPill = ({ status }: { status: string }) => <Pill tone={projectTone(status)}>{CLIENT_PROJECT_STATUS[status] ?? status}</Pill>;
+
+function projectTone(status: string): Tone {
+  if (status === "active" || status === "maintenance") return "live";
+  if (status === "complete") return "done";
+  if (status === "proposal") return "action";
+  return status === "lost" ? "quiet" : "info";
+}
+
 export function Avatar({ name, team = false }: { name: string; team?: boolean }) {
   return (
     <span class={team ? "avatar avatar-team" : "avatar"} aria-hidden="true">
@@ -104,6 +119,7 @@ export function PortalLogo({ href, label }: { href: string; label: string }) {
 const NAV: [href: string, label: string, icon: IconName][] = [
   ["/portal", "Overview", "overview"],
   ["/portal/projects", "Projects", "projects"],
+  ["/portal/messages", "Messages", "messages"],
   ["/portal/requests", "Requests", "requests"],
   ["/portal/billing", "Billing", "billing"],
   ["/portal/team", "Team", "team"],
@@ -115,8 +131,10 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
   const u = c.get("clientUser") as PortalUser;
   const org = clientLabel(u);
   const path = new URL(c.req.url).pathname.replace(/\/$/, "") || "/";
-  const nav = await portalNav(c.env.DB, u.client_id);
+  const nav = await portalNav(c.env.DB, u);
   const counts: Record<string, [number, string]> = {
+    "/portal/projects": [nav.mockups, nav.mockups === 1 ? "mockup to review" : "mockups to review"],
+    "/portal/messages": [nav.messages, nav.messages === 1 ? "new message" : "new messages"],
     "/portal/requests": [nav.replies, nav.replies === 1 ? "reply waiting" : "replies waiting"],
     "/portal/billing": [nav.due, "to pay or approve"],
   };
@@ -158,7 +176,7 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
               <nav class="side-projects" aria-label="Projects">
                 <p>Projects</p>
                 {nav.projects.slice(0, 6).map((p) => (
-                  <a href={`/portal/projects/${p.id}`} aria-current={path === `/portal/projects/${p.id}` ? "page" : undefined}>
+                  <a href={`/portal/projects/${p.id}`} aria-current={`${path}/`.startsWith(`/portal/projects/${p.id}/`) ? "page" : undefined}>
                     <i class={`dot dot-${p.status}`} aria-hidden="true" />
                     <span>{projectName(p.name, org)}</span>
                   </a>
@@ -325,9 +343,13 @@ const DID: Record<ActivityItem["kind"], IconName> = {
   proposal: "proposal",
   accepted: "check",
   paid: "invoice",
-  client: "requests",
+  client: "messages",
   team: "reply",
   work: "care",
+  brief: "proposal",
+  mockup: "mockup",
+  link: "link",
+  tutorial: "tutorial",
 };
 
 export function History({ items, org }: { items: ActivityItem[]; org: string }) {

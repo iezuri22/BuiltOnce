@@ -52,6 +52,11 @@ export interface Project {
   requirements_json: string | null;
   requirements_source: string | null;
   requirements_updated_at: string | null;
+  /** The requirements as the client sees them, once shared. */
+  shared_requirements_json: string | null;
+  requirements_shared_at: string | null;
+  /** The last client message the team has opened. */
+  team_seen_message: number;
   created_at: string;
   updated_at: string;
 }
@@ -68,6 +73,8 @@ export interface Note {
   kind: string;
   title: string | null;
   body: string;
+  /** When it was shared with the client. Private until then. */
+  shared_at: string | null;
   created_at: string;
 }
 

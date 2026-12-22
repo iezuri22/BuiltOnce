@@ -6,6 +6,7 @@ import { extractRequirementsHeuristic, projectTypes, shortType, typeNames } from
 import { createProject, logActivity, touchProject } from "./services";
 import type { Invoice, MaintenancePlan, Note, Phase, ProjectWithClient, Quote } from "./types";
 import { clampText, formatMoney, nowIso, randomId, randomToken } from "./util";
+import { type ProjectWaiting, waitingByProject } from "./workspace";
 
 /** Project statuses in the words a client would use. */
 export const CLIENT_PROJECT_STATUS: Record<string, string> = {
@@ -214,11 +215,15 @@ export interface ClientProjectView {
   invoices: Invoice[];
   plans: MaintenancePlan[];
   phases: Phase[];
+  /** What they asked for when they started it. */
   intake: Note[];
   requests: RequestRow[];
   /** Phases are shown once a proposal has gone out, not while the plan is still a draft. */
   showPlan: boolean;
 }
+
+/** What the client told us when they started the project. */
+export const intakeNotes = (db: D1Database, projectId: string) => db.prepare("SELECT * FROM notes WHERE project_id = ? AND kind = 'intake' ORDER BY created_at").bind(projectId);
 
 export async function clientProjectView(db: D1Database, project: ProjectWithClient): Promise<ClientProjectView> {
   const [q, i, m, ph, n, r] = await db.batch([
@@ -226,7 +231,7 @@ export async function clientProjectView(db: D1Database, project: ProjectWithClie
     db.prepare("SELECT * FROM invoices WHERE project_id = ? AND status IN ('draft','open','paid') ORDER BY number").bind(project.id),
     db.prepare("SELECT * FROM maintenance_plans WHERE project_id = ? AND status != 'draft' ORDER BY created_at DESC").bind(project.id),
     db.prepare("SELECT * FROM phases WHERE project_id = ? ORDER BY position").bind(project.id),
-    db.prepare("SELECT * FROM notes WHERE project_id = ? AND kind = 'intake' ORDER BY created_at").bind(project.id),
+    intakeNotes(db, project.id),
     db.prepare(`${REQUEST_SELECT} WHERE r.project_id = ? ORDER BY r.updated_at DESC`).bind(project.id),
   ]);
   const quotes = (q.results ?? []) as Quote[];
@@ -298,10 +303,16 @@ export interface PortalNav {
   replies: number;
   /** Invoices, proposals and care plans to pay, approve or start. */
   due: number;
+  /** Messages this person hasn't opened. */
+  messages: number;
+  /** Mockups to review. */
+  mockups: number;
 }
 
 /** What the portal's menu shows on every page. */
-export async function portalNav(db: D1Database, clientId: string): Promise<PortalNav> {
+export async function portalNav(db: D1Database, user: { id: string; client_id: string }): Promise<PortalNav> {
+  const clientId = user.client_id;
+  const waiting = waitingByProject(db, user);
   const [p, r, d] = await db.batch([
     db.prepare("SELECT id, name, status FROM projects WHERE client_id = ? AND status != 'lost' ORDER BY updated_at DESC").bind(clientId),
     db
@@ -319,12 +330,14 @@ export async function portalNav(db: D1Database, clientId: string): Promise<Porta
       .bind(clientId),
   ]);
   const n = (x: D1Result | undefined) => (x?.results?.[0] as { n: number } | undefined)?.n ?? 0;
-  return { projects: (p?.results ?? []) as PortalNav["projects"], replies: n(r), due: n(d) };
+  const total = (rows: ProjectWaiting[], key: "messages" | "mockups") => rows.reduce((sum, w) => sum + w[key], 0);
+  const w = await waiting;
+  return { projects: (p?.results ?? []) as PortalNav["projects"], replies: n(r), due: n(d), messages: total(w, "messages"), mockups: total(w, "mockups") };
 }
 
 export interface ActivityItem {
   at: string;
-  kind: "project" | "proposal" | "accepted" | "paid" | "client" | "team" | "work";
+  kind: "project" | "proposal" | "accepted" | "paid" | "client" | "team" | "work" | "brief" | "mockup" | "link" | "tutorial";
   title: string;
   detail: string;
   href: string;
@@ -335,8 +348,8 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
   const limit = opts.limit ?? 8;
   const mine = opts.projectId ? "p.client_id = ? AND p.id = ?" : "p.client_id = ?";
   const query = (sql: string, tail: string, max = limit) => db.prepare(`${sql} WHERE ${mine} ${tail} LIMIT ${max}`).bind(...(opts.projectId ? [clientId, opts.projectId] : [clientId]));
-  const [p, q, i, m, l] = await db.batch([
-    query("SELECT p.id, p.name, p.created_at FROM projects p", "ORDER BY p.created_at DESC"),
+  const [p, q, i, m, l, w, n, t] = await db.batch([
+    query("SELECT p.id, p.name, p.created_at, p.requirements_shared_at FROM projects p", "ORDER BY p.created_at DESC"),
     query("SELECT q.*, p.name FROM quotes q JOIN projects p ON p.id = q.project_id", "AND q.status IN ('sent','accepted') ORDER BY COALESCE(q.accepted_at, q.sent_at) DESC"),
     query("SELECT i.*, p.name FROM invoices i JOIN projects p ON p.id = i.project_id", "AND i.status = 'paid' ORDER BY i.paid_at DESC"),
     query(
@@ -347,6 +360,14 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
       50,
     ),
     query("SELECT l.*, mp.token, mp.name AS plan, p.name FROM maintenance_logs l JOIN maintenance_plans mp ON mp.id = l.plan_id JOIN projects p ON p.id = mp.project_id", "AND mp.status != 'draft' ORDER BY l.work_date DESC"),
+    query("SELECT w.*, p.name FROM project_items w JOIN projects p ON p.id = w.project_id", "AND w.shared_at IS NOT NULL ORDER BY MAX(w.shared_at, COALESCE(w.answered_at, '')) DESC"),
+    query("SELECT n.id, n.title, n.shared_at, n.project_id, p.name FROM notes n JOIN projects p ON p.id = n.project_id", "AND n.shared_at IS NOT NULL AND n.kind != 'intake' ORDER BY n.shared_at DESC"),
+    // Messages about a mockup or a question are left out: approving a mockup is listed by itself.
+    query(
+      "SELECT t.author, t.author_name, t.created_at, t.project_id, t.project_id AS request_id, p.name FROM project_messages t JOIN projects p ON p.id = t.project_id",
+      "AND t.about IS NULL ORDER BY t.id DESC",
+      50,
+    ),
   ]);
   const rows = (x: D1Result | undefined) => (x?.results ?? []) as any[];
   // A conversation can run to many messages. Keep the latest from each side.
@@ -355,8 +376,12 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
     const side = `${x.request_id} ${x.author}`;
     return !said.has(side) && Boolean(said.add(side));
   };
+  const SHARED: Record<string, [title: string, page: string]> = { mockup: ["Mockup to review", "mockups"], link: ["Product link added", "product"], tutorial: ["Tutorial added", "tutorials"] };
   const items: ActivityItem[] = [
-    ...rows(p).map((x): ActivityItem => ({ at: x.created_at, kind: "project", title: "Project requested", detail: x.name, href: `/portal/projects/${x.id}` })),
+    ...rows(p).flatMap((x): ActivityItem[] => [
+      { at: x.created_at, kind: "project", title: "Project requested", detail: x.name, href: `/portal/projects/${x.id}` },
+      ...(x.requirements_shared_at ? [{ at: x.requirements_shared_at, kind: "brief" as const, title: "Requirements shared", detail: x.name, href: `/portal/projects/${x.id}/requirements` }] : []),
+    ]),
     ...rows(q).flatMap((x): ActivityItem[] => [
       ...(x.sent_at ? [{ at: x.sent_at, kind: "proposal" as const, title: `Proposal ${x.number} sent`, detail: x.name, href: `/p/${x.token}` }] : []),
       ...(x.accepted_at ? [{ at: x.accepted_at, kind: "accepted" as const, title: `${x.accepted_name ?? "You"} accepted the proposal`, detail: x.name, href: `/p/${x.token}` }] : []),
@@ -368,6 +393,16 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
       const team = x.author === "team";
       return { at: x.created_at, kind: team ? "team" : "client", title: team ? "The team replied" : `${x.author_name} ${x.first ? "sent a request" : "replied"}`, detail: x.title, href: `/portal/requests/${x.request_id}` };
     }),
+    ...rows(w).flatMap((x): ActivityItem[] => {
+      const [title, page] = SHARED[x.kind]!;
+      const href = `/portal/projects/${x.project_id}/${page}${x.kind === "link" ? "" : `/${x.id}`}`;
+      return [
+        { at: x.shared_at, kind: x.kind, title: x.kind === "mockup" && x.version > 1 ? "New version to review" : title, detail: x.title, href },
+        ...(x.answered_at ? [{ at: x.answered_at, kind: x.status === "approved" ? ("accepted" as const) : ("client" as const), title: `${x.answered_by} ${x.status === "approved" ? "approved a mockup" : "asked for changes"}`, detail: x.title, href }] : []),
+      ];
+    }),
+    ...rows(n).map((x): ActivityItem => ({ at: x.shared_at, kind: "brief", title: "Notes shared", detail: x.title ?? x.name, href: `/portal/projects/${x.project_id}/requirements#notes` })),
+    ...rows(t).filter(latest).map((x): ActivityItem => ({ at: x.created_at, kind: x.author, title: x.author === "team" ? "The team sent a message" : `${x.author_name} sent a message`, detail: x.name, href: `/portal/projects/${x.project_id}/messages` })),
     ...rows(l).map((x): ActivityItem => ({ at: x.work_date, kind: "work", title: x.description, detail: "Care plan work", href: `/m/${x.token}` })),
   ];
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);

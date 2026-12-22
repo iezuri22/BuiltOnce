@@ -33,6 +33,7 @@ import { emailConfigured, notifyOwner, sendEmail } from "../lib/email";
 import { type SendResult, type SignupDetails, completeSignup, sendSignIn, sendSignupConfirmation } from "../lib/signin";
 import { cleanCode } from "../lib/tokens";
 import { nextMonday } from "../lib/planning";
+import { waitingByProject } from "../lib/workspace";
 import {
   CLIENT_PROJECT_STATUS,
   type ClientOverview,
@@ -53,7 +54,6 @@ import {
   needsReply,
   portalNav,
   projectName,
-  readBrief,
   requestMessages,
   roadmap,
   submitProjectRequest,
@@ -64,9 +64,10 @@ import type { Phase, ProjectWithClient, QuoteSnapshot } from "../lib/types";
 import { addDays, formatDate, formatMoney, isEmail, lines, nowIso, todayIso } from "../lib/util";
 import { BillingLists, billingTotals, invoiceTitle } from "../views/billing-lists";
 import { MOTION_JS } from "../views/motion";
-import { AppLayout, Avatar, Bar, ErrorAlert, Figures, History, Icon, type IconName, PORTAL_CSS, PageTop, Pill, PortalLogo, TimeAxis, TimeSpan, type Tone, When, shortDate } from "../views/portal-ui";
+import { AppLayout, Avatar, Bar, ErrorAlert, Figures, History, Icon, type IconName, PORTAL_CSS, PageTop, Pill, PortalLogo, ProjectPill, TimeAxis, TimeSpan, type Tone, When, shortDate } from "../views/portal-ui";
 import { ProjectFields, formValues } from "../views/project-form";
 import { Head } from "../views/site";
+import { AskedFor, People, ProjectTop, clientFile, loadFrame, messagesPage, workspaceRoutes } from "./client-workspace";
 import { START_CHOICES } from "./public";
 
 /**
@@ -126,8 +127,10 @@ function Page({ c, title, children }: { c: Context<AppEnv>; title: string; child
 
 const WHAT_IS_HERE: [IconName, string][] = [
   ["projects", "Where every project stands, and what comes next"],
+  ["mockup", "Notes, requirements, and mockups to approve"],
+  ["messages", "Messages with the team"],
   ["proposal", "Proposals to approve and invoices to pay"],
-  ["requests", "Changes, questions and answers from the team"],
+  ["tutorial", "The finished product, and how to use it"],
 ];
 
 function AuthLayout({ c, title, children }: { c: Context<AppEnv>; title: string; children: any }) {
@@ -170,19 +173,9 @@ function AuthLayout({ c, title, children }: { c: Context<AppEnv>; title: string;
   );
 }
 
-function projectTone(status: string): Tone {
-  if (status === "active" || status === "maintenance") return "live";
-  if (status === "complete") return "done";
-  if (status === "proposal") return "action";
-  if (status === "lost") return "quiet";
-  return "info";
-}
-
 function requestTone(status: string): Tone {
   return status === "done" ? "done" : status === "declined" ? "quiet" : status === "in_progress" ? "live" : "info";
 }
-
-const ProjectPill = ({ status }: { status: string }) => <Pill tone={projectTone(status)}>{CLIENT_PROJECT_STATUS[status] ?? status}</Pill>;
 
 /* ---------------- Sign in with an emailed link or code ---------------- */
 
@@ -613,17 +606,23 @@ function NextSteps() {
 }
 
 /** The kinds of thing that can wait on a client, one and many. */
-const WAITING: [IconName, string, string][] = [
-  ["invoice", "invoice", "invoices"],
-  ["proposal", "proposal", "proposals"],
-  ["care", "care plan", "care plans"],
-  ["reply", "reply", "replies"],
+const WAITING: [icons: IconName[], one: string, many: string][] = [
+  [["invoice"], "invoice", "invoices"],
+  [["proposal"], "proposal", "proposals"],
+  [["care"], "care plan", "care plans"],
+  [["mockup"], "mockup", "mockups"],
+  [["messages", "reply"], "message", "messages"],
 ];
 
 clientPortalRoutes.get("/", async (c) => {
   const u = me(c);
   const db = c.env.DB;
-  const [ov, requests, activity] = await Promise.all([clientOverview(db, u.client_id), listClientRequests(db, u.client_id), clientActivity(db, u.client_id, { limit: 7 })]);
+  const [ov, requests, activity, inProjects] = await Promise.all([
+    clientOverview(db, u.client_id),
+    listClientRequests(db, u.client_id),
+    clientActivity(db, u.client_id, { limit: 7 }),
+    waitingByProject(db, u),
+  ]);
   const org = clientLabel(u);
   const today = todayIso();
   const projects = withPlans(ov, today).filter((p) => p.status !== "lost");
@@ -658,9 +657,27 @@ clientPortalRoutes.get("/", async (c) => {
       action: m.status === "past_due" ? "Update" : "Start",
       late: m.status === "past_due",
     })),
+    ...inProjects
+      .filter((w) => w.mockups)
+      .map((w) => ({
+        href: `/portal/projects/${w.project_id}/mockups`,
+        icon: "mockup" as const,
+        title: w.mockups === 1 ? `${w.mockup} mockup is ready` : `${w.mockups} mockups are ready`,
+        sub: named(w),
+        action: "Review",
+      })),
+    ...inProjects
+      .filter((w) => w.messages)
+      .map((w) => ({
+        href: `/portal/projects/${w.project_id}/messages`,
+        icon: "messages" as const,
+        title: w.messages === 1 ? "New message from the team" : `${w.messages} new messages from the team`,
+        sub: `${named(w)} · ${w.last_message}`,
+        action: "Read",
+      })),
     ...requests.filter(needsReply).map((r) => ({ href: `/portal/requests/${r.id}`, icon: "reply" as const, title: r.title, sub: `The team replied · ${named(r)}`, action: "Read" })),
   ];
-  const waiting = WAITING.map(([icon, one, many]) => [todos.filter((t) => t.icon === icon).length, one, many] as const)
+  const waiting = WAITING.map(([icons, one, many]) => [todos.filter((t) => icons.includes(t.icon)).length, one, many] as const)
     .filter(([n]) => n)
     .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
     .join(", ");
@@ -746,7 +763,7 @@ clientPortalRoutes.get("/", async (c) => {
             <h2>Requests</h2>
             {requests.length > 0 && <a href="/portal/requests">See all</a>}
           </div>
-          {requests.length ? <RequestList rows={requests.slice(0, 4)} org={org} /> : <p class="card-none">Changes and questions you send us will show here, with our replies.</p>}
+          {requests.length ? <RequestList rows={requests.slice(0, 4)} org={org} /> : <p class="card-none">Changes and problems you send us will show here, with our replies.</p>}
         </section>
         <section class="app-card">
           <h2>Recent activity</h2>
@@ -908,7 +925,6 @@ function Stepper({ status, notes }: { status: string; notes: (string | null | un
 const KIND_CHOICES: [kind: keyof typeof REQUEST_KINDS, label: string][] = [
   ["change", "Change"],
   ["bug", "Problem"],
-  ["question", "Question"],
 ];
 
 function RequestForm({ action, projects, org }: { action: string; projects?: { id: string; name: string }[]; org: string }) {
@@ -979,8 +995,9 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
   const u = me(c);
   const db = c.env.DB;
   const org = clientLabel(u);
-  const project = await getClientProject(db, u.client_id, c.req.param("id"));
-  if (!project) return c.notFound();
+  const frame = await loadFrame(c);
+  if (!frame) return c.notFound();
+  const { project, name } = frame;
   const [view, team, activity] = await Promise.all([
     clientProjectView(db, project),
     listClientUsers(db, u.client_id),
@@ -998,10 +1015,9 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
   const docs = view.quotes.length + view.invoices.length + view.plans.length;
   const err = c.req.query("err") === "request" ? "Please add a subject and a few words of detail." : undefined;
   const done = plan?.segments.filter((s) => s.state === "done").length ?? 0;
-  const name = projectName(project.name, org);
   return c.html(
     <Page c={c} title={name}>
-      <PageTop title={name} crumbs={[["/portal/projects", "Projects"]]} pill={<ProjectPill status={project.status} />}>
+      <ProjectTop frame={frame} tab="">
         {quote?.status === "sent" && (
           <a class="btn" href={`/p/${quote.token}`}>
             Review proposal
@@ -1010,7 +1026,7 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
         <a class="btn btn-ghost" href="#new">
           New request
         </a>
-      </PageTop>
+      </ProjectTop>
       {project.status === "lost" ? (
         <p class="alert alert-info">This project is closed. If anything changes, start a new project or send a request and we'll pick it back up.</p>
       ) : (
@@ -1139,7 +1155,7 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
             {view.requests.length > 0 ? (
               <RequestList rows={view.requests} org={org} showProject={false} />
             ) : (
-              <p class="card-none">Changes and questions you send us will show here, with our replies.</p>
+              <p class="card-none">Changes and problems you send us will show here, with our replies.</p>
             )}
             <details class="req-new" id="new" open={Boolean(err)}>
               <summary>
@@ -1153,67 +1169,24 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
         </div>
 
         <aside class="app-side">
-          {view.intake.map((n) => {
-            const b = readBrief(n.body);
-            return (
-              <section class="app-card brief">
-                <h2>What you asked for</h2>
-                {b.facts.length > 0 && (
-                  <dl>
-                    {b.facts.map(([k, v]) => (
-                      <>
-                        <dt>{k === "What success looks like" ? "Goal" : k}</dt>
-                        <dd>{v}</dd>
-                      </>
-                    ))}
-                  </dl>
-                )}
-                {b.needs.length > 0 && (
-                  <ul>
-                    {b.needs.map((x) => (
-                      <li>{x.replace(/^[^:]{2,24}: /, "")}</li>
-                    ))}
-                  </ul>
-                )}
-                {b.words.map((w) => (
-                  <p class="prewrap">{w}</p>
-                ))}
-              </section>
-            );
-          })}
+          {/* Until the requirements are written up, this is what we're working from. */}
+          {!project.requirements_shared_at && !isBuilt(project.status) && view.intake.map((n) => <AskedFor note={n} />)}
           {activity.length > 0 && (
             <section class="app-card">
               <h2>History</h2>
               <History items={activity} org={org} />
             </section>
           )}
-          <section class="app-card">
-            <div class="card-head">
-              <h2>People</h2>
-              <a href="/portal/team">{u.role === "owner" ? "Invite" : "See all"}</a>
-            </div>
-            <ul class="people">
-              <li>
-                <Avatar name="Built Once" team />
-                <span>
-                  Built Once <small>Project team</small>
-                </span>
-              </li>
-              {team.map((p) => (
-                <li>
-                  <Avatar name={p.name} />
-                  <span>
-                    {p.name} <small>{p.id === u.id ? "You" : org}</small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <People team={team} user={u} org={org} />
         </aside>
       </div>
     </Page>,
   );
 });
+
+clientPortalRoutes.route("/projects", workspaceRoutes);
+clientPortalRoutes.get("/messages", messagesPage);
+clientPortalRoutes.get("/files/:fileId", clientFile);
 
 /* ---------------- Requests ---------------- */
 
@@ -1252,13 +1225,13 @@ clientPortalRoutes.get("/requests", async (c) => {
   const u = me(c);
   const db = c.env.DB;
   const org = clientLabel(u);
-  const [all, nav] = await Promise.all([listClientRequests(db, u.client_id), portalNav(db, u.client_id)]);
+  const [all, nav] = await Promise.all([listClientRequests(db, u.client_id), portalNav(db, u)]);
   const show = SHOW[c.req.query("show") ?? ""] ? c.req.query("show")! : "all";
   const rows = show === "all" ? all : all.filter(SHOW[show]![1]);
   const err = c.req.query("err") === "request" ? "Please pick a project and add a subject and a few words of detail." : undefined;
   return c.html(
     <Page c={c} title="Requests">
-      <PageTop title="Requests" sub="Changes, problems and questions. Everyone on your team can see these." />
+      <PageTop title="Requests" sub="Changes and problems, followed until they're done." />
       <div class="app-grid">
         <section class="app-card app-flush">
           {all.length > 0 && (

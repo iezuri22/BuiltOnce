@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../../env";
 import { AIError, aiConfigured, draftPlanAI, extractRequirementsAI } from "../../lib/ai";
-import { mailtoLink } from "../../lib/email";
+import { emailConfigured, mailtoLink } from "../../lib/email";
 import { draftPlanFromTemplate, nextMonday, priceFor, scheduleTimeline, templateFor } from "../../lib/planning";
 import {
   PROJECT_TYPES,
@@ -59,7 +59,9 @@ import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, ran
 import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
 import { type RequestRow, projectRequests } from "../../lib/portal";
+import { listItems, markTeamSeen, projectMessages, shareRequirements } from "../../lib/workspace";
 import { RequestTable } from "./requests";
+import { type Audience, MessagesTab, MockupsTab, NotifyField, ProductTab, workspaceAdminRoutes } from "./workspace";
 import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 import { proposalPage } from "../portal";
 
@@ -68,6 +70,7 @@ function plural(n: number, word: string): string {
 }
 
 export const projectRoutes = new Hono<AppEnv>();
+projectRoutes.route("/", workspaceAdminRoutes);
 
 type Form = Record<string, string | File | (string | File)[]>;
 const str = (form: Form, key: string, max = 20000): string => {
@@ -347,7 +350,16 @@ projectRoutes.get("/:id", async (c) => {
   const plans = (plansR.results ?? []) as MaintenancePlan[];
   const activity = (activityR.results ?? []) as Activity[];
   const payments = (paymentsR.results ?? []) as Payment[];
-  const [phases, requests, portalUsers] = await Promise.all([getPhases(db, p.id), projectRequests(db, p.id), listClientUsers(db, p.client_id)]);
+  const [phases, requests, portalUsers, items, messages] = await Promise.all([
+    getPhases(db, p.id),
+    projectRequests(db, p.id),
+    listClientUsers(db, p.client_id),
+    listItems(db, p.id),
+    projectMessages(db, p.id),
+  ]);
+  const unread = messages.filter((m) => m.author === "client" && m.id > p.team_seen_message).length;
+  if (tab === "messages" && unread) await markTeamSeen(db, p.id, messages.at(-1)!.id);
+  const audience: Audience = { users: portalUsers, clientId: p.client_id, canEmail: emailConfigured(c.env) };
   const req = parseStoredRequirements(p.requirements_json);
   const rate = effectiveRate(p, s);
   const base = `/admin/projects/${p.id}`;
@@ -358,7 +370,10 @@ projectRoutes.get("/:id", async (c) => {
   const planTotal = phases.reduce((sum, x) => sum + x.price_cents, 0);
 
   let body: any;
-  if (tab === "requirements") body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} />;
+  if (tab === "requirements") body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} />;
+  else if (tab === "messages") body = <MessagesTab p={p} messages={messages} seen={p.team_seen_message} audience={audience} />;
+  else if (tab === "mockups") body = <MockupsTab p={p} items={items} audience={audience} />;
+  else if (tab === "product") body = <ProductTab p={p} items={items} audience={audience} />;
   else if (tab === "plan") body = <PlanTab p={p} phases={phases} rate={rate} ai={ai} hasReq={Boolean(req)} invoices={invoices} />;
   else if (tab === "quote") body = <QuoteTab p={p} quotes={quotes} planTotal={planTotal} phases={phases.length} site={site} ownerName={s.owner_name} />;
   else if (tab === "billing") body = <BillingTab p={p} invoices={invoices} payments={payments} site={site} ownerName={s.owner_name} />;
@@ -385,8 +400,11 @@ projectRoutes.get("/:id", async (c) => {
         current={tab}
         tabs={[
           ["overview", "Overview"],
+          ["messages", unread && tab !== "messages" ? `Messages · ${unread} new` : "Messages", messages.length],
           ["requirements", "Notes & requirements", notes.length],
-          ["plan", "Plan & timeline", phases.length],
+          ["mockups", "Mockups", items.filter((i) => i.kind === "mockup").length],
+          ["product", "Product & tutorials", items.filter((i) => i.kind !== "mockup").length],
+          ["plan", "Plan", phases.length],
           ["quote", "Quote", quotes.filter((q) => q.status !== "void").length],
           ["billing", "Billing", invoices.filter((i) => i.status !== "void").length],
           ["maintenance", "Maintenance", plans.length],
@@ -553,7 +571,51 @@ function ListEdit({ name, label, items, rows = 4, hint }: { name: string; label:
   );
 }
 
-function RequirementsTab({ p, notes, req, ai }: { p: ProjectWithClient; notes: Note[]; req: Requirements | null; ai: boolean }) {
+/** Whether the client can read the brief, and whether what they read is up to date. */
+function BriefSharing({ p, audience }: { p: ProjectWithClient; audience: Audience }) {
+  const action = `/admin/projects/${p.id}/requirements/share`;
+  const current = p.shared_requirements_json === p.requirements_json;
+  return (
+    <div class="sharing">
+      <p>
+        {!p.requirements_shared_at ? (
+          <>
+            <strong>Private.</strong> The client can't see this brief yet.
+          </>
+        ) : current ? (
+          <>
+            <strong>Shared</strong> with the client {formatDate(p.requirements_shared_at)}.
+          </>
+        ) : (
+          <>
+            <strong>Changed since you shared it.</strong> The client still sees the version from {formatDate(p.requirements_shared_at)}.
+          </>
+        )}{" "}
+        Constraints and risks are never shown to them.
+      </p>
+      <div class="inline-actions">
+        {!(p.requirements_shared_at && current) && (
+          <form method="post" action={action} class="stack">
+            <input type="hidden" name="share" value="1" />
+            <NotifyField {...audience} />
+            <button class="btn btn-small" type="submit">
+              {p.requirements_shared_at ? "Share the new version" : "Share with client"}
+            </button>
+          </form>
+        )}
+        {p.requirements_shared_at && (
+          <form method="post" action={action}>
+            <button class="linklike" type="submit">
+              Stop sharing
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient; notes: Note[]; req: Requirements | null; ai: boolean; audience: Audience }) {
   const r = req ?? emptyRequirements();
   return (
     <div class="grid-2 grid-wide-right">
@@ -579,24 +641,40 @@ function RequirementsTab({ p, notes, req, ai }: { p: ProjectWithClient; notes: N
             Notes or transcript
             <textarea name="body" rows={10} required placeholder="Paste anything: bullet notes, a call transcript, an email thread." />
           </label>
+          <label class="check">
+            <input type="checkbox" name="share" value="1" /> Let the client read this note
+          </label>
           <button class="btn" type="submit">
             Save notes
           </button>
         </form>
-        <section class="card">
+        <section class="card" id="notes">
           <h2>Notes ({notes.length})</h2>
           {notes.length ? (
             notes.map((n) => (
               <details class="note" open={notes.length <= 2}>
                 <summary>
-                  <Badge status={n.kind} label={n.kind} /> {n.title || "Untitled"} <span class="muted small">{formatDate(n.created_at)}</span>
+                  <Badge status={n.kind} label={n.kind} /> {n.title || "Untitled"} {n.shared_at && <Badge status="active" label="Shared" />}{" "}
+                  <span class="muted small">{formatDate(n.created_at)}</span>
                 </summary>
                 <div class="note-body">{n.body.trim()}</div>
-                <form method="post" action={`/admin/projects/${p.id}/notes/${n.id}/delete`} data-confirm="Delete this note?">
-                  <button class="linklike danger" type="submit">
-                    Delete note
-                  </button>
-                </form>
+                <div class="note-actions">
+                  {n.kind === "intake" ? (
+                    <span class="muted small">The client wrote this and can always see it.</span>
+                  ) : (
+                    <form method="post" action={`/admin/projects/${p.id}/notes/${n.id}/share`}>
+                      <input type="hidden" name="share" value={n.shared_at ? "" : "1"} />
+                      <button class="linklike" type="submit">
+                        {n.shared_at ? "Stop sharing" : "Share with client"}
+                      </button>
+                    </form>
+                  )}
+                  <form method="post" action={`/admin/projects/${p.id}/notes/${n.id}/delete`} data-confirm="Delete this note?">
+                    <button class="linklike danger" type="submit">
+                      Delete note
+                    </button>
+                  </form>
+                </div>
               </details>
             ))
           ) : (
@@ -615,6 +693,7 @@ function RequirementsTab({ p, notes, req, ai }: { p: ProjectWithClient; notes: N
             </span>
           )}
         </div>
+        {req && <BriefSharing p={p} audience={audience} />}
         <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…">
           {ai ? (
             <button class="btn" name="mode" value="ai" type="submit" disabled={!notes.length}>
@@ -649,7 +728,7 @@ function RequirementsTab({ p, notes, req, ai }: { p: ProjectWithClient; notes: N
           </div>
           <ListEdit name="constraints" label="Constraints" items={r.constraints} rows={3} />
           <ListEdit name="risks" label="Risks" items={r.risks} rows={3} />
-          <ListEdit name="questions" label="Open questions" items={r.questions} rows={4} hint="Ask these before quoting." />
+          <ListEdit name="questions" label="Open questions" items={r.questions} rows={4} hint="The client can answer these in their portal once the brief is shared." />
           <label>
             Best fit
             <select name="suggested_type">
@@ -660,9 +739,14 @@ function RequirementsTab({ p, notes, req, ai }: { p: ProjectWithClient; notes: N
               ))}
             </select>
           </label>
-          <button class="btn" type="submit">
-            Save brief
-          </button>
+          <div class="inline-actions">
+            <button class="btn" type="submit">
+              Save brief
+            </button>
+            <button class="btn btn-ghost" type="submit" name="share" value="1">
+              Save and share
+            </button>
+          </div>
         </form>
       </section>
     </div>
@@ -676,8 +760,8 @@ projectRoutes.post("/:id/notes", async (c) => {
   const body = str(form, "body", 200000);
   if (!body) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, "The note was empty.");
   const kind = ["meeting", "call", "email", "note"].includes(str(form, "kind")) ? str(form, "kind") : "note";
-  await c.env.DB.prepare("INSERT INTO notes (id, project_id, kind, title, body) VALUES (?, ?, ?, ?, ?)")
-    .bind(randomId(), p.id, kind, str(form, "title", 200) || null, body)
+  await c.env.DB.prepare("INSERT INTO notes (id, project_id, kind, title, body, shared_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(randomId(), p.id, kind, str(form, "title", 200) || null, body, form.share === "1" ? nowIso() : null)
     .run();
   if (p.status === "inquiry") await c.env.DB.prepare("UPDATE projects SET status = 'discovery' WHERE id = ?").bind(p.id).run();
   await touchProject(c.env.DB, p.id);
@@ -743,7 +827,9 @@ projectRoutes.post("/:id/requirements", async (c) => {
     suggested_type: isProjectType(type) ? type : "other",
   };
   await saveRequirements(c.env.DB, p.id, req, "manual");
-  return back(c, `/admin/projects/${p.id}?tab=requirements`, "Brief saved.");
+  const share = form.share === "1";
+  if (share) await shareRequirements(c.env.DB, p.id, true);
+  return back(c, `/admin/projects/${p.id}?tab=requirements`, share ? "Brief saved. The client sees this version now." : "Brief saved.");
 });
 
 /* ---------------- Plan & timeline ---------------- */

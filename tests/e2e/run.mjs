@@ -5,7 +5,8 @@
  *
  *   portal sign-up → admin login → meeting notes → Claude brief → Claude plan → phased quote →
  *   client accepts → pays phase 1 by card → phase 2 starts and is paid by Zelle →
- *   maintenance plan → client subscribes → client portal (requests, team invites, email codes) →
+ *   maintenance plan → client subscribes → client portal (requests, notes and requirements, mockups,
+ *   messages, product and tutorials, team invites, email codes) →
  *   billing link for clients without the portal → Stripe webhooks → marketing case study → published
  *
  * Usage: npm run test:e2e   (screenshots land in test-results/e2e/)
@@ -841,6 +842,186 @@ try {
   check(await bills("Care plans").getByText("Manage").isVisible(), "and the care plan");
   await shot(pub, "08b-portal-billing");
 
+  /* ---------- 8b2. Inside a project: notes, requirements, mockups, messages, product, tutorials ---------- */
+  step("Project workspace: what the team shares, and what the client answers");
+  await pub.route(/youtube-nocookie\.com/, (r) => r.fulfill({ contentType: "text/html", body: "<p>video</p>" }));
+  const tabUrl = (tab) => `${projectUrl}?tab=${tab}`;
+  const flash = (text) => admin.locator(".flash", { hasText: text });
+  const dana = (path) => fetch(BASE + path, { headers: { cookie: `bo_client=${portalCookie.value}` }, redirect: "manual" });
+
+  await pub.goto(portalProjectUrl + "/requirements");
+  let reads = await pub.locator("main").innerText();
+  check(/We'll write up what you need/.test(reads) && !/Call with Dana|Cut phone calls/.test(reads), "notes and requirements stay private until they're shared");
+  await admin.goto(tabUrl("requirements"));
+  check(await admin.locator(".sharing", { hasText: "Private." }).isVisible(), "admin sees that the brief is private");
+  await admin.click(".sharing button:has-text('Share with client')");
+  await admin.waitForLoadState();
+  check(await flash("can read the requirements now").isVisible() && /requirements for your project are ready/.test(lastEmail("dana@example.com")?.text ?? ""), "sharing the brief emails the client");
+  const callNote = admin.locator("details.note", { hasText: "Discovery call" }).first();
+  if (!(await callNote.evaluate((d) => d.open))) await callNote.locator("summary").click();
+  await callNote.locator("button:has-text('Share with client')").click();
+  await admin.waitForLoadState();
+  await pub.reload();
+  reads = await pub.locator("main").innerText();
+  check(/Cut phone calls/.test(reads) && /Online booking form/.test(reads) && /Must have/.test(reads), "the client reads the goals and features by priority");
+  check(/Call with Dana/.test(reads), "and the note that was shared");
+  check(!/Data migration from the old|Budget around \$8,000/.test(reads), "risks and constraints are never shown to them");
+  await pub.fill("#questions textarea[name=body]", "Yes, for about a third of them.");
+  await pub.click("#questions button[type=submit]");
+  await pub.waitForURL(/ok=answer/);
+  check(await pub.locator("#questions .pill", { hasText: "Answered" }).isVisible(), "the client answers an open question");
+  await shot(pub, "08b2-requirements");
+
+  await admin.goto(tabUrl("requirements"));
+  await admin.fill("textarea[name=summary]", "Private rewording");
+  await admin.click("button:has-text('Save brief')");
+  await admin.waitForLoadState();
+  await pub.goto(portalProjectUrl + "/requirements");
+  check(!/Private rewording/.test(await pub.locator("main").innerText()) && (await admin.locator(".sharing", { hasText: "Changed since you shared it" }).isVisible()), "edits to the brief wait until they're shared again");
+
+  await admin.goto(tabUrl("mockups"));
+  const addMockup = admin.locator("#add-mockup");
+  await addMockup.locator("input[name=title]").fill("Booking page");
+  await addMockup.locator("input[type=file]").setInputFiles({ name: "page.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)></svg>") });
+  await addMockup.locator("button[value='1']").click();
+  await admin.waitForLoadState();
+  check(await flash("isn't an image or a PDF").isVisible(), "a file that only claims to be a picture is refused");
+  // A large, noisy picture: the browser makes it smaller, and it still takes several database rows.
+  const noisy = await admin.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 2600, height: 1500 });
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(2600, 1500);
+    for (let i = 0; i < img.data.length; i++) img.data[i] = i % 4 === 3 ? 255 : Math.random() * 256;
+    ctx.putImageData(img, 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await addMockup.locator("input[name=title]").fill("Booking page");
+  await addMockup.locator("textarea[name=body]").fill("Check the time windows.");
+  await addMockup.locator("input[type=file]").setInputFiles({ name: "booking.png", mimeType: "image/png", buffer: Buffer.from(noisy, "base64") });
+  await addMockup.locator(".hint", { hasText: /^1 file, / }).waitFor();
+  await addMockup.locator("button[value='1']").click();
+  await admin.locator(".flash-ok").waitFor();
+  check(await flash("Booking page is shared").isVisible() && /Booking page is ready to review/.test(lastEmail("dana@example.com")?.text ?? ""), "a mockup is uploaded, shared and emailed");
+  await addMockup.locator("input[name=title]").fill("Unfinished idea");
+  await addMockup.locator("input[name=url]").fill("figma.com/file/unfinished");
+  await addMockup.locator("button[value='']").click();
+  await admin.waitForLoadState();
+  check(await admin.locator(".item", { hasText: "Unfinished idea" }).getByText("Draft").isVisible(), "a mockup can be kept as a draft");
+  const draftId = (await admin.locator(".item", { hasText: "Unfinished idea" }).locator("form[action$='/share']").getAttribute("action")).split("/").at(-2);
+
+  await pub.goto(BASE + "/portal");
+  check(await pub.locator(".todo", { hasText: "Booking page mockup is ready" }).isVisible(), "the mockup is waiting on the client's overview");
+  await pub.goto(portalProjectUrl + "/mockups");
+  check((await pub.locator(".mock").count()) === 1 && (await pub.locator(".project-tabs", { hasText: "1 to review" }).isVisible()), "the client sees only the mockup that was shared");
+  check((await dana(`/portal/projects/${projectId}/mockups/${draftId}`)).status === 404, "a draft can't be opened by its address");
+  await pub.click(".mock");
+  await pub.waitForURL(/\/mockups\/[^/]+$/);
+  const mockupPath = new URL(pub.url()).pathname;
+  const fileUrl = await pub.locator(".screen").first().getAttribute("href");
+  const file = await dana(fileUrl);
+  const fileBytes = Buffer.from(await file.arrayBuffer());
+  check(file.headers.get("content-type") === "image/jpeg" && fileBytes.length > 900_000 && fileBytes.at(-1) === 0xd9 && /private/.test(file.headers.get("cache-control")), "the picture arrives whole, and only for them");
+  check((await pub.locator(".screen img").first().evaluate((i) => i.decode().then(() => i.naturalWidth))) === 2200, "after being made smaller in the browser");
+  await pub.click("button:has-text('Ask for changes')");
+  check(await pub.locator(".alert-error", { hasText: "Tell us what to change" }).isVisible(), "asking for changes needs a few words");
+  await pub.fill("textarea[name=body]", "Please show evening visits too.");
+  await pub.click("button:has-text('Ask for changes')");
+  await pub.waitForURL(/ok=changes/);
+  check(await pub.locator(".pill", { hasText: "Changes requested" }).isVisible(), "the client asks for changes");
+  await shot(pub, "08b2-mockup");
+
+  await admin.goto(BASE + "/admin");
+  check(await admin.getByText("2 messages from Dana Whitfield").isVisible(), "the dashboard shows the client's answer and comments");
+  await admin.goto(BASE + "/admin/requests");
+  check(await admin.locator("a", { hasText: "Please show evening visits too." }).isVisible(), "so does the inbox");
+  await admin.goto(tabUrl("messages"));
+  check((await admin.locator(".thread-msg", { hasText: "Please show evening visits too." }).locator(".thread-about").innerText()) === "Booking page" && (await admin.locator(".thread-msg", { hasText: "about a third" }).isVisible()), "the conversation says what each one is about");
+  await shot(admin, "08b2-admin-messages");
+  await admin.goto(BASE + "/admin");
+  check((await admin.getByText("messages from Dana Whitfield").count()) === 0, "opening the conversation clears it");
+
+  await admin.goto(tabUrl("mockups"));
+  const booking = admin.locator(".item", { hasText: "Booking page" });
+  await booking.locator(".item-edit summary").click();
+  await booking.locator("input[type=file]").setInputFiles({ name: "booking-2.png", mimeType: "image/png", buffer: await pub.screenshot() });
+  await booking.locator("button:has-text('Save')").click();
+  await admin.locator(".flash-ok").waitFor();
+  check(await flash("New version shared").isVisible() && /new version of Booking page/i.test(lastEmail("dana@example.com")?.text ?? ""), "new files make a new version to review");
+  await shot(admin, "08b2-admin-mockups");
+  check((await dana(fileUrl)).status === 404, "the old version's picture is gone");
+  const stale = await fetch(BASE + mockupPath, {
+    method: "POST",
+    headers: { cookie: `bo_client=${portalCookie.value}`, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: "version=1&answer=approve",
+    redirect: "manual",
+  });
+  check(/err=old/.test(stale.headers.get("location") ?? ""), "approving a version that has been replaced doesn't count");
+  await pub.goto(BASE + mockupPath);
+  check(await pub.getByText("Version 2").isVisible(), "the client sees version 2");
+  await pub.click("button:has-text('Approve')");
+  await pub.waitForURL(/ok=approved/);
+  check(await pub.locator(".review-approved", { hasText: "Dana Whitfield approved this" }).isVisible(), "the client approves it");
+  await admin.goto(tabUrl("mockups"));
+  check(await booking.locator(".badge", { hasText: "Approved" }).isVisible(), "admin sees the approval");
+
+  await admin.goto(tabUrl("messages"));
+  await admin.fill("#write textarea[name=body]", "The booking page is next. Details: https://example.com/plan.");
+  await admin.click("#write button[type=submit]");
+  await admin.waitForLoadState();
+  check(/The booking page is next/.test(lastEmail("dana@example.com")?.text ?? ""), "the team can start a conversation, and it's emailed");
+  await pub.goto(BASE + "/portal");
+  const menu = (label) => pub.locator(".side-nav a", { hasText: label }).innerText();
+  check(/\b1\b/.test(await menu("Messages")) && (await pub.locator(".todo", { hasText: "New message from the team" }).isVisible()), "the menu and overview show a new message");
+  await pub.click(".side-nav a:has-text('Messages')");
+  await pub.waitForURL(/\/projects\/[^/]+\/messages$/);
+  check((await pub.locator(".said-team a").getAttribute("href")) === "https://example.com/plan" && (await pub.locator(".chat-new").isVisible()), "with one project, Messages opens its conversation at what's new");
+  check(!/\b1\b/.test(await menu("Messages")), "reading it clears the count");
+  await pub.fill(".chat-write textarea", "Great, thank you. <b>Really</b>");
+  await pub.press(".chat-write textarea", "Control+Enter");
+  await pub.locator(".said-mine", { hasText: "Great, thank you. <b>Really</b>" }).waitFor();
+  check(true, "the client writes back, and their words stay words");
+  await shot(pub, "08b2-messages");
+
+  await admin.goto(tabUrl("product"));
+  const addLink = admin.locator("#add-link");
+  await addLink.locator("input[name=title]").fill("Booking app");
+  await addLink.locator("input[name=url]").fill("javascript:alert(1)");
+  await addLink.locator("button[value='1']").click();
+  await admin.waitForLoadState();
+  check(await flash("doesn't look right").isVisible(), "only real web addresses are accepted");
+  await addLink.locator("input[name=title]").fill("Booking app");
+  await addLink.locator("input[name=url]").fill("app.brightpath.example");
+  await addLink.locator("button[value='1']").click();
+  await admin.waitForLoadState();
+  const addTutorial = async (title, fields) => {
+    await admin.locator("#add-tutorial input[name=title]").fill(title);
+    for (const [name, value] of Object.entries(fields)) await admin.locator(`#add-tutorial [name=${name}]`).fill(value);
+    await admin.locator("#add-tutorial button[value='1']").click();
+    await admin.waitForLoadState();
+  };
+  await addTutorial("Approve a visit", { body: "Open Visits\nPress Approve" });
+  await addTutorial("Take a booking", { url: "https://youtu.be/dQw4w9WgXcQ", body: "1. Open the calendar\n2. Pick a time\n3. Press Save" });
+  await admin.locator(".item", { hasText: "Take a booking" }).locator("button:has-text('Move up')").click();
+  await admin.waitForLoadState();
+  await shot(admin, "08b2-admin-product");
+  await pub.goto(portalProjectUrl);
+  const openProduct = pub.locator(".app-actions a", { hasText: "Open the product" });
+  check((await openProduct.getAttribute("href")) === "https://app.brightpath.example/" && (await openProduct.getAttribute("rel")) === "noopener", "the project has a button to open the product");
+  await pub.goto(portalProjectUrl + "/product");
+  check((await pub.locator(".lesson strong").allInnerTexts()).join() === "Take a booking,Approve a visit", "tutorials are listed in the order admin chose");
+  await shot(pub, "08b2-product");
+  await pub.click(".lesson");
+  await pub.waitForURL(/\/tutorials\//);
+  check((await pub.locator(".video iframe").getAttribute("src")) === "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" && (await pub.locator(".steps li").count()) === 3, "a tutorial plays its video and numbers its steps");
+  const tutorialPath = new URL(pub.url()).pathname;
+  await admin.locator(".item", { hasText: "Take a booking" }).locator("button:has-text('Stop sharing')").click();
+  await admin.waitForLoadState();
+  check((await dana(tutorialPath)).status === 404, "what's no longer shared can't be opened");
+  const currentFile = /\/portal\/files\/\w+/.exec(await (await dana(mockupPath)).text())[0];
+  check((await dana(currentFile)).status === 200, "the client can still open the approved mockup");
+  await pub.goto(portalProjectUrl);
+  check(await pub.locator(".history", { hasText: "Dana Whitfield approved a mockup" }).isVisible(), "the project's history has it all");
+
   await pub.goto(BASE + "/portal/team");
   await pub.fill("form[action='/portal/team/invite'] input[name=name]", "Sam Ortiz");
   await pub.fill("form[action='/portal/team/invite'] input[name=email]", "sam@example.com");
@@ -863,6 +1044,12 @@ try {
   await sam.goto(portalProjectUrl);
   await shot(sam, "08b-portal-project-mobile");
   check(await sam.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "portal project page fits a phone screen");
+  const wide = [];
+  for (const path of ["/requirements", "/mockups", mockupPath.slice(mockupPath.indexOf("/mockups")), "/messages", "/product"]) {
+    await sam.goto(portalProjectUrl + path);
+    if (await sam.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) wide.push(path);
+  }
+  check(!wide.length, `every page of a project fits a phone screen${wide.length ? `: ${wide}` : ""}`);
   await sam.goto(BASE + "/portal/team");
   check((await sam.locator("form[action='/portal/team/invite']").count()) === 0, "members can't invite people");
   check((await fetch(inviteLink)).status === 410, "an invite link works only once");
@@ -884,6 +1071,15 @@ try {
   check(await outsider.getByText("Your account is ready").isVisible(), "if the confirmation email can't be sent, the account is made anyway");
   check((await outsider.goto(portalProjectUrl)).status() === 404, "another client can't open this project");
   check((await outsider.goto(requestUrl)).status() === 404, "another client can't open this request");
+  const outside = [];
+  for (const path of [...["requirements", "mockups", "messages", "product"].map((x) => `/portal/projects/${projectId}/${x}`), mockupPath, currentFile]) outside.push((await outsider.goto(BASE + path)).status());
+  const leeCookie = (await outCtx.cookies()).find((c) => c.name === "bo_client");
+  for (const path of [`/portal/projects/${projectId}/messages`, mockupPath]) {
+    const r = await fetch(BASE + path, { method: "POST", headers: { cookie: `bo_client=${leeCookie.value}`, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "body=hello&version=2&answer=approve", redirect: "manual" });
+    outside.push(r.status);
+  }
+  check(outside.length === 8 && outside.every((x) => x === 404), "nor its requirements, mockups, files, messages or product");
+  check((await fetch(BASE + currentFile.replace("/portal/", "/admin/"), { redirect: "manual" })).status === 303, "files in admin need the admin sign-in");
   await outsider.goto(BASE + "/portal");
   check((await outsider.locator(".proj-card").count()) === 1, "another client sees only their own project");
   await outCtx.close();

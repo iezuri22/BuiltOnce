@@ -4,6 +4,7 @@ import { scheduleTimeline } from "../../lib/planning";
 import { unconfirmedSignups } from "../../lib/signin";
 import type { Activity, Phase, Project } from "../../lib/types";
 import { addDays, formatDate, formatMoney, todayIso } from "../../lib/util";
+import { teamUnread } from "../../lib/workspace";
 import { AdminLayout, Badge, Empty } from "../../views/admin-layout";
 
 export const dashboardRoutes = new Hono<AppEnv>();
@@ -34,7 +35,8 @@ function RevenueChart({ rows }: { rows: MonthRow[] }) {
   const padB = 28;
   const padT = 12;
   const plotH = H - padB - padT;
-  const max = Math.max(1, ...rows.map((r) => r.projects + r.maint));
+  // With nothing collected yet, the scale runs to $400.
+  const max = Math.max(...rows.map((r) => r.projects + r.maint)) || 40_000;
   const niceMax = (() => {
     const raw = max / 100;
     const mag = 10 ** Math.floor(Math.log10(raw || 1));
@@ -212,6 +214,13 @@ dashboardRoutes.get("/", async (c) => {
     : [];
 
   const attention: { href: string; text: string; meta: string; kind: string }[] = [];
+  for (const m of await teamUnread(db))
+    attention.push({
+      href: `/admin/projects/${m.project_id}?tab=messages`,
+      text: `${m.unread === 1 ? "Message" : `${m.unread} messages`} from ${m.author_name}`,
+      meta: `${m.project_name} · ${formatDate(m.created_at)}`,
+      kind: "request",
+    });
   for (const r of (waitingRequests.results ?? []) as any[])
     attention.push({ href: `/admin/requests/${r.id}`, text: `Reply: ${r.title}`, meta: `${r.project_name} · ${formatDate(r.updated_at)}`, kind: "request" });
   for (const r of (inquiries.results ?? []) as any[])

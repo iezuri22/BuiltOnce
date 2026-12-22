@@ -11,7 +11,16 @@ The public side is the portfolio, services and published case studies. To start 
 5. **Maintenance.** Offer a monthly plan (Care, Grow or Partner) by link. Stripe bills it every month, and the dashboard shows monthly recurring revenue (MRR) and payment problems.
 6. **Marketing.** Draft case studies, articles, LinkedIn and Instagram posts, client emails, referral requests and cold outreach from your real projects. Publish case studies and articles to `/insights`. Track prospects through a simple pipeline with follow-up dates.
 
-**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. **Overview** opens with what's due and what's waiting on them, then a calendar of every project; **Billing** has every invoice, proposal and care plan in one place, including phases still to be billed. Requests (changes, bugs and questions) are threads: they land in **Admin → Requests**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make sign-in links, remove access, and merge duplicate clients.
+**Client portal.** Each client is an organization that can have several people signed in. The first person is the owner and can invite teammates (as owners or members) and remove them. Everyone at the client sees every project: its progress, timeline, proposals, invoices and care plan, plus the requests they've sent. **Overview** opens with what's due and what's waiting on them, then a calendar of every project; **Billing** has every invoice, proposal and care plan in one place, including phases still to be billed. Requests (changes and problems) are threads: they land in **Admin → Inbox**, you reply there, and the client sees the reply in the portal. Admin can also invite people to a client, make sign-in links, remove access, and merge duplicate clients.
+
+**Inside each project.** The client also has the project's requirements and notes, mockups, messages, and the product with its tutorials. You run all of it from the project's tabs in admin:
+
+- **Notes & requirements.** Everything is private until you share it. Sharing the brief gives the client a copy with goals, users, features by priority and integrations; constraints and risks are never shown to them. Later edits stay private until you share again. Open questions can be answered in the portal, and each note has its own share button.
+- **Messages.** One conversation per project between the client's people and the team. New ones show in **Admin → Inbox** and on the dashboard, and the client sees a count in the menu.
+- **Mockups.** Upload images or PDFs (up to 12 files, 8 MB each) or add a design link. The client approves or asks for changes. Uploading new files to a mockup makes a new version to review. Large images are made smaller in the browser before they upload.
+- **Product & tutorials.** Links to a preview or the live product, and tutorials made of a video (YouTube, Loom or Vimeo), numbered steps, screenshots or a PDF.
+
+Anything can be saved as a draft first, and you can stop sharing it at any time. Files are kept in D1, in pieces, and only that client's people and the admin can open them. When Resend is connected, sharing something or sending a message can email the client.
 
 **No passwords.** People sign in with a 6-digit code or a one-time link that we email them (15 minutes, five tries per code, five emails an hour per address). Signing up works the same way: nothing is created until the email is confirmed, and sign-ups that never confirm wait under **Admin → Clients** so you can add them yourself. A confirmed sign-up whose email matches a client you added in admin (with nobody in the portal yet) joins that client, so their invoices and plans are already there. Email sign-in needs Resend (below). Until it's set up, sign-up makes the account straight away and signs that browser in for 30 days, and you make sign-in links in admin to send by hand.
 
@@ -37,8 +46,9 @@ src/
   views/insights.tsx   the check-up, the calculator and the guide cards on /insights
   content/             the words: portfolio, process, check-up, guides, owners, needs
   routes/client-portal.tsx  /portal: email sign-in (codes and links), invites, overview, projects, requests, billing, team, account
+  routes/client-workspace.tsx  a project's requirements and notes, mockups, messages, product and tutorials
   routes/portal.tsx    client links (/p, /i, /m, /b billing page) and the Stripe webhook
-  routes/admin/        dashboard, projects, clients, requests, billing, marketing, settings
+  routes/admin/        dashboard, projects (workspace.tsx: messages, mockups, product), clients, inbox, billing, marketing, settings
   lib/                 auth, portal accounts, sign-in and tokens, AI, Stripe, planning, requirements, services (DB writes)
   content/portfolio.ts portfolio entries (edit this to change the work pages)
 migrations/            D1 schema
@@ -87,7 +97,7 @@ npm test
 npm run test:e2e
 ```
 
-The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude, Stripe and Resend servers (the test reads sign-in codes from the mock inbox). It needs Playwright with Chromium. It walks the whole flow: portal sign-up confirmed by code, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, team invites, access between clients, sign-out, code lockout, sign-in links), billing links and quick invoices for clients without the portal, webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
+The end-to-end run starts its own Worker on port 8790 with a throwaway database and mock Claude, Stripe and Resend servers (the test reads sign-in codes from the mock inbox). It needs Playwright with Chromium. It walks the whole flow: portal sign-up confirmed by code, notes to brief, brief to plan, quote, client accept and pay on a phone-sized screen, a manual Zelle payment, a maintenance subscription, the client portal (requests and replies, shared notes and requirements, mockup review, messages, product links and tutorials, team invites, access between clients, sign-out, code lockout, sign-in links), billing links and quick invoices for clients without the portal, webhooks (including a replayed one), marketing and the dashboard. Screenshots go to `test-results/e2e/`.
 
 ## Deploy to Cloudflare
 
@@ -126,7 +136,7 @@ Optional, add these when you're ready:
 | `ANTHROPIC_API_KEY` | Claude drafting for briefs, plans and marketing |
 | `STRIPE_SECRET_KEY` | Card payments and monthly maintenance billing |
 | `STRIPE_WEBHOOK_SECRET` | Marks invoices and plans paid automatically (see below) |
-| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | Sign-in codes and sign-up confirmation for clients; portal invites and request replies; an email to you on new inquiries, requests, acceptances and payments |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL`, `FROM_EMAIL` | Sign-in codes and sign-up confirmation for clients; portal invites, request replies, messages and anything newly shared; an email to you on new inquiries, requests, acceptances and payments |
 
 **3. Deploy.**
 

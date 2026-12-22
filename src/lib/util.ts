@@ -98,11 +98,24 @@ export function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/** Plain text as safe HTML, with web addresses made into links. Line breaks are left to CSS (white-space: pre-wrap). */
+export function linkify(text: string): string {
+  return text
+    .split(/(https?:\/\/[^\s<>"]+)/)
+    .map((part, i) => {
+      if (i % 2 === 0) return escapeHtml(part);
+      const url = part.replace(/[.,;:!?)\]']+$/, "");
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>${escapeHtml(part.slice(url.length))}`;
+    })
+    .join("");
+}
+
 /**
  * Tiny, safe markdown renderer for content we write ourselves (case studies, articles).
  * Supports headings, paragraphs, bullet lists, bold, italics and links. Escapes everything else.
+ * With `breaks`, each line stays on its own line, as meeting notes are written.
  */
-export function renderMarkdown(md: string): string {
+export function renderMarkdown(md: string, opts: { breaks?: boolean } = {}): string {
   const inline = (s: string) =>
     escapeHtml(s)
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
@@ -112,7 +125,7 @@ export function renderMarkdown(md: string): string {
   let list: string[] | null = null;
   let para: string[] = [];
   const flushPara = () => {
-    if (para.length) out.push(`<p>${inline(para.join(" "))}</p>`);
+    if (para.length) out.push(`<p>${opts.breaks ? para.map(inline).join("<br>") : inline(para.join(" "))}</p>`);
     para = [];
   };
   const flushList = () => {
