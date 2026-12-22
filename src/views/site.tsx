@@ -207,6 +207,7 @@ export function WorkCard({
   shot,
   num,
   hidden,
+  sorts,
 }: {
   item: PortfolioItem;
   headingLevel?: 2 | 3;
@@ -214,16 +215,16 @@ export function WorkCard({
   num?: number;
   /** Left out by the filter on Work, but there for it to bring back. */
   hidden?: boolean;
+  /** What it's sorted by on Work. */
+  sorts?: string[];
 }) {
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
-    <a class="work-card" href={`/work/${item.slug}`} data-type={item.category} hidden={hidden}>
+    <a class="work-card" href={`/work/${item.slug}`} data-for={sorts?.join(" ")} hidden={hidden}>
       <WorkMedia item={item} shot={shot} />
       <div class="work-body">
-        <p class="work-pain">
-          <span>Problem</span> {item.pain}
-        </p>
         <H class="work-title">{item.outcome}</H>
+        <p class="work-now">{item.now}</p>
         <span class="work-meta">
           {num !== undefined && <span class="work-num">{String(num).padStart(2, "0")}</span>}
           {item.name} · {item.category}

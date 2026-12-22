@@ -378,6 +378,7 @@ try {
   check((await pub.locator("#process, .service-rows, .tiers").count()) === 0, "home leaves process, services and plans to their own pages");
   await pub.goto(BASE + "/process");
   check((await pub.locator(".process li").count()) === 5 && (await pub.locator(".hero-card").count()) === 1, "process page shows the steps and an example proposal");
+  check((await pub.locator(".week").count()) === 4 && (await pub.locator(".week-you li").count()) < (await pub.locator(".week-us li").count()), "process shows how little of the client's time it takes");
   check((await pub.locator(".hp-price").count()) === 0 && !/\$\d/.test(await pub.locator(".hero-card").innerText()), "example proposal shows no prices");
   check((await pub.locator(".site-nav a[aria-current=page]").innerText()) === "Process", "nav marks Process as the current page");
   const proposalAt = async (n) => {
@@ -456,26 +457,38 @@ try {
   await pub.click("#costs a[href='/start?type=dashboard']");
   check((await pickedType()) === "dashboard", "a place to start preselects the right project type");
   await pub.goto(BASE + "/work");
-  check((await pub.locator(".work-group-title").allInnerTexts()).join("|") === "For teams and businesses|For everyday life", "work puts business problems first");
-  check((await pub.locator(".work-card .work-pain").count()) === (await pub.locator(".work-card").count()), "every work card names the problem it solved");
+  check((await pub.locator(".work-group-title").allInnerTexts()).join("|") === "For businesses and teams|For everyday life", "work puts business projects first");
+  check((await pub.locator(".work-card .work-now").count()) === (await pub.locator(".work-card").count()), "every work card says what people can do with it");
   await pub.locator(".feature-tab").nth(2).click();
   check(
     (await pub.locator(".feature-panel.is-on").count()) === 1 && (await pub.locator("#feature-2.is-on a").getAttribute("href")) === "/work/war-room" && (await pub.locator(".feature-hold").innerText()).trim() === "Play",
     "picking a featured project shows it and stops the rotation",
   );
-  await pub.locator(".work-filter a", { hasText: "Mobile app" }).click();
-  check((await pub.locator(".work-card:visible").count()) === 4 && pub.url().endsWith("/work?type=Mobile%20app"), "the filter sorts projects in place");
+  await pub.locator(".work-filter a", { hasText: "Win more customers" }).click();
+  check((await pub.locator(".work-card:visible").count()) === 3 && pub.url().endsWith("/work?for=customers"), "choosing a goal sorts the projects in place");
   await pub.goBack();
   await pub.waitForFunction(() => !document.querySelector(".work-card[hidden]"), null, { timeout: 5000 });
   check((await pub.locator(".work-card:visible").count()) === (await pub.locator(".work-card").count()), "Back brings every project back");
-  const filtered = await (await fetch(BASE + "/work?type=Website")).text();
-  check((filtered.match(/class="work-card"/g) ?? []).length - (filtered.match(/class="work-card"[^>]* hidden/g) ?? []).length === 2, "the filter works from its link too");
+  const filtered = await (await fetch(BASE + "/work?for=staff")).text();
+  check((filtered.match(/class="work-card"/g) ?? []).length - (filtered.match(/class="work-card"[^>]* hidden/g) ?? []).length === 2, "a goal works from its link too");
+  await pub.goto(BASE + "/work/vitaltouch-ops");
+  check(!(await pub.locator(".case-how .chips").isVisible()) && !/Next\.js|PostgreSQL/.test(await pub.locator(".case-main").innerText()), "a project reads in plain words, with how it's built folded away");
+  await pub.click(".case-how summary");
+  check(/PostgreSQL/.test(await pub.locator(".case-how").innerText()), "the technical detail is there for anyone who wants it");
   await pub.goto(BASE + "/insights");
+  const startWith = () => pub.locator(".check-view:visible h3").innerText();
+  check((await pub.locator(".check input").count()) === 10 && (await startWith()) === "Your starting point", "the check-up asks ten things and waits for the first tick");
+  for (const name of ["customers-1", "customers-2", "money-1", "staff-1", "time-1", "control-1", "control-2"]) await pub.locator(`.check input[name=${name}]`).check();
+  check((await startWith()) === "Start with getting paid" && (await pub.locator(".check-count").innerText()).replace(/\s+/g, " ") === "7 of 10", "it starts with the part that has the fewest ticks");
+  check((await pub.locator(".check-view:visible a").first().getAttribute("href")) === "/insights/how-to-get-paid-sooner", "and points to the guide for it");
+  for (const name of ["money-2", "staff-2", "time-2"]) await pub.locator(`.check input[name=${name}]`).check();
+  check((await startWith()) === "You’re in good shape", "with everything ticked it says so");
+  check((await pub.locator("#guides .post").count()) >= 6, "insights has a guide for each part of the check-up");
   await pub.locator("#calc-people").fill("16");
   await pub.locator("#calc-hours").fill("5");
   await pub.locator("#calc-rate").fill("30");
   check(/\$124,800/.test(await pub.locator(".calc-total").innerText()) && /4,160\s*hours[\s\S]*520\s*working days[\s\S]*2\s*full-time jobs/.test(await pub.locator(".calc-facts").innerText()), "the calculator works out what a task costs in a year");
-  await pub.getByText("Do you really own your website?").click();
+  await pub.locator("#guides").getByText("Do you really own your website?").click();
   check((await pub.locator("h1").innerText()) === "Do you really own your website?" && (await pub.locator(".prose h3").count()) === 6, "a guide opens and reads as a page");
   // One question to a screen: the answers build the brief beside it.
   await pub.goto(BASE + "/start?type=web_app");

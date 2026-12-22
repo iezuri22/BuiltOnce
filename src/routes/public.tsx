@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
 import { BUSINESSES, isBusiness } from "../content/needs";
-import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
+import { GOALS, PORTFOLIO, PROOF, isGoal, portfolioBySlug } from "../content/portfolio";
+import { STEPS, WORRIES } from "../content/process";
 import { GUIDES, guideBySlug } from "../content/guides";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
@@ -11,8 +12,9 @@ import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../l
 import { isProjectType, projectTypes } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
-import { CostCalculator, PostCard, readingNote } from "../views/insights";
+import { CHECK_JS, CheckUp, CostCalculator, PostCard, readingNote } from "../views/insights";
 import { CALC_JS, MOTION_JS, PROCESS_JS, WORK_JS } from "../views/motion";
+import { ExampleProposal, WeekBoard } from "../views/process";
 import { formValues } from "../views/project-form";
 import { StartQuiz, foldAnswers, type QuizChoice, type QuizStep } from "../views/start-quiz";
 import { DayPlanner, OWNERS_JS, Wants, Worth } from "../views/services";
@@ -89,81 +91,6 @@ const SERVICES = [
     name: "Small jobs",
     gain: "Get a quick repair or update",
   },
-];
-
-/** Each step: what happens, and what the client has at the end of it. */
-const PROCESS = [
-  ["Discovery call", "We talk for 30 minutes about what you need and what gets in the way. Then we write it up for you to check.", "A written brief"],
-  ["Plan and timeline", "We split the project into phases, with dates and what will be ready at the end of each.", "Dates for every phase"],
-  ["Quote by phase", "Each phase has a fixed price. You pay for a phase when it starts.", "A fixed price"],
-  ["Build and launch", "You see progress every week and try the work as we build it. We test it and handle the launch.", "Weekly updates and a preview"],
-  ["Yours to keep", "The finished product is yours. If you want us on call for changes and new features, you can add a monthly plan.", "The code and every login"],
-];
-
-const PHASES = [
-  ["Discovery", "1 wk"],
-  ["Design", "2 wks"],
-  ["Build", "4 wks"],
-  ["Launch", "1 wk"],
-];
-
-type PhaseState = [status: string, cls: "" | "active" | "paid"];
-
-/** How the example proposal reads at each step of the process. PROCESS_JS moves through them. */
-const PROPOSAL_STATES: { chip: string; ok?: boolean; note: string; rows: PhaseState[] }[] = [
-  { chip: "Draft", note: "After the call you have a brief to check and correct.", rows: [["In progress", "active"], ["To plan", ""], ["To plan", ""], ["To plan", ""]] },
-  { chip: "Planned", note: "Every phase now has a length and a date.", rows: [["Done", "paid"], ["Scheduled", ""], ["Scheduled", ""], ["Scheduled", ""]] },
-  { chip: "Accepted", ok: true, note: "Every phase has a fixed price. You pay for each one when it starts.", rows: [["Done", "paid"], ["Starts next", "active"], ["Scheduled", ""], ["Scheduled", ""]] },
-  { chip: "In progress", note: "You can see what’s done and what’s being built.", rows: [["Done", "paid"], ["Done", "paid"], ["In progress", "active"], ["Scheduled", ""]] },
-  { chip: "Complete", ok: true, note: "Finished, launched and handed over to you.", rows: [["Done", "paid"], ["Done", "paid"], ["Done", "paid"], ["Done", "paid"]] },
-];
-
-function ExampleProposal() {
-  // Without scripts it shows a project partway through.
-  const shown = PROPOSAL_STATES[3];
-  const widths = ["12%", "25%", "50%", "13%"];
-  return (
-    <>
-      <div class="hero-card" aria-label="Example of a phased proposal" data-states={JSON.stringify(PROPOSAL_STATES)}>
-        <div class="hero-card-head">
-          <span class="eyebrow">Example project</span>
-          <span class="chip">{shown.chip}</span>
-        </div>
-        <p class="hero-card-title">Client portal and online booking</p>
-        <div class="hero-timeline" aria-hidden="true">
-          {shown.rows.map(([, cls], i) => (
-            <span style={`width:${widths[i]}`} class={cls === "paid" ? "done" : cls} />
-          ))}
-        </div>
-        <ul class="hero-phases">
-          {PHASES.map(([name, dur], i) => (
-            <li>
-              <span class={`dot ${shown.rows[i][1]}`} />
-              <span class="hp-name">{name}</span>
-              <span class="muted hp-dur">{dur}</span>
-              <span class={`hp-status ${shown.rows[i][1]}`}>{shown.rows[i][0]}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p class="plan-note">{shown.note}</p>
-    </>
-  );
-}
-
-/** What a project takes from the client. */
-const NEEDS = [
-  ["A 30-minute call", "Tell us what you need and what slows you down."],
-  ["Quick answers", "We’ll ask when we need a decision or want you to try something."],
-  ["Your approval", "A phase begins once you’ve approved it."],
-];
-
-const QUESTIONS = [
-  ["What if we don’t know exactly what we need?", "Tell us what takes too long or keeps going wrong. We’ll suggest what to fix first and write the brief with you."],
-  ["How long does a project take?", "It depends on the size. A repair can take days and a full system takes weeks. You’ll have dates before work begins."],
-  ["Can you work with the software we already use?", "Usually. We can connect to it, move your records out of it, or replace it."],
-  ["Who owns it when it’s finished?", "You do, including the code, the logins and the information in it."],
-  ["What happens after launch?", "It’s yours to run. If you’d like us to handle changes and new features, you can add a monthly plan and cancel anytime."],
 ];
 
 function TierCards({ showPrices, tiers }: { showPrices: boolean; tiers: AppEnv["Variables"]["settings"]["maintenance_tiers"] }) {
@@ -252,11 +179,11 @@ function AppPreview({ item: p }: { item: (typeof PORTFOLIO)[number] }) {
       {p.shots?.length ? <WorkMedia item={p} eager /> : null}
       <dl class="sheet-facts">
         <div>
-          <dt>Problem</dt>
-          <dd>{p.pain}</dd>
+          <dt>Day to day</dt>
+          <dd>{p.now}</dd>
         </div>
         <div>
-          <dt>What we built</dt>
+          <dt>What it does</dt>
           <dd>
             <ul>
               {p.features.slice(0, 3).map((f) => (
@@ -1020,7 +947,7 @@ function ProofSlide({ email, bookingUrl }: { email: string; bookingUrl: string }
           <h2>
             <Words text="Apps we’ve built" />
           </h2>
-          <p class="lead">Made for agencies, consultants and small teams. Tap an app to see the problem it solved.</p>
+          <p class="lead">Made for agencies, consultants and small teams. Tap an app to see what it does.</p>
           {proof.length > 0 && (
             <ul class="proof" aria-label="By the numbers">
               {proof.map((p) => (
@@ -1122,7 +1049,7 @@ const GLOBE_WORK = PORTFOLIO.filter((p) => p.icon).map((p) => {
 /** What the scene names: the apps on the globe, the rented apps and the team’s roles. */
 const FIELD_DATA = JSON.stringify({
   work: GLOBE_WORK,
-  open: "Click to see the problem it solved",
+  open: "Click to see more",
   apps: RENTED.map((app) => app.name),
   seat: `${SEATS} seats, billed monthly`,
   globe: "Apps we’ve built",
@@ -1152,22 +1079,32 @@ publicRoutes.get("/", (c) => {
 
 /* ---------------- Work ---------------- */
 
+/** What Work can be sorted by: what an owner is after, then the apps people use at home. */
+const WORK_SORTS = [
+  { key: "", label: "Everything", glyph: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+  ...GOALS,
+  { key: "everyday", label: "Apps for everyday life", glyph: "M7 3h10v18H7zM11 18h2" },
+];
+
 publicRoutes.get("/work", (c) => {
-  const categories = [...new Set(PORTFOLIO.map((p) => p.category))];
-  const picked = categories.find((cat) => cat === c.req.query("type"));
-  // The filter leaves cards out rather than dropping them, so it can sort them in place afterwards.
-  const left = (p: (typeof PORTFOLIO)[number]) => Boolean(picked) && p.category !== picked;
+  const want = c.req.query("for");
+  const picked = isGoal(want) || want === "everyday" ? want : "";
+  const sorts = (p: (typeof PORTFOLIO)[number]): string[] => (p.everyday ? ["everyday"] : p.helps);
+  // Sorting leaves cards out rather than dropping them, so it can bring them back in place afterwards.
+  const left = (p: (typeof PORTFOLIO)[number]) => picked !== "" && !sorts(p).includes(picked);
   const groups = [
-    { title: "For teams and businesses", items: PORTFOLIO.filter((p) => !p.everyday) },
+    { title: "For businesses and teams", items: PORTFOLIO.filter((p) => !p.everyday) },
     { title: "For everyday life", items: PORTFOLIO.filter((p) => p.everyday) },
   ].filter((g) => g.items.length > 0);
   return c.html(
-    <SiteLayout meta={meta(c, "Work", "Problems we’ve solved for businesses and teams: the problem, what we built, and the results.")}>
+    <SiteLayout
+      meta={meta(c, "Work", "Ideas for your business from projects we’ve built: hiring, training, follow-ups, reports and websites. Find the one closest to what you need.")}
+    >
       <PageBand
         scene="skyline"
         eyebrow="Work"
-        title="Problems, solved"
-        lead="What was slowing each team down, and what we built to fix it."
+        title="Ideas for your business"
+        lead="See what other teams can do now. Find the one closest to what you need, and we’ll design yours around the way you work."
         foot={
           <div class="band-apps" data-rise="0">
             <AppStats class="band-stats" />
@@ -1184,37 +1121,32 @@ publicRoutes.get("/work", (c) => {
       {!picked && (
         <section class="section section-first">
           <div class="wrap">
-            <SectionHead eyebrow="Featured" title="Selected projects" intro="The problem each one started with, and what we built." />
+            <SectionHead eyebrow="Featured" title="In use right now" intro="Pick one to see what it does for the people who use it." />
             <WorkFeature />
           </div>
         </section>
       )}
       <section class={picked ? "section section-first" : "section section-tint"} id="all">
         <div class="wrap">
-          <SectionHead eyebrow="Portfolio" title="All projects" />
-          {categories.length > 1 && (
-            <nav class="chips chip-filter work-filter" aria-label="Filter by type">
-              <a href="/work" class={picked ? "chip chip-quiet" : "chip"} data-type="" aria-current={picked ? undefined : "page"}>
-                All <small>{PORTFOLIO.length}</small>
+          <SectionHead eyebrow="All projects" title="What would you like to do?" intro="Choose one to see the projects that help with it." />
+          <nav class="day-tabs work-filter" aria-label="Sort projects by what they help with">
+            {WORK_SORTS.map((g) => (
+              <a href={g.key ? `/work?for=${g.key}` : "/work"} data-for={g.key} aria-current={g.key === picked ? "page" : undefined}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={g.glyph} />
+                </svg>
+                <span>
+                  {g.label} <small>{g.key ? PORTFOLIO.filter((p) => sorts(p).includes(g.key)).length : PORTFOLIO.length}</small>
+                </span>
               </a>
-              {categories.map((cat) => (
-                <a
-                  href={`/work?type=${encodeURIComponent(cat)}`}
-                  class={picked === cat ? "chip" : "chip chip-quiet"}
-                  data-type={cat}
-                  aria-current={picked === cat ? "page" : undefined}
-                >
-                  {cat} <small>{PORTFOLIO.filter((p) => p.category === cat).length}</small>
-                </a>
-              ))}
-            </nav>
-          )}
+            ))}
+          </nav>
           {groups.map((g) => (
             <div class="work-group" hidden={g.items.every(left)}>
               <h3 class="work-group-title">{g.title}</h3>
-              <div class="work-grid">
+              <div class="work-grid" data-shown={String(g.items.filter((item) => !left(item)).length)}>
                 {g.items.map((item) => (
-                  <WorkCard item={item} headingLevel={3} hidden={left(item)} />
+                  <WorkCard item={item} headingLevel={3} hidden={left(item)} sorts={sorts(item)} />
                 ))}
               </div>
             </div>
@@ -1234,7 +1166,7 @@ publicRoutes.get("/work/:slug", (c) => {
   const more = PORTFOLIO.filter((p) => p.slug !== item.slug && Boolean(p.everyday) === Boolean(item.everyday)).slice(0, 3);
   const typeGuess = item.category === "Mobile app" ? "mobile_app" : item.category === "Dashboard" ? "dashboard" : item.category === "Website" ? "website" : item.category === "Automation" ? "automation" : item.category === "AI tool" ? "ai_tool" : "web_app";
   return c.html(
-    <SiteLayout meta={meta(c, item.name, clampText(`${item.tagline}. ${item.solution}`, 160), { type: "article" })}>
+    <SiteLayout meta={meta(c, item.name, clampText(`${item.now} ${item.solution}`, 160), { type: "article" })}>
       <article>
         <section class="page-band case-band">
           <div class="band-main">
@@ -1254,7 +1186,7 @@ publicRoutes.get("/work/:slug", (c) => {
                   </span>
                 </p>
                 <h1 class="case-h1">{item.outcome}</h1>
-                <p class="lead">{item.tagline}</p>
+                <p class="lead">{item.now}</p>
               </div>
             </div>
           </div>
@@ -1262,33 +1194,14 @@ publicRoutes.get("/work/:slug", (c) => {
         <section class="wrap case-art" data-rise="0">
           <WorkMedia item={item} eager />
         </section>
-        {item.numbers && item.numbers.length > 0 && (
-          <section class="wrap">
-            <ul class="stats">
-              {item.numbers.map((n) => {
-                const m = n.match(/^([~$]?[\d,.]+\+?)[\s-]+(.+)$/);
-                return m ? (
-                  <li class="stat">
-                    <strong data-count>{m[1]}</strong>
-                    <span>{m[2]}</span>
-                  </li>
-                ) : (
-                  <li class="stat stat-text">
-                    <span>{n}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
         <section class="section section-tight">
           <div class="wrap case-grid">
             <div class="case-main">
-              <h2>The problem</h2>
-              <p>{item.problem}</p>
-              <h2>What we built</h2>
+              <h2>How it works now</h2>
               <p>{item.solution}</p>
-              <h2>Highlights</h2>
+              <h2>What it used to be like</h2>
+              <p>{item.problem}</p>
+              <h2>What’s in it</h2>
               <ul class="checks">
                 {item.features.map((f) => (
                   <li>{f}</li>
@@ -1304,22 +1217,23 @@ publicRoutes.get("/work/:slug", (c) => {
                   ))}
                 </div>
               )}
+              <details class="case-how">
+                <summary>How it’s built</summary>
+                {item.how && <p>{item.how}</p>}
+                <ul class="chips">
+                  {[...(item.numbers ?? []), ...item.stack].map((x) => (
+                    <li class="chip chip-quiet">{x}</li>
+                  ))}
+                </ul>
+              </details>
               {item.note && <p class="case-note muted">{item.note}</p>}
             </div>
             <aside class="case-side">
               <dl>
-                <dt>Built for</dt>
+                <dt>Who uses it</dt>
                 <dd>{item.audience}</dd>
-                <dt>Type</dt>
-                <dd>{item.category}</dd>
-                <dt>Stack</dt>
-                <dd>
-                  <span class="chips">
-                    {item.stack.map((t) => (
-                      <span class="chip chip-quiet">{t}</span>
-                    ))}
-                  </span>
-                </dd>
+                <dt>Status</dt>
+                <dd>{item.status}</dd>
                 {item.live_url && (
                   <>
                     <dt>Live</dt>
@@ -1332,7 +1246,7 @@ publicRoutes.get("/work/:slug", (c) => {
                 )}
               </dl>
               <a href={`/start?type=${typeGuess}`} class="btn btn-block">
-                Have a problem like this?
+                Plan one for your business
               </a>
             </aside>
           </div>
@@ -1341,7 +1255,7 @@ publicRoutes.get("/work/:slug", (c) => {
       {more.length > 0 && (
         <section class="section section-tint">
           <div class="wrap">
-            <SectionHead eyebrow="More work" title="Other projects" />
+            <SectionHead eyebrow="More ideas" title="Other projects" />
             <div class="work-grid work-grid-3">
               {more.map((m) => (
                 <WorkCard item={m} />
@@ -1359,19 +1273,19 @@ publicRoutes.get("/work/:slug", (c) => {
 
 publicRoutes.get("/process", (c) => {
   return c.html(
-    <SiteLayout meta={meta(c, "Process", "How a project runs: a discovery call, a written brief, a plan with dates, a quote by phase, then build, launch and upkeep.")}>
+    <SiteLayout meta={meta(c, "Process", "What a project takes from you: a 30-minute call, a fixed price before work starts, dates you can plan around and a team that handles the rest.")}>
       <PageBand
         scene="order"
         eyebrow="Process"
-        title="How it works"
-        lead="Five steps from first call to launch. You’ll always know what’s next."
+        title="Keep running your business"
+        lead="We’ll handle the project. You’ll know the price and the dates before anything starts."
         foot={
           <ul class="band-facts">
             <li data-rise="0">
-              <strong>One team</strong> on your project from start to finish
+              <strong>30 minutes</strong> for the first call
             </li>
             <li data-rise="1">
-              <strong>2 days</strong> to your brief, plan and quote
+              <strong>2 business days</strong> to your plan and price
             </li>
             <li data-rise="2">
               <strong>Fixed prices</strong> paid as each phase starts
@@ -1379,50 +1293,51 @@ publicRoutes.get("/process", (c) => {
           </ul>
         }
       />
-      <section class="section section-first">
-        <div class="wrap plan-grid">
-          <ol class="process">
-            {PROCESS.map(([title, body, get], i) => (
-              <li>
-                <span class="step-icon" aria-hidden="true">
-                  <Glyph d={STEP_GLYPHS[i] ?? GLYPHS.process} />
-                </span>
-                <div>
-                  <span class="step">Step {i + 1}</span>
-                  <h2 class="h3">{title}</h2>
-                  <p class="muted">{body}</p>
-                  <p class="step-get">
-                    <span>You get</span> {get}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <div class="plan-visual">
-            <ExampleProposal />
+      <section class="section section-first" id="time">
+        <div class="wrap">
+          <SectionHead eyebrow="Your time" title="What we need from you" intro="An example of an eight-week project. Yours will have its own dates." />
+          <WeekBoard />
+        </div>
+      </section>
+      <section class="section section-tint" id="steps">
+        <div class="wrap">
+          <SectionHead eyebrow="Step by step" title="From first call to launch" />
+          <div class="plan-grid">
+            <ol class="process">
+              {STEPS.map(([title, body, get], i) => (
+                <li>
+                  <span class="step-icon" aria-hidden="true">
+                    <Glyph d={STEP_GLYPHS[i] ?? GLYPHS.process} />
+                  </span>
+                  <div>
+                    <span class="step">Step {i + 1}</span>
+                    <h3>{title}</h3>
+                    <p class="muted">{body}</p>
+                    <p class="step-get">
+                      <span>You have</span> {get}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div class="plan-visual">
+              <ExampleProposal />
+            </div>
           </div>
         </div>
       </section>
-      <section class="section section-tint">
-        <div class="wrap">
-          <SectionHead eyebrow="Your part" title="What we need from you" intro="We do the work around your schedule." />
-          <ol class="needs">
-            {NEEDS.map(([title, body]) => (
-              <li>
-                <h3>{title}</h3>
-                <p class="muted">{body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-      <section class="section">
+      <section class="section" id="what-if">
         <div class="wrap faq-grid">
-          <h2 data-rise="0">Common questions</h2>
+          <h2 class="what-if" data-rise="0">
+            What if…
+          </h2>
           <div class="faq">
-            {QUESTIONS.map(([question, answer], i) => (
-              <details name="faq" open={i === 0} data-rise={String(i)}>
-                <summary>{question}</summary>
+            {WORRIES.map(([worry, answer], i) => (
+              <details name="faq" open={i === 0} data-rise={String(Math.min(i, 4))}>
+                <summary>
+                  <span class="sr-only">What if </span>
+                  {worry}
+                </summary>
                 <p>{answer}</p>
               </details>
             ))}
@@ -1438,9 +1353,8 @@ publicRoutes.get("/process", (c) => {
 
 /* ---------------- Services ---------------- */
 
-/** What moves on Services. The group names stay pinned under the header, with the group on screen underlined; each
- *  part of the page rises in once as it's reached (MOTION_JS); and the bill counts seats for the team size on its slider.
- *  Without it everything simply shows. Reduced motion keeps the bar and the slider. */
+/** The bill on Services, which counts seats for the team size on its slider. Without it the example bill stands as it is.
+ *  Reduced motion keeps the slider. */
 const SERVICES_JS = `(function(){
 var root=document.documentElement,reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function all(s,el){return [].slice.call((el||document).querySelectorAll(s));}
@@ -1712,17 +1626,23 @@ publicRoutes.get("/insights", async (c) => {
   ).all<Content>();
   const posts = results ?? [];
   return c.html(
-    <SiteLayout meta={meta(c, "Insights", "Work out what repeated work costs your business, and read short guides on websites, software and automation.")}>
-      <PageBand scene="bars" eyebrow="Insights" title="Practical advice for owners" lead="Find out what repeated work is costing you, and what to do about it." />
-      <section class="section section-first" id="cost">
+    <SiteLayout meta={meta(c, "Insights", "A two-minute check-up for your business, a calculator for what repeated work costs you, and short guides on getting paid, finding customers and keeping staff.")}>
+      <PageBand scene="bars" eyebrow="Insights" title="Find out what to fix first" lead="Take a two-minute check-up, see what repeated work costs you, and pick up a few ideas you can use today." />
+      <section class="section section-first" id="check">
+        <div class="wrap">
+          <SectionHead eyebrow="Check-up" title="How is your business running?" intro="Tick what’s already true for you." />
+          <CheckUp />
+        </div>
+      </section>
+      <section class="section section-tint" id="cost">
         <div class="wrap">
           <SectionHead eyebrow="Calculator" title="What is repeated work costing you?" intro="Think of one task your team does by hand, and set the numbers." />
           <CostCalculator />
         </div>
       </section>
-      <section class="section section-tint" id="guides">
+      <section class="section" id="guides">
         <div class="wrap">
-          <SectionHead eyebrow="Reading" title={posts.length > 0 ? "Case studies and guides" : "Short guides"} intro="Each one takes a couple of minutes." />
+          <SectionHead eyebrow="Reading" title={posts.length > 0 ? "Case studies and guides" : "Short guides"} intro="A couple of minutes each, and you can do most of it yourself." />
           <div class="post-list">
             {posts.map((p) => (
               <PostCard
@@ -1735,12 +1655,13 @@ publicRoutes.get("/insights", async (c) => {
               />
             ))}
             {GUIDES.map((g) => (
-              <PostCard href={`/insights/${g.slug}`} kind="Guide" title={g.title} summary={g.summary} art={g.art} note={readingNote(g.body)} />
+              <PostCard href={`/insights/${g.slug}`} kind={g.topic} title={g.title} summary={g.summary} art={g.art} note={readingNote(g.body)} />
             ))}
           </div>
         </div>
       </section>
       <CtaBand scene="skyline" />
+      <script>{raw(CHECK_JS)}</script>
       <script>{raw(CALC_JS)}</script>
       <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
@@ -1753,7 +1674,7 @@ publicRoutes.get("/insights/:slug", async (c) => {
   const guide = post ? undefined : guideBySlug(slug);
   const page = post
     ? { title: post.title, body: post.body, kind: post.kind === "case_study" ? "Case study" : "Article", note: formatDate(post.published_at, "long"), lead: "" }
-    : guide && { title: guide.title, body: guide.body, kind: "Guide", note: readingNote(guide.body), lead: guide.summary };
+    : guide && { title: guide.title, body: guide.body, kind: guide.topic, note: readingNote(guide.body), lead: guide.summary };
   if (!page) return c.notFound();
   const more = GUIDES.filter((g) => g.slug !== slug).slice(0, 3);
   return c.html(
@@ -1772,7 +1693,7 @@ publicRoutes.get("/insights/:slug", async (c) => {
           <SectionHead eyebrow="Reading" title="More guides" />
           <div class="post-list">
             {more.map((g) => (
-              <PostCard href={`/insights/${g.slug}`} kind="Guide" title={g.title} summary={g.summary} art={g.art} note={readingNote(g.body)} />
+              <PostCard href={`/insights/${g.slug}`} kind={g.topic} title={g.title} summary={g.summary} art={g.art} note={readingNote(g.body)} />
             ))}
           </div>
         </div>

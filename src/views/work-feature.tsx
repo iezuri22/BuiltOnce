@@ -20,8 +20,8 @@ export function WorkFeature() {
           <>
             <h3 class="feature-head">
               <button class="feature-tab" type="button" aria-controls={`feature-${i}`} aria-expanded="true">
-                <span class="feature-pain">{item.pain}</span>
                 <span class="feature-title">{item.outcome}</span>
+                <span class="feature-now">{item.now}</span>
                 <i aria-hidden="true" />
               </button>
             </h3>

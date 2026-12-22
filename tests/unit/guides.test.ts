@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { GUIDES, guideBySlug, readingMinutes } from "../../src/content/guides";
+import { CHECKUP } from "../../src/content/checkup";
 import { portfolioBySlug } from "../../src/content/portfolio";
-import { isProjectType } from "../../src/lib/requirements";
+import { isProjectType, projectTypes } from "../../src/lib/requirements";
 import { FEATURED } from "../../src/views/work-feature";
 
 describe("guides", () => {
@@ -26,6 +27,16 @@ describe("featured projects", () => {
       const item = portfolioBySlug(f.slug);
       expect(item?.numbers, f.slug).toContain(f.source);
       expect(item?.shots?.length, f.slug).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the check-up", () => {
+  it("sends every part of the business to a real guide and a real kind of project", () => {
+    expect(new Set(CHECKUP.map((a) => a.guide)).size).toBe(CHECKUP.length);
+    for (const a of CHECKUP) {
+      expect(guideBySlug(a.guide), a.key).toBeDefined();
+      expect(projectTypes(a.type), a.key).toHaveLength(a.type.split(",").length);
     }
   });
 });

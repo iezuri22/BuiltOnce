@@ -23,11 +23,6 @@ describe("efficiency plays", () => {
     }
   });
 
-  it("every project says what problem it solved", () => {
-    for (const item of PORTFOLIO) expect(item.pain.length, item.slug).toBeGreaterThan(0);
-    expect(PORTFOLIO.some((p) => !p.everyday)).toBe(true);
-  });
-
   it("keys are unique", () => {
     expect(new Set(PLAYS.map((p) => p.key)).size).toBe(PLAYS.length);
   });

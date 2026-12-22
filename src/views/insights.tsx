@@ -1,6 +1,7 @@
-import { readingMinutes } from "../content/guides";
+import { CHECKUP } from "../content/checkup";
+import { type Guide, guideBySlug, readingMinutes } from "../content/guides";
 
-type Art = "rings" | "waves" | "bars";
+type Art = Guide["art"];
 
 /** A cover drawn in dots, in the same language as the scenes on the bands. Drawn on the server; nothing to load. */
 export function DotArt({ kind }: { kind: Art }) {
@@ -19,6 +20,18 @@ export function DotArt({ kind }: { kind: Art }) {
       } else if (kind === "waves") {
         const y = 0.52 + Math.sin(u * 7.5) * 0.2 * (1.1 - u);
         q = Math.max(0, 1 - Math.abs(v - y) * (2.2 + u * 6));
+      } else if (kind === "steps") {
+        const h = 0.14 + 0.13 * Math.floor(u * 6.01);
+        q = 1 - v < h ? (h - (1 - v) < 0.07 ? 1 : 0.3 + 0.36 * ((1 - v) / h)) : 0;
+      } else if (kind === "hills") {
+        const back = 0.4 + 0.2 * Math.sin(u * 6 + 0.6);
+        const front = 0.68 + 0.15 * Math.sin(u * 5 + 3.6);
+        q = v > front ? Math.max(0.42, 1 - (v - front) * 4) : v > back ? Math.max(0.2, 0.72 - (v - back) * 2.4) : 0;
+      } else if (kind === "burst") {
+        const dx = (u - 0.3) * 2;
+        const dy = v - 0.62;
+        const d = Math.hypot(dx, dy);
+        q = d < 0.11 ? 1 : Math.max(0, Math.cos(Math.atan2(dy, dx) * 9)) ** 1.5 * Math.max(0, 1.02 - d * 0.72);
       } else {
         const h = 0.16 + 0.62 * u ** 1.4 + 0.1 * Math.abs(Math.sin(c * 2.3));
         q = c % 3 === 2 ? 0 : 1 - v < h ? 0.35 + 0.65 * ((1 - v) / h) : 0;
@@ -115,3 +128,75 @@ export function CostCalculator() {
     </div>
   );
 }
+
+/** Ten things to tick, two for each part of a business. CHECK_JS says where to start; without it the advice is general. */
+export function CheckUp() {
+  return (
+    <form class="check" autocomplete="off">
+      <div class="check-areas">
+        {CHECKUP.map((a, i) => (
+          <fieldset class="check-area" data-area={a.key} data-rise={String(i)}>
+            <legend>{a.name}</legend>
+            <i class="check-meter" aria-hidden="true" />
+            {a.ticks.map((tick, j) => (
+              <label class="pick">
+                <input type="checkbox" name={`${a.key}-${j + 1}`} />
+                <span class="pick-text">{tick}</span>
+                <i class="pick-mark" />
+              </label>
+            ))}
+          </fieldset>
+        ))}
+      </div>
+      <div class="check-out" aria-live="polite">
+        <p class="check-count" aria-hidden="true" hidden>
+          <strong data-n>0</strong> of {CHECKUP.length * 2}
+        </p>
+        <div class="check-view" data-start="none">
+          <div>
+            <h3>Your starting point</h3>
+            <p>Start with the column that has the fewest ticks.</p>
+          </div>
+        </div>
+        {CHECKUP.map((a) => (
+          <div class="check-view" data-start={a.key} hidden>
+            <div>
+              <h3>Start with {a.start}</h3>
+              <p>{a.why}</p>
+            </div>
+            <div class="check-links">
+              <a href={`/insights/${a.guide}`}>{guideBySlug(a.guide)?.title}</a>
+              <a class="btn" href={`/start?type=${a.type}`}>
+                Get help with this
+              </a>
+            </div>
+          </div>
+        ))}
+        <div class="check-view" data-start="all" hidden>
+          <div>
+            <h3>You’re in good shape</h3>
+            <p>With all of this in place, you’re ready for more customers.</p>
+          </div>
+          <div class="check-links">
+            <a href="/services#worth">See what a few more are worth</a>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+/* No backticks, backslashes or dollar-braces in here: it's inside a template string. */
+export const CHECK_JS = `(function(){
+var box=document.querySelector(".check");if(!box)return;
+function all(s,el){return [].slice.call((el||box).querySelectorAll(s));}
+var areas=all(".check-area"),views=all(".check-view"),num=box.querySelector("[data-n]"),ticks=all("input").length;
+function read(){var total=0,low="",min=9;
+areas.forEach(function(a){var n=all("input:checked",a).length;total+=n;a.style.setProperty("--n",n/2);if(n<min){min=n;low=a.getAttribute("data-area");}});
+var show=total===0?"none":total===ticks?"all":low;
+views.forEach(function(v){v.hidden=v.getAttribute("data-start")!==show;});
+areas.forEach(function(a){a.classList.toggle("is-low",total>0&&a.getAttribute("data-area")===show);});
+num.textContent=total;}
+box.querySelector(".check-count").hidden=false;
+box.addEventListener("change",read);box.addEventListener("submit",function(e){e.preventDefault();});read();
+})();`;

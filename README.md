@@ -33,7 +33,9 @@ src/
   routes/public.tsx    home, /work, /services, /start (portal sign-up), /insights, sitemap
   views/start-quiz.tsx Start a project, one question to a screen
   views/motion.ts      what moves on the inner pages: scenes, reveals, featured work, process, calculator
-  content/guides.ts    the short guides on /insights
+  views/process.tsx    the week-by-week board and the example project on /process
+  views/insights.tsx   the check-up, the calculator and the guide cards on /insights
+  content/             the words: portfolio, process, check-up, guides, owners, needs
   routes/client-portal.tsx  /portal: email sign-in (codes and links), invites, projects, requests, team, account
   routes/portal.tsx    client links (/p, /i, /m, /b billing page) and the Stripe webhook
   routes/admin/        dashboard, projects, clients, requests, billing, marketing, settings
@@ -168,7 +170,7 @@ Create a Resend account, verify `builtonce.org` as a sending domain (it gives yo
 
 ## Portfolio
 
-Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/img/work/`. Numbers on the case pages were counted from each project's repository. Projects built at a day job say so without naming the employer or client. To add a project, add an entry to that file: `pain` is the problem it solved, in a few words, shown first on its work card; `everyday: true` lists it under "For everyday life" instead of with the business work.
+Work pages come from `src/content/portfolio.ts`, and screenshots are in `public/img/work/`. Numbers on the case pages were counted from each project's repository. Projects built at a day job say so without naming the employer or client. To add a project, add an entry to that file: `now` says what someone can do with it, in one plain sentence; `helps` lists the goals it's sorted under on Work; `how` is the technical detail, folded away on its page; `everyday: true` lists it under "For everyday life" instead of with the business work.
 
 ## Home page
 
@@ -211,7 +213,7 @@ Problems and pitches for outreach live in `src/content/efficiency.ts` and show o
 
 **Start a project** (`src/views/start-quiz.tsx`) asks eight questions, one to a screen, and almost all of it is tapped, not typed. They can choose several kinds of project, then their kind of business, and the answers offered next depend on both: `src/content/needs.ts` has the twelve kinds of business and, for each kind of project, answers that suit anybody and the ones a business would expect to see. Each answer adds a floor to the building in the side panel and a line to the client's brief, and optional questions can be skipped. Where only one answer fits, tapping it moves on by itself. Answers are kept for the tab, so a reload loses nothing. `/start?type=website,dashboard&business=restaurant` opens it with those chosen. Without scripts it's an ordinary form that posts the same fields. A project is filed under the first kind they chose, and everything they ticked goes in its first note, its requirements and the email to the team. The portal's New project is still a single form (`src/views/project-form.tsx`).
 
-**Inner pages.** Each opens on a short band with its own scene drawn in points (`MOTION_JS` in `src/views/motion.ts`), and its parts rise in as they're reached. **Work** rotates four featured projects (`src/views/work-feature.tsx`) until someone picks one or pauses, and its filter sorts the projects in place; `/work?type=…` gives the same view as a link. On **Process** an example project keeps up with the step being read. **Insights** has a calculator for what a repeated task costs in a year, then anything published from admin, then the guides in `src/content/guides.ts`. All of it works without scripts, and reduced motion gets still pages.
+**Inner pages.** Each opens on a short band with its own scene drawn in points (`MOTION_JS` in `src/views/motion.ts`), and its parts rise in as they're reached. **Work** is written as ideas for the reader's business. It rotates four featured projects (`src/views/work-feature.tsx`) until someone picks one or pauses, then sorts everything by what an owner wants to do (`GOALS` in `src/content/portfolio.ts`); `/work?for=customers` gives the same view as a link. Each project page says how it works now and what it used to be like, with the technical detail folded away under How it's built. **Process** (`src/content/process.ts`) shows the client's few tasks above everything we do in the same eight weeks, then the steps with an example project that keeps up, then answers to what owners worry about. **Insights** opens with a check-up (`src/content/checkup.ts`): ten things to tick, and the part of the business with the fewest ticks is where to start, with a guide and a link to Start a project. Nothing ticked is stored or sent. After that come a calculator for what a repeated task costs in a year, anything published from admin, and the guides in `src/content/guides.ts`. All of it works without scripts, and reduced motion gets still pages.
 
 On Services the bill has a slider for the size of the team and counts the seats that would be billed (`SERVICES_JS` in `src/routes/public.tsx`). The day and the customer sliders run on `OWNERS_JS` in `src/views/services.tsx`. Without JavaScript the kinds of business are ordinary links and the examples stand as they are, and reduced motion drops the animation.
 
