@@ -1,4 +1,5 @@
 // Attachments: makes large pictures smaller before they're sent, lists what's chosen, and takes pasted and dropped files.
+// Mockups: comments pinned to a spot. Pictures: full size, over the page.
 // Every form works without it.
 (function () {
   var MAX = 8 * 1024 * 1024;
@@ -66,6 +67,110 @@
         hold(input.form, false);
       });
     });
+  });
+
+  // A phone screen shown the full width of the page would be enormous.
+  [].forEach.call(document.querySelectorAll(".screen img"), function (img) {
+    var size = function () {
+      if (img.naturalWidth <= 1320 && img.naturalHeight > img.naturalWidth * 1.4) img.closest(".screen").classList.add("screen-phone");
+    };
+    if (img.complete) size();
+    else img.addEventListener("load", size);
+  });
+
+  // A click on a mockup leaves a comment on that spot.
+  var pinForm = document.getElementById("pin-form");
+  if (pinForm) {
+    document.body.classList.add("can-pin");
+    var open = null;
+    var shut = function () {
+      if (open)
+        [].forEach.call(open.querySelectorAll(".pin-form, .pin-new"), function (el) {
+          el.remove();
+        });
+      open = null;
+    };
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-pin-cancel]")) return shut();
+      if (!e.target.matches("[data-pin-file] > img")) return;
+      var on = e.target.parentNode;
+      var words = open && open.querySelector("textarea").value.trim();
+      if (words && !window.confirm("Drop the comment you're writing?")) return;
+      shut();
+      open = on;
+      var box = e.target.getBoundingClientRect();
+      var x = (e.clientX - box.left) / box.width;
+      var y = (e.clientY - box.top) / box.height;
+      var form = pinForm.content.firstElementChild.cloneNode(true);
+      form.elements.pin_file.value = on.getAttribute("data-pin-file");
+      form.elements.pin_x.value = x.toFixed(4);
+      form.elements.pin_y.value = y.toFixed(4);
+      var pin = document.createElement("span");
+      pin.className = "pin pin-new is-here";
+      pin.textContent = "+";
+      pin.style.left = x * 100 + "%";
+      pin.style.top = y * 100 + "%";
+      on.appendChild(pin);
+      on.appendChild(form);
+      // Beside the spot, and always inside the screen.
+      form.style.left = Math.max(0, Math.min(x * box.width + 34, box.width - form.offsetWidth - 8)) + "px";
+      form.style.top = y * box.height + 10 + "px";
+      form.querySelector("textarea").focus({ preventScroll: true });
+      form.scrollIntoView({ block: "nearest" });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (!open) return;
+      if (e.key === "Escape" && !open.querySelector("textarea").value.trim()) shut();
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.closest(".pin-form")) open.querySelector("form").requestSubmit();
+    });
+  }
+
+  // Pictures open over the page, with the others beside them a key press away.
+  var viewer, shots, at;
+  function build() {
+    viewer = document.createElement("dialog");
+    viewer.className = "viewer";
+    viewer.setAttribute("aria-label", "Picture");
+    viewer.innerHTML =
+      '<div class="viewer-top"><span aria-live="polite"></span><button type="button" data-go="-1" aria-label="Previous">←</button><button type="button" data-go="1" aria-label="Next">→</button>' +
+      '<a target="_blank" rel="noopener">Open in a tab</a><button type="button" data-close aria-label="Close">×</button></div><div class="viewer-on" tabindex="0"><img alt=""></div>';
+    document.body.appendChild(viewer);
+    viewer.addEventListener("click", function (e) {
+      var go = e.target.closest("[data-go]");
+      if (go) show(at + Number(go.getAttribute("data-go")));
+      else if (e.target.closest("[data-close]") || !e.target.closest("img, .viewer-top")) viewer.close();
+    });
+    viewer.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") show(at - 1);
+      if (e.key === "ArrowRight") show(at + 1);
+    });
+  }
+  function show(i) {
+    if (!shots[i]) return;
+    at = i;
+    var link = shots[i];
+    var img = link.querySelector("img") || link.closest("figure").querySelector("img");
+    viewer.querySelector("img").src = link.href;
+    viewer.querySelector("img").alt = img.alt;
+    var name = img.alt || link.title;
+    // A mockup's screens already say which one it is.
+    var place = shots.length > 1 && !/ of \d+$/.test(name) ? i + 1 + " of " + shots.length : "";
+    viewer.querySelector("span").textContent = [name, place].filter(Boolean).join(", ");
+    viewer.querySelector("a").href = link.href;
+    viewer.querySelector('[data-go="-1"]').disabled = i === 0;
+    viewer.querySelector('[data-go="1"]').disabled = i === shots.length - 1;
+    viewer.querySelector(".viewer-on").scrollTop = 0;
+  }
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("a[data-view]");
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || !window.HTMLDialogElement) return;
+    e.preventDefault();
+    if (!viewer) build();
+    var group = link.closest(".attached-images, .screens, .tutorial") || link.parentNode;
+    shots = [].slice.call(group.querySelectorAll("a[data-view]"));
+    show(shots.indexOf(link));
+    viewer.showModal();
+    viewer.querySelector(".viewer-on").focus();
   });
 
   // Comments and messages: files add up as they're picked, pasted or dropped, and each can be taken out again.

@@ -2,11 +2,13 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "./email";
 import { scheduleTimeline, type ScheduledPhase, type TimelinePhase } from "./planning";
-import { extractRequirementsHeuristic, projectTypes, shortType, typeNames } from "./requirements";
+import { extractRequirementsHeuristic, parseStoredRequirements, projectTypes, shortType, typeNames } from "./requirements";
 import { createProject, logActivity, touchProject } from "./services";
 import type { Invoice, MaintenancePlan, Note, Phase, ProjectWithClient, Quote } from "./types";
 import { clampText, formatMoney, nowIso, randomId, randomToken } from "./util";
-import { type ProjectWaiting, waitingByProject } from "./workspace";
+import { type ProjectWaiting, type StoredFile, type Upload, projectFiles, saveFiles, waitingByProject } from "./workspace";
+import { type ClientUser, seesBilling } from "./accounts";
+import { HEALTH, type Health } from "./progress";
 
 /** Project statuses in the words a client would use. */
 export const CLIENT_PROJECT_STATUS: Record<string, string> = {
@@ -49,6 +51,10 @@ export interface PortalRequest {
   kind: RequestKind;
   title: string;
   status: RequestStatus;
+  urgency: "urgent" | "normal";
+  /** The client who said it's fixed, once the team marked it done. */
+  confirmed_by: string | null;
+  confirmed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -64,6 +70,7 @@ export interface RequestRow extends PortalRequest {
   last_author: "client" | "team" | null;
   /** The start of the latest message. */
   last_body: string | null;
+  file_count: number;
 }
 
 export interface RequestMessage {
@@ -74,13 +81,15 @@ export interface RequestMessage {
   author_name: string;
   body: string;
   created_at: string;
+  files: StoredFile[];
 }
 
 const REQUEST_SELECT = `SELECT r.*, p.name AS project_name, p.client_id, cl.name AS client_name, cl.company AS client_company,
     u.name AS author_name,
     (SELECT COUNT(*) FROM request_messages m WHERE m.request_id = r.id) AS message_count,
+    (SELECT COUNT(*) FROM files f JOIN request_messages m ON m.id = f.request_message_id WHERE m.request_id = r.id) AS file_count,
     (SELECT m.author FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_author,
-    (SELECT substr(m.body, 1, 200) FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_body
+    (SELECT CASE m.body WHEN '' THEN 'Sent a file' ELSE substr(m.body, 1, 200) END FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_body
   FROM requests r
   JOIN projects p ON p.id = r.project_id
   JOIN clients cl ON cl.id = p.client_id
@@ -144,6 +153,11 @@ export async function submitProjectRequest(
 
 /* ---------------- What a client can see ---------------- */
 
+/** Invoice descriptions often start with the project's name, which is shown beside them already. */
+export function invoiceTitle(i: { description: string; project_name: string }): string {
+  return i.description.startsWith(`${i.project_name} — `) ? i.description.slice(i.project_name.length + 3) : i.description;
+}
+
 /** Projects are filed as "Northside Builders — Website". The client knows who they are, so they see "Website". */
 export function projectName(name: string, org: string): string {
   const prefix = `${org} — `;
@@ -155,6 +169,9 @@ export const isBuilt = (status: string) => ["active", "complete", "maintenance"]
 
 /** Is a request waiting for the client? The team spoke last and it isn't closed. */
 export const needsReply = (r: Pick<RequestRow, "last_author" | "status">) => r.last_author === "team" && (r.status === "open" || r.status === "in_progress");
+
+/** The team marked it done, and nobody on the client's side has said it's fixed. */
+export const needsConfirm = (r: Pick<PortalRequest, "status" | "confirmed_at">) => r.status === "done" && !r.confirmed_at;
 
 export interface RoadSegment<T extends TimelinePhase> extends ScheduledPhase<T> {
   state: "done" | "now" | "next";
@@ -305,12 +322,15 @@ export interface PortalNav {
   due: number;
   /** Messages this person hasn't opened. */
   messages: number;
-  /** Mockups to review. */
-  mockups: number;
+  /** In their projects: mockups to review, things we need, requirements to approve or try. */
+  todo: number;
 }
 
+/** What's waiting on the client inside a project, leaving out messages. */
+export const todoCount = (w: ProjectWaiting | undefined) => (w ? w.mockups + w.tasks + w.approve + w.ready : 0);
+
 /** What the portal's menu shows on every page. */
-export async function portalNav(db: D1Database, user: { id: string; client_id: string }): Promise<PortalNav> {
+export async function portalNav(db: D1Database, user: Pick<ClientUser, "id" | "client_id" | "role" | "billing">): Promise<PortalNav> {
   const clientId = user.client_id;
   const waiting = waitingByProject(db, user);
   const [p, r, d] = await db.batch([
@@ -330,26 +350,31 @@ export async function portalNav(db: D1Database, user: { id: string; client_id: s
       .bind(clientId),
   ]);
   const n = (x: D1Result | undefined) => (x?.results?.[0] as { n: number } | undefined)?.n ?? 0;
-  const total = (rows: ProjectWaiting[], key: "messages" | "mockups") => rows.reduce((sum, w) => sum + w[key], 0);
   const w = await waiting;
-  return { projects: (p?.results ?? []) as PortalNav["projects"], replies: n(r), due: n(d), messages: total(w, "messages"), mockups: total(w, "mockups") };
+  return {
+    projects: (p?.results ?? []) as PortalNav["projects"],
+    replies: n(r),
+    due: seesBilling(user) ? n(d) : 0,
+    messages: w.reduce((sum, x) => sum + x.messages, 0),
+    todo: w.reduce((sum, x) => sum + todoCount(x), 0),
+  };
 }
 
 export interface ActivityItem {
   at: string;
-  kind: "project" | "proposal" | "accepted" | "paid" | "client" | "team" | "work" | "brief" | "mockup" | "link" | "tutorial";
+  kind: "project" | "proposal" | "accepted" | "paid" | "client" | "team" | "work" | "brief" | "mockup" | "link" | "tutorial" | "update" | "task" | "built";
   title: string;
   detail: string;
   href: string;
 }
 
-/** What has happened lately, newest first: proposals, payments, messages and care plan work. For one project, or all of a client's. */
-export async function clientActivity(db: D1Database, clientId: string, opts: { projectId?: string; limit?: number } = {}): Promise<ActivityItem[]> {
+/** What has happened lately, newest first: updates, proposals, payments, messages and care plan work. For one project, or all of a client's. Without billing, nothing about money. */
+export async function clientActivity(db: D1Database, clientId: string, opts: { projectId?: string; limit?: number; billing: boolean }): Promise<ActivityItem[]> {
   const limit = opts.limit ?? 8;
   const mine = opts.projectId ? "p.client_id = ? AND p.id = ?" : "p.client_id = ?";
   const query = (sql: string, tail: string, max = limit) => db.prepare(`${sql} WHERE ${mine} ${tail} LIMIT ${max}`).bind(...(opts.projectId ? [clientId, opts.projectId] : [clientId]));
-  const [p, q, i, m, l, w, n, t] = await db.batch([
-    query("SELECT p.id, p.name, p.created_at, p.requirements_shared_at FROM projects p", "ORDER BY p.created_at DESC"),
+  const [p, q, i, m, l, w, n, t, u, k, b] = await db.batch([
+    query("SELECT p.id, p.name, p.created_at, p.requirements_shared_at, p.requirements_approved_at, p.requirements_approved_by FROM projects p", "ORDER BY p.created_at DESC"),
     query("SELECT q.*, p.name FROM quotes q JOIN projects p ON p.id = q.project_id", "AND q.status IN ('sent','accepted') ORDER BY COALESCE(q.accepted_at, q.sent_at) DESC"),
     query("SELECT i.*, p.name FROM invoices i JOIN projects p ON p.id = i.project_id", "AND i.status = 'paid' ORDER BY i.paid_at DESC"),
     query(
@@ -359,7 +384,7 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
       "ORDER BY m.created_at DESC",
       50,
     ),
-    query("SELECT l.*, mp.token, mp.name AS plan, p.name FROM maintenance_logs l JOIN maintenance_plans mp ON mp.id = l.plan_id JOIN projects p ON p.id = mp.project_id", "AND mp.status != 'draft' ORDER BY l.work_date DESC"),
+    query("SELECT l.*, mp.token, mp.project_id, mp.name AS plan, p.name FROM maintenance_logs l JOIN maintenance_plans mp ON mp.id = l.plan_id JOIN projects p ON p.id = mp.project_id", "AND mp.status != 'draft' ORDER BY l.work_date DESC"),
     query("SELECT w.*, p.name FROM project_items w JOIN projects p ON p.id = w.project_id", "AND w.shared_at IS NOT NULL ORDER BY MAX(w.shared_at, COALESCE(w.answered_at, '')) DESC"),
     query("SELECT n.id, n.title, n.shared_at, n.project_id, p.name FROM notes n JOIN projects p ON p.id = n.project_id", "AND n.shared_at IS NOT NULL AND n.kind != 'intake' ORDER BY n.shared_at DESC"),
     // Messages about a mockup or a question are left out: approving a mockup is listed by itself.
@@ -368,8 +393,15 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
       "AND t.about IS NULL ORDER BY t.id DESC",
       50,
     ),
+    query("SELECT u.id, u.health, u.posted_at, u.project_id, p.name FROM project_updates u JOIN projects p ON p.id = u.project_id", "AND u.posted_at IS NOT NULL ORDER BY u.posted_at DESC"),
+    query("SELECT k.id, k.title, k.created_at, k.done_at, k.done_by, k.project_id FROM project_tasks k JOIN projects p ON p.id = k.project_id", "ORDER BY COALESCE(k.done_at, k.created_at) DESC"),
+    query(
+      "SELECT b.requirement_id, b.status, b.confirmed_by, b.updated_at, b.project_id, p.shared_requirements_json FROM requirement_progress b JOIN projects p ON p.id = b.project_id",
+      "AND b.status IN ('ready', 'done') AND p.shared_requirements_json IS NOT NULL ORDER BY b.updated_at DESC",
+    ),
   ]);
   const rows = (x: D1Result | undefined) => (x?.results ?? []) as any[];
+  const money = (x: D1Result | undefined) => (opts.billing ? rows(x) : []);
   // A conversation can run to many messages. Keep the latest from each side.
   const said = new Set<string>();
   const latest = (x: any) => {
@@ -381,12 +413,28 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
     ...rows(p).flatMap((x): ActivityItem[] => [
       { at: x.created_at, kind: "project", title: "Project requested", detail: x.name, href: `/portal/projects/${x.id}` },
       ...(x.requirements_shared_at ? [{ at: x.requirements_shared_at, kind: "brief" as const, title: "Requirements shared", detail: x.name, href: `/portal/projects/${x.id}/requirements` }] : []),
+      ...(x.requirements_approved_at
+        ? [{ at: x.requirements_approved_at, kind: "accepted" as const, title: `${x.requirements_approved_by} approved the requirements`, detail: x.name, href: `/portal/projects/${x.id}/requirements` }]
+        : []),
     ]),
-    ...rows(q).flatMap((x): ActivityItem[] => [
+    ...rows(u).map((x): ActivityItem => ({ at: x.posted_at, kind: "update", title: `Update: ${HEALTH[x.health as Health].toLowerCase()}`, detail: x.name, href: `/portal/projects/${x.project_id}/updates#update-${x.id}` })),
+    ...rows(k).map((x): ActivityItem => ({
+      at: x.done_at ?? x.created_at,
+      kind: x.done_at ? "accepted" : "task",
+      title: x.done_at ? `${x.done_by} finished a to-do` : "Added to your to-do list",
+      detail: x.title,
+      href: `/portal/projects/${x.project_id}/todo#task-${x.id}`,
+    })),
+    ...rows(b).flatMap((x): ActivityItem[] => {
+      const f = parseStoredRequirements(x.shared_requirements_json)?.features.find((y) => y.id === x.requirement_id);
+      const title = x.status === "ready" ? "Ready to try" : x.confirmed_by ? `${x.confirmed_by} confirmed it works` : "Finished";
+      return f ? [{ at: x.updated_at, kind: "built", title, detail: f.title, href: `/portal/projects/${x.project_id}/requirements/${f.id}` }] : [];
+    }),
+    ...money(q).flatMap((x): ActivityItem[] => [
       ...(x.sent_at ? [{ at: x.sent_at, kind: "proposal" as const, title: `Proposal ${x.number} sent`, detail: x.name, href: `/p/${x.token}` }] : []),
       ...(x.accepted_at ? [{ at: x.accepted_at, kind: "accepted" as const, title: `${x.accepted_name ?? "You"} accepted the proposal`, detail: x.name, href: `/p/${x.token}` }] : []),
     ]),
-    ...rows(i)
+    ...money(i)
       .filter((x) => x.paid_at)
       .map((x): ActivityItem => ({ at: x.paid_at, kind: "paid", title: `${formatMoney(x.amount_cents)} paid`, detail: `Invoice ${x.number}`, href: `/i/${x.token}` })),
     ...rows(m).filter(latest).map((x): ActivityItem => {
@@ -403,7 +451,7 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
     }),
     ...rows(n).map((x): ActivityItem => ({ at: x.shared_at, kind: "brief", title: "Notes shared", detail: x.title ?? x.name, href: `/portal/projects/${x.project_id}/requirements#notes` })),
     ...rows(t).filter(latest).map((x): ActivityItem => ({ at: x.created_at, kind: x.author, title: x.author === "team" ? "The team sent a message" : `${x.author_name} sent a message`, detail: x.name, href: `/portal/projects/${x.project_id}/messages` })),
-    ...rows(l).map((x): ActivityItem => ({ at: x.work_date, kind: "work", title: x.description, detail: "Care plan work", href: `/m/${x.token}` })),
+    ...rows(l).map((x): ActivityItem => ({ at: x.work_date, kind: "work", title: x.description, detail: "Care plan work", href: opts.billing ? `/m/${x.token}` : `/portal/projects/${x.project_id}` })),
   ];
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
@@ -412,17 +460,19 @@ export async function clientActivity(db: D1Database, clientId: string, opts: { p
 
 export async function createRequest(
   db: D1Database,
-  input: { projectId: string; user: { id: string; name: string }; kind: RequestKind; title: string; body: string },
+  input: { projectId: string; user: { id: string; name: string }; kind: RequestKind; title: string; body: string; urgent?: boolean; uploads?: Upload[] },
 ): Promise<string> {
   const id = randomId();
+  const message = randomId();
   await db.batch([
     db
-      .prepare("INSERT INTO requests (id, project_id, user_id, kind, title) VALUES (?, ?, ?, ?, ?)")
-      .bind(id, input.projectId, input.user.id, input.kind, input.title.slice(0, 200)),
+      .prepare("INSERT INTO requests (id, project_id, user_id, kind, title, urgency) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, input.projectId, input.user.id, input.kind, input.title.slice(0, 200), input.urgent ? "urgent" : "normal"),
     db
       .prepare("INSERT INTO request_messages (id, request_id, author, user_id, author_name, body) VALUES (?, ?, 'client', ?, ?, ?)")
-      .bind(randomId(), id, input.user.id, input.user.name, input.body.slice(0, 10000)),
+      .bind(message, id, input.user.id, input.user.name, input.body.slice(0, 10000)),
   ]);
+  await saveFiles(db, input.projectId, { request: message }, input.uploads ?? []);
   await touchProject(db, input.projectId);
   await logActivity(db, input.projectId, "request", `${input.user.name} asked: ${input.title}`);
   return id;
@@ -432,28 +482,45 @@ export async function createRequest(
 export async function addRequestMessage(
   db: D1Database,
   request: PortalRequest,
-  input: { author: "client" | "team"; userId?: string | null; authorName: string; body: string; status?: RequestStatus },
+  input: { author: "client" | "team"; userId?: string | null; authorName: string; body: string; status?: RequestStatus; uploads?: Upload[] },
 ) {
+  const message = randomId();
   const reopen = input.author === "client" && (request.status === "done" || request.status === "declined");
   const status = input.status ?? (reopen ? "open" : request.status);
   await db.batch([
     db
       .prepare("INSERT INTO request_messages (id, request_id, author, user_id, author_name, body) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(randomId(), request.id, input.author, input.userId ?? null, input.authorName, input.body.slice(0, 10000)),
-    db.prepare("UPDATE requests SET status = ?, updated_at = ? WHERE id = ?").bind(status, nowIso(), request.id),
+      .bind(message, request.id, input.author, input.userId ?? null, input.authorName, input.body.slice(0, 10000)),
+    setRequestStatus(db, request.id, status),
   ]);
+  await saveFiles(db, request.project_id, { request: message }, input.uploads ?? []);
+}
+
+/** Moves a request along. Anything but "done" forgets that it was confirmed fixed. */
+export function setRequestStatus(db: D1Database, id: string, status: RequestStatus) {
+  return db
+    .prepare("UPDATE requests SET status = ?1, updated_at = ?2, confirmed_by = CASE ?1 WHEN 'done' THEN confirmed_by END, confirmed_at = CASE ?1 WHEN 'done' THEN confirmed_at END WHERE id = ?3")
+    .bind(status, nowIso(), id);
+}
+
+/** The client says it's fixed. False if it isn't marked done, or someone already said so. */
+export async function confirmRequest(db: D1Database, request: PortalRequest, by: string): Promise<boolean> {
+  const res = await db.prepare("UPDATE requests SET confirmed_by = ?, confirmed_at = ? WHERE id = ? AND status = 'done' AND confirmed_at IS NULL").bind(by, nowIso(), request.id).run();
+  if (!res.meta.changes) return false;
+  await logActivity(db, request.project_id, "request", `${by} confirmed it's fixed: ${request.title}`);
+  return true;
 }
 
 export function getRequest(db: D1Database, id: string) {
   return db.prepare(`${REQUEST_SELECT} WHERE r.id = ?`).bind(id).first<RequestRow>();
 }
 
-export async function requestMessages(db: D1Database, requestId: string): Promise<RequestMessage[]> {
-  const { results } = await db
-    .prepare("SELECT * FROM request_messages WHERE request_id = ? ORDER BY created_at, rowid")
-    .bind(requestId)
-    .all<RequestMessage>();
-  return results ?? [];
+export async function requestMessages(db: D1Database, request: PortalRequest): Promise<RequestMessage[]> {
+  const [{ results }, files] = await Promise.all([
+    db.prepare("SELECT * FROM request_messages WHERE request_id = ? ORDER BY created_at, rowid").bind(request.id).all<Omit<RequestMessage, "files">>(),
+    projectFiles(db, request.project_id, "request_message"),
+  ]);
+  return (results ?? []).map((m) => ({ ...m, files: files.filter((f) => f.request_message_id === m.id) }));
 }
 
 export async function listRequests(db: D1Database, filter: "waiting" | "open" | "all"): Promise<RequestRow[]> {
@@ -463,7 +530,7 @@ export async function listRequests(db: D1Database, filter: "waiting" | "open" | 
       : filter === "open"
         ? "WHERE r.status IN ('open','in_progress')"
         : "WHERE r.status IN ('open','in_progress') AND (SELECT m.author FROM request_messages m WHERE m.request_id = r.id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) = 'client'";
-  const { results } = await db.prepare(`${REQUEST_SELECT} ${where} ORDER BY r.updated_at DESC LIMIT 200`).all<RequestRow>();
+  const { results } = await db.prepare(`${REQUEST_SELECT} ${where} ORDER BY r.urgency = 'urgent' AND r.status IN ('open','in_progress') DESC, r.updated_at DESC LIMIT 200`).all<RequestRow>();
   return results ?? [];
 }
 
@@ -553,6 +620,44 @@ export async function clientBilling(db: D1Database, clientId: string, opts: { sc
     proposals: (q.results ?? []) as ClientBilling["proposals"],
     plans: (m.results ?? []) as ClientBilling["plans"],
   };
+}
+
+/** The first things a new client can do while we plan: which of them are done. */
+export async function firstSteps(db: D1Database, clientId: string): Promise<{ files: boolean; team: boolean; message: boolean }> {
+  const row = await db
+    .prepare(
+      `SELECT
+         EXISTS (SELECT 1 FROM files f JOIN projects p ON p.id = f.project_id
+           LEFT JOIN project_messages m ON m.id = f.message_id LEFT JOIN request_messages r ON r.id = f.request_message_id
+           WHERE p.client_id = ?1 AND 'client' IN (f.author, m.author, r.author)) AS files,
+         ((SELECT COUNT(*) FROM client_users WHERE client_id = ?1) > 1
+           OR EXISTS (SELECT 1 FROM client_links WHERE client_id = ?1 AND kind = 'invite' AND used_at IS NULL)) AS team,
+         EXISTS (SELECT 1 FROM project_messages m JOIN projects p ON p.id = m.project_id WHERE p.client_id = ?1 AND m.author = 'client') AS message`,
+    )
+    .bind(clientId)
+    .first<{ files: number; team: number; message: number }>();
+  return { files: Boolean(row?.files), team: Boolean(row?.team), message: Boolean(row?.message) };
+}
+
+/** What a care plan has covered this month: hours used, and the work done lately. */
+export interface PlanUse {
+  used: number;
+  recent: { work_date: string; hours: number; description: string }[];
+}
+
+export async function planUse(db: D1Database, planIds: string[], today: string): Promise<Map<string, PlanUse>> {
+  if (!planIds.length) return new Map();
+  const { results } = await db
+    .prepare("SELECT plan_id, work_date, hours, description FROM maintenance_logs WHERE plan_id IN (SELECT value FROM json_each(?)) ORDER BY work_date DESC, created_at DESC LIMIT 300")
+    .bind(JSON.stringify(planIds))
+    .all<{ plan_id: string; work_date: string; hours: number; description: string }>();
+  return new Map(
+    planIds.map((id) => {
+      const mine = (results ?? []).filter((l) => l.plan_id === id);
+      const used = mine.filter((l) => l.work_date.slice(0, 7) === today.slice(0, 7)).reduce((n, l) => n + l.hours, 0);
+      return [id, { used: Math.round(used * 10) / 10, recent: mine.slice(0, 5) }];
+    }),
+  );
 }
 
 /** The client's billing link token, made the first time it's needed. */

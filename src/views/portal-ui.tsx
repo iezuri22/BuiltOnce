@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { raw } from "hono/html";
 import type { AppEnv } from "../env";
-import { type PortalUser, clientLabel } from "../lib/accounts";
+import { type PortalUser, clientLabel, seesBilling } from "../lib/accounts";
 import { type ActivityItem, CLIENT_PROJECT_STATUS, type RoadSegment, portalNav, projectName } from "../lib/portal";
 import type { Phase } from "../lib/types";
 import { addDays, formatDate, todayIso } from "../lib/util";
@@ -27,6 +27,11 @@ const ICONS = {
   invoice: "M3.5 6h17v12h-17zM3.5 10h17M7 14.5h3",
   care: "M20 11a8 8 0 0 0-14.4-4L4 9M4 4.5v4.5h4.5M4 13a8 8 0 0 0 14.4 4L20 15M20 19.5v-4.5h-4.5",
   reply: "M10 8V4.5L3.5 11l6.5 6.5V14c5 0 8 1.5 10.5 5-.5-6-4-10.5-10.5-11z",
+  search: "M10.8 17.6a6.8 6.8 0 1 0 0-13.6 6.8 6.8 0 0 0 0 13.6zM15.7 15.7L20.5 20.5",
+  update: "M4 19.5h16M6.5 15.5v-4M11 15.5v-8M15.5 15.5v-6M20 15.5V5",
+  todo: "M4.5 4.5h15v15h-15zM8.5 12.2l2.6 2.6 4.6-5.2",
+  build: "M12 3.5l8 4.5v8l-8 4.5L4 16V8zM4.2 8.1L12 12.5l7.8-4.4M12 12.5v8",
+  upload: "M12 16V4.5M7 9l5-4.8L17 9M4.5 15.5v4h15v-4",
   attach: "M20 11.4l-8.3 8.3a5.2 5.2 0 0 1-7.4-7.4L12.9 3.7a3.5 3.5 0 0 1 4.9 4.9l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7",
   next: "M9 5.5l6.5 6.5L9 18.5",
   back: "M15 5.5L8.5 12l6.5 6.5",
@@ -136,7 +141,7 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
   const path = new URL(c.req.url).pathname.replace(/\/$/, "") || "/";
   const nav = await portalNav(c.env.DB, u);
   const counts: Record<string, [number, string]> = {
-    "/portal/projects": [nav.mockups, nav.mockups === 1 ? "mockup to review" : "mockups to review"],
+    "/portal/projects": [nav.todo, "waiting on you"],
     "/portal/messages": [nav.messages, nav.messages === 1 ? "new message" : "new messages"],
     "/portal/requests": [nav.replies, nav.replies === 1 ? "reply waiting" : "replies waiting"],
     "/portal/billing": [nav.due, "to pay or approve"],
@@ -158,8 +163,15 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
               <span>Client portal</span>
               <strong>{org}</strong>
             </p>
+            <form action="/portal/search" class="side-search" role="search">
+              <label>
+                <span class="sr-only">Search</span>
+                <Icon name="search" />
+                <input type="search" name="q" placeholder="Search" maxlength={100} value={path === "/portal/search" ? (c.req.query("q") ?? "") : ""} />
+              </label>
+            </form>
             <nav class="side-nav" aria-label="Portal">
-              {NAV.map(([href, label, icon]) => {
+              {NAV.filter(([href]) => href !== "/portal/billing" || seesBilling(u)).map(([href, label, icon]) => {
                 const active = href === "/portal" ? path === href : path.startsWith(href);
                 const [n, what] = counts[href] ?? [0, ""];
                 return (
@@ -187,6 +199,9 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
               </nav>
             )}
             <div class="side-user">
+              <a href="/portal/search" class="side-find" aria-label="Search">
+                <Icon name="search" />
+              </a>
               <a href="/portal/account" aria-label={`Account: ${u.name}`} aria-current={path === "/portal/account" ? "page" : undefined}>
                 <Avatar name={u.name} />
                 <span>
@@ -354,6 +369,9 @@ const DID: Record<ActivityItem["kind"], IconName> = {
   mockup: "mockup",
   link: "link",
   tutorial: "tutorial",
+  update: "update",
+  task: "todo",
+  built: "build",
 };
 
 export function History({ items, org }: { items: ActivityItem[]; org: string }) {

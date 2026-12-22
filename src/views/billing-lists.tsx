@@ -1,11 +1,6 @@
-import { type ClientBilling, projectName } from "../lib/portal";
+import { type ClientBilling, type PlanUse, invoiceTitle, projectName } from "../lib/portal";
 import { formatMoney } from "../lib/util";
 import { Pill, shortDate } from "./portal-ui";
-
-/** Invoice descriptions often start with the project's name, which is shown beside them already. */
-export function invoiceTitle(i: { description: string; project_name: string }): string {
-  return i.description.startsWith(`${i.project_name} — `) ? i.description.slice(i.project_name.length + 3) : i.description;
-}
 
 const total = (rows: { amount_cents: number }[]) => rows.reduce((sum, i) => sum + i.amount_cents, 0);
 
@@ -21,8 +16,21 @@ export function billingTotals(b: ClientBilling) {
   };
 }
 
+/** The month's care plan hours: how many are used, out of how many. */
+export function HoursUsed({ used, included }: { used: number; included: number }) {
+  const share = included > 0 ? Math.min(1, used / included) : 0;
+  return (
+    <span class="hours">
+      <span class="hours-bar" aria-hidden="true">
+        <i style={`width:${(share * 100).toFixed(1)}%`} />
+      </span>
+      {used} of {included} hours used this month
+    </span>
+  );
+}
+
 /** Everything a client can pay, approve or look back on. The portal's Billing page and the page opened from a billing link share it. */
-export function BillingLists({ b, org, today }: { b: ClientBilling; org: string; today: string }) {
+export function BillingLists({ b, org, today, use }: { b: ClientBilling; org: string; today: string; use?: Map<string, PlanUse> }) {
   const by = (status: string) => b.invoices.filter((i) => i.status === status);
   const open = by("open");
   const later = by("draft");
@@ -87,6 +95,7 @@ export function BillingLists({ b, org, today }: { b: ClientBilling; org: string;
                   <span>
                     {name(m)} · {m.hours_included}h a month
                   </span>
+                  {m.status === "active" && use && <HoursUsed used={use.get(m.id)?.used ?? 0} included={m.hours_included} />}
                 </span>
                 <span class="bill-when">{m.status === "active" && m.current_period_end ? `Renews ${shortDate(m.current_period_end)}` : ""}</span>
                 <span class="bill-amount">

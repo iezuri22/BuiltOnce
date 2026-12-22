@@ -15,6 +15,7 @@ import {
   parseStoredRequirements,
   type ProjectType,
   type Requirements,
+  countChanges,
 } from "../../lib/requirements";
 import {
   createInvoice,
@@ -60,9 +61,11 @@ import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, ran
 import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
 import { type RequestRow, projectRequests } from "../../lib/portal";
-import { type StoredFile, type TopicCount, findTopic, listItems, markTeamSeen, projectFiles, projectMessages, readUploads, saveFiles, saveRequirements, shareRequirements, topicCounts } from "../../lib/workspace";
+import { type Progress, approval, buildProgress, listTasks, listUpdates } from "../../lib/progress";
+import { type StoredFile, type TopicCount, findTopic, listItems, markTeamSeen, projectFiles, projectLibrary, projectMessages, readUploads, saveFiles, saveRequirements, shareRequirements, topicCounts } from "../../lib/workspace";
 import { AttachField } from "../../views/files";
 import { RequestTable } from "./requests";
+import { FilesTab, UpdatesTab, progressAdminRoutes, readByTeam } from "./progress";
 import { type Audience, MessagesTab, MockupsTab, NoteFiles, NotifyField, ProductTab, RequirementList, workspaceAdminRoutes } from "./workspace";
 import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 import { proposalPage } from "../portal";
@@ -73,6 +76,7 @@ function plural(n: number, word: string): string {
 
 export const projectRoutes = new Hono<AppEnv>();
 projectRoutes.route("/", workspaceAdminRoutes);
+projectRoutes.route("/", progressAdminRoutes);
 
 type Form = Record<string, string | File | (string | File)[]>;
 const str = (form: Form, key: string, max = 20000): string => {
@@ -373,8 +377,20 @@ projectRoutes.get("/:id", async (c) => {
 
   let body: any;
   if (tab === "requirements") {
-    const [counts, noteFiles] = await Promise.all([topicCounts(db, p.id, "client", p.team_seen_message), projectFiles(db, p.id, "note")]);
-    body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} counts={counts} noteFiles={noteFiles} />;
+    const [counts, noteFiles, progress] = await Promise.all([topicCounts(db, p.id, "client", p.team_seen_message), projectFiles(db, p.id, "note"), buildProgress(db, p.id)]);
+    body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} counts={counts} noteFiles={noteFiles} progress={progress} />;
+  } else if (tab === "updates") {
+    const about = messages.filter((m) => /^(update|task):/.test(m.topic ?? ""));
+    const [updates, tasks, recent] = await Promise.all([
+      listUpdates(db, p.id),
+      listTasks(db, p.id),
+      db.prepare("SELECT * FROM activity WHERE project_id = ? ORDER BY id DESC LIMIT 60").bind(p.id).all<Activity>(),
+      readByTeam(db, p, ["update:*", "task:*"]),
+    ]);
+    body = <UpdatesTab p={p} updates={updates} tasks={tasks} messages={about} activity={recent.results ?? []} audience={audience} />;
+  } else if (tab === "files") {
+    const [files] = await Promise.all([projectLibrary(db, p), readByTeam(db, p, ["files"])]);
+    body = <FilesTab p={p} files={files} audience={audience} />;
   } else if (tab === "messages") body = <MessagesTab p={p} messages={messages} seen={p.team_seen_message} audience={audience} topic={await findTopic(db, p, c.req.query("topic"))} />;
   else if (tab === "mockups") body = <MockupsTab p={p} items={items} audience={audience} />;
   else if (tab === "product") body = <ProductTab p={p} items={items} audience={audience} />;
@@ -405,9 +421,11 @@ projectRoutes.get("/:id", async (c) => {
         tabs={[
           ["overview", "Overview"],
           ["messages", unread && tab !== "messages" ? `Messages · ${unread} new` : "Messages", messages.length],
-          ["requirements", "Notes & requirements", notes.length],
+          ["updates", "Updates"],
+          ["requirements", "Requirements"],
           ["mockups", "Mockups", items.filter((i) => i.kind === "mockup").length],
-          ["product", "Product & tutorials", items.filter((i) => i.kind !== "mockup").length],
+          ["files", "Files"],
+          ["product", "Product", items.filter((i) => i.kind !== "mockup").length],
           ["plan", "Plan", phases.length],
           ["quote", "Quote", quotes.filter((q) => q.status !== "void").length],
           ["billing", "Billing", invoices.filter((i) => i.status !== "void").length],
@@ -579,6 +597,7 @@ function ListEdit({ name, label, items, rows = 4, hint }: { name: string; label:
 function BriefSharing({ p, audience }: { p: ProjectWithClient; audience: Audience }) {
   const action = `/admin/projects/${p.id}/requirements/share`;
   const current = p.shared_requirements_json === p.requirements_json;
+  const ok = approval(p);
   return (
     <div class="sharing">
       <p>
@@ -597,6 +616,24 @@ function BriefSharing({ p, audience }: { p: ProjectWithClient; audience: Audienc
         )}{" "}
         Constraints and risks are never shown to them.
       </p>
+      {p.requirements_shared_at && (ok.waiting || ok.at) && (
+        <p>
+          {!ok.waiting ? (
+            <>
+              <strong>Approved</strong> by {ok.by} {formatDate(ok.at!)}.
+            </>
+          ) : ok.changes ? (
+            <>
+              <strong>Waiting for a new approval.</strong> {ok.by} approved an earlier version {formatDate(ok.at!)}, and{" "}
+              {countChanges(ok.changes) === 1 ? "1 thing has" : `${countChanges(ok.changes)} things have`} changed since.
+            </>
+          ) : (
+            <>
+              <strong>Not approved yet.</strong> The client is asked to approve it in the portal.
+            </>
+          )}
+        </p>
+      )}
       <div class="inline-actions">
         {!(p.requirements_shared_at && current) && (
           <form method="post" action={action} class="stack">
@@ -627,6 +664,7 @@ function RequirementsTab({
   audience,
   counts,
   noteFiles,
+  progress,
 }: {
   p: ProjectWithClient;
   notes: Note[];
@@ -635,6 +673,7 @@ function RequirementsTab({
   audience: Audience;
   counts: Map<string, TopicCount>;
   noteFiles: StoredFile[];
+  progress: Map<string, Progress>;
 }) {
   const r = req ?? emptyRequirements();
   return (
@@ -722,7 +761,7 @@ function RequirementsTab({
           )}
         </div>
         {req && <BriefSharing p={p} audience={audience} />}
-        <RequirementList p={p} req={req} counts={counts} />
+        <RequirementList p={p} req={req} counts={counts} progress={progress} audience={audience} />
         <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…">
           {ai ? (
             <button class="btn" name="mode" value="ai" type="submit" disabled={!notes.length}>

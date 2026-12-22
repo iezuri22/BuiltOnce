@@ -37,10 +37,13 @@
   });
 
   // The server writes times in UTC. Show the reader's own.
-  [].forEach.call(document.querySelectorAll("time[data-local]"), function (el) {
-    var d = new Date(el.getAttribute("datetime"));
-    if (!isNaN(d)) el.textContent = d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  });
+  function localTimes(root) {
+    [].forEach.call(root.querySelectorAll("time[data-local]"), function (el) {
+      var d = new Date(el.getAttribute("datetime"));
+      if (!isNaN(d)) el.textContent = d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    });
+  }
+  localTimes(document);
 
   // A link to a note opens it.
   function openLinked() {
@@ -71,24 +74,55 @@
   var here = document.querySelector(".project-tabs [aria-current]");
   if (here) here.parentNode.scrollLeft = here.offsetLeft - (here.parentNode.clientWidth - here.offsetWidth) / 2;
 
-  // A phone screen shown the full width of the page would be enormous.
-  [].forEach.call(document.querySelectorAll(".screen img"), function (img) {
-    var size = function () {
-      if (img.naturalWidth <= 1320 && img.naturalHeight > img.naturalWidth * 1.4) img.parentNode.classList.add("screen-phone");
-    };
-    if (img.complete) size();
-    else img.addEventListener("load", size);
-  });
-
-  // A conversation opens at what's new, or at the end.
+  // A conversation opens at what's new, or at the end, and new messages arrive while it's open.
   var chat = document.querySelector(".chat-scroll");
   if (chat) {
     var fresh = chat.querySelector(".chat-new");
-    chat.scrollTop = fresh ? fresh.offsetTop - 16 : chat.scrollHeight;
+    var linked = /^#m\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+    chat.scrollTop = linked ? linked.offsetTop - 60 : fresh ? fresh.offsetTop - 16 : chat.scrollHeight;
+    var list = chat.querySelector(".chat-list");
+    var shown = function () {
+      return chat.offsetParent !== null && document.visibilityState === "visible";
+    };
+    // One at a time, or the same message could be added twice.
+    var asking = false;
+    var ask = function () {
+      if (asking || !shown()) return;
+      asking = true;
+      var all = list.querySelectorAll("[data-id]");
+      var last = all.length ? all[all.length - 1].getAttribute("data-id") : 0;
+      fetch(chat.parentNode.getAttribute("data-chat") + "?after=" + last, { redirect: "error" })
+        .then(function (r) {
+          return r.status === 200 ? r.text() : "";
+        })
+        .then(function (html) {
+          if (!html) return;
+          var end = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+          list.insertAdjacentHTML("beforeend", html);
+          localTimes(list);
+          var none = chat.querySelector(".chat-none");
+          if (none) none.remove();
+          if (end) chat.scrollTop = chat.scrollHeight;
+        })
+        .catch(function () {})
+        .then(function () {
+          asking = false;
+        });
+    };
+    setInterval(ask, 15000);
+    document.addEventListener("visibilitychange", ask);
+
+    // Beside the list of conversations, this one counts as read if it's on the screen.
+    var inbox = document.querySelector("[data-read]");
+    if (inbox && shown()) {
+      var read = new FormData();
+      read.set("to", inbox.getAttribute("data-read-to"));
+      fetch(inbox.getAttribute("data-read"), { method: "POST", body: read });
+    }
   }
 
   // Ctrl or Command with Enter sends a message, and the box grows as it's typed in.
-  [].forEach.call(document.querySelectorAll("textarea[data-send]"), function (box) {
+  function sendWithKeys(box) {
     box.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && box.value.trim()) {
         e.preventDefault();
@@ -99,7 +133,8 @@
       box.style.height = "auto";
       box.style.height = Math.min(box.scrollHeight + 2, 200) + "px";
     });
-  });
+  }
+  [].forEach.call(document.querySelectorAll("textarea[data-send]"), sendWithKeys);
 
   [].forEach.call(document.querySelectorAll("[data-print]"), function (btn) {
     btn.hidden = false;

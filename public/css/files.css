@@ -211,3 +211,225 @@ form.is-over {
   font-size: 0.8rem;
   font-weight: 400;
 }
+
+/* A mockup's screens, with the comments pinned to them. */
+.screens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  padding: 18px;
+  background: #e8edf5;
+}
+
+.screens > * {
+  flex: 0 0 100%;
+}
+
+/* Phone screens sit side by side at a natural size (files.js marks them). */
+.screens > .screen-phone {
+  flex: 0 1 300px;
+}
+
+.shot {
+  margin: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  cursor: default;
+}
+
+.shot-on {
+  position: relative;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(10, 22, 51, 0.16);
+}
+
+.shot-on img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.can-pin .shot-on[data-pin-file] > img {
+  cursor: crosshair;
+}
+
+.shot figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 2px 0;
+  color: #53607c;
+  font-size: 0.88rem;
+}
+
+.shot figcaption a {
+  color: #1238c4;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shot figcaption a:hover {
+  text-decoration: underline;
+}
+
+/* Numbered comments on a screen. The point is the corner at the bottom left. */
+.pin,
+.pin-no {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 14px 14px 14px 3px;
+  background: #0a1633;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.pin {
+  position: absolute;
+  z-index: 1;
+  box-shadow: 0 2px 8px rgba(10, 22, 51, 0.35);
+  translate: 0 -100%;
+  scroll-margin: 40vh;
+}
+
+.pin-no {
+  margin-top: 2px;
+}
+
+:is(.pin, .pin-no).pin-done {
+  background: #1b8a81;
+}
+
+.pin:is(:hover, :target, .is-here) {
+  z-index: 2;
+  background: #1238c4;
+}
+
+.pin:focus-visible {
+  outline: 2px solid #1238c4;
+  outline-offset: 2px;
+}
+
+.pin-new {
+  pointer-events: none;
+}
+
+.pin-form {
+  display: grid;
+  gap: 10px;
+  position: absolute;
+  z-index: 3;
+  width: min(310px, calc(100% - 16px));
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(10, 22, 51, 0.1),
+    0 14px 40px rgba(10, 22, 51, 0.28);
+  scroll-margin: 12px;
+}
+
+/* Clear of the menu along the bottom of a phone. */
+@media (max-width: 960px) {
+  .pin-form {
+    scroll-margin-bottom: 84px;
+  }
+}
+
+.pin-form-go {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A picture on its own, over the page. */
+.viewer {
+  display: none;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(8, 15, 34, 0.94);
+  color: #fff;
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template-rows: 58px minmax(0, 1fr);
+}
+
+.viewer::backdrop {
+  background: none;
+}
+
+.viewer-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 22px;
+  font-size: 0.95rem;
+}
+
+.viewer-top span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer :is(button, a) {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.viewer :is(button, a):hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.viewer :is(button, a):focus-visible {
+  outline: 2px solid #96afff;
+  outline-offset: -2px;
+}
+
+.viewer button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.viewer-on {
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+
+.viewer-on img {
+  max-width: calc(100% - 24px);
+  height: auto;
+  margin: 0 auto 24px;
+  border-radius: 4px;
+  background: #fff;
+}

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { raw } from "hono/html";
 import type { AppEnv } from "../../env";
 import { absoluteUrl } from "../../lib/accounts";
 import { emailConfigured, sendEmail } from "../../lib/email";
@@ -11,11 +12,13 @@ import {
   isRequestStatus,
   listRequests,
   requestMessages,
+  setRequestStatus,
 } from "../../lib/portal";
 import { logActivity } from "../../lib/services";
-import { teamUnread } from "../../lib/workspace";
-import { formatDate, nowIso } from "../../lib/util";
+import { formatDate, linkify } from "../../lib/util";
+import { readUploads, teamUnread } from "../../lib/workspace";
 import { AdminLayout, Badge, Empty, Tabs, back } from "../../views/admin-layout";
+import { AttachField, Attachments } from "../../views/files";
 
 /** Requests clients send from the portal: changes, bugs and questions about their projects. */
 export const requestRoutes = new Hono<AppEnv>();
@@ -43,10 +46,12 @@ export function RequestTable({ rows, showClient = true }: { rows: RequestRow[]; 
           return (
             <tr>
               <td>
-                <a href={`/admin/requests/${r.id}`}>{r.title}</a>
+                <a href={`/admin/requests/${r.id}`}>{r.title}</a>{" "}
+                {r.urgency === "urgent" && r.status !== "done" && r.status !== "declined" && <Badge status="overdue" label="Urgent" />}
                 <div class="muted small">
                   {REQUEST_KINDS[r.kind] ?? r.kind}
                   {r.author_name ? ` · ${r.author_name}` : ""}
+                  {r.file_count ? ` · ${r.file_count} file${r.file_count === 1 ? "" : "s"}` : ""}
                 </div>
               </td>
               {showClient && (
@@ -122,7 +127,7 @@ requestRoutes.get("/:id", async (c) => {
   const db = c.env.DB;
   const r = await getRequest(db, c.req.param("id"));
   if (!r) return c.notFound();
-  const messages = await requestMessages(db, r.id);
+  const messages = await requestMessages(db, r);
   const author = r.user_id ? await db.prepare("SELECT email FROM client_users WHERE id = ?").bind(r.user_id).first<{ email: string }>() : null;
   const canEmail = emailConfigured(c.env) && Boolean(author?.email);
   return c.html(
@@ -139,12 +144,22 @@ requestRoutes.get("/:id", async (c) => {
         <span>
           <Badge status={r.status} label={REQUEST_STATUSES[r.status] ?? r.status} />
         </span>
+        {r.urgency === "urgent" && (
+          <span>
+            <Badge status="overdue" label="Urgent" />
+          </span>
+        )}
         <span>{REQUEST_KINDS[r.kind] ?? r.kind}</span>
         <span>
           <a href={`/admin/clients/${r.client_id}`}>{r.client_company || r.client_name}</a> ·{" "}
           <a href={`/admin/projects/${r.project_id}`}>{r.project_name}</a>
         </span>
         <span class="muted">Opened {formatDate(r.created_at)}</span>
+        {r.confirmed_at && (
+          <span class="muted">
+            {r.confirmed_by} confirmed it's done, {formatDate(r.confirmed_at)}
+          </span>
+        )}
       </div>
       <div class="grid-wide-left">
         <div class="stack">
@@ -159,17 +174,19 @@ requestRoutes.get("/:id", async (c) => {
                       {m.author === "team" ? "Team" : "Client"} · {when(m.created_at)}
                     </span>
                   </div>
-                  <p class="thread-body">{m.body}</p>
+                  {m.body && <p class="thread-body">{raw(linkify(m.body))}</p>}
+                  <Attachments files={m.files} base="/admin/files" />
                 </li>
               ))}
             </ol>
           </section>
-          <form method="post" action={`/admin/requests/${r.id}/reply`} class="card stack">
+          <form method="post" action={`/admin/requests/${r.id}/reply`} enctype="multipart/form-data" class="card stack" data-busy="Sending…">
             <h2>Reply</h2>
             <label>
               Message
-              <textarea name="body" rows={5} required />
+              <textarea name="body" rows={5} maxlength={10000} required />
             </label>
+            <AttachField />
             <div class="row">
               <label>
                 Status after replying
@@ -208,7 +225,7 @@ requestRoutes.get("/:id", async (c) => {
               ))}
             </select>
           </label>
-          <p class="hint">Changing the status alone doesn't message the client. They see it on the request in their portal.</p>
+          <p class="hint">Changing the status alone doesn't message the client. They see it on the request in their portal. When it's done, they're asked to check it.</p>
           <button class="btn btn-ghost" type="submit">
             Update status
           </button>
@@ -222,12 +239,14 @@ requestRoutes.post("/:id/reply", async (c) => {
   const db = c.env.DB;
   const r = await getRequest(db, c.req.param("id"));
   if (!r) return c.notFound();
-  const form = await c.req.parseBody();
-  const body = String(form.body ?? "").trim().slice(0, 10000);
-  if (!body) return back(c, `/admin/requests/${r.id}`, undefined, "Write a message first.");
+  const form = await c.req.parseBody({ all: true });
+  const body = typeof form.body === "string" ? form.body.trim().slice(0, 10000) : "";
+  const uploads = await readUploads(form.files, { documents: true });
+  if (!Array.isArray(uploads)) return back(c, `/admin/requests/${r.id}`, undefined, uploads.text);
+  if (!body && !uploads.length) return back(c, `/admin/requests/${r.id}`, undefined, "Write a message or attach a file first.");
   const status = isRequestStatus(form.status) ? form.status : r.status;
   const s = c.get("settings");
-  await addRequestMessage(db, r, { author: "team", authorName: `${s.business_name} team`, body, status });
+  await addRequestMessage(db, r, { author: "team", authorName: `${s.business_name} team`, body, status, uploads });
   await logActivity(db, r.project_id, "request", `Replied to “${r.title}”`);
   let emailed = false;
   if (form.notify && r.user_id) {
@@ -237,7 +256,7 @@ requestRoutes.post("/:id/reply", async (c) => {
         c.env,
         author.email,
         `Re: ${r.title}`,
-        `${body}\n\n—\nReply or see the full conversation in your portal:\n${absoluteUrl(c, `/portal/requests/${r.id}`)}`,
+        `${body || "We sent you a file."}\n\n—\nReply or see the full conversation in your portal:\n${absoluteUrl(c, `/portal/requests/${r.id}`)}`,
       );
   }
   return back(c, `/admin/requests/${r.id}`, emailed ? "Reply sent and emailed." : "Reply sent. The client sees it in their portal.");
@@ -249,6 +268,6 @@ requestRoutes.post("/:id/status", async (c) => {
   if (!r) return c.notFound();
   const form = await c.req.parseBody();
   if (!isRequestStatus(form.status)) return back(c, `/admin/requests/${r.id}`, undefined, "Pick a status.");
-  await db.prepare("UPDATE requests SET status = ?, updated_at = ? WHERE id = ?").bind(form.status, nowIso(), r.id).run();
+  await setRequestStatus(db, r.id, form.status).run();
   return back(c, `/admin/requests/${r.id}`, "Status updated.");
 });

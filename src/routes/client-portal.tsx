@@ -27,13 +27,16 @@ import {
   pendingInvites,
   safePortalNext,
   sameOrigin,
+  seesBilling,
   startClientSession,
 } from "../lib/accounts";
 import { emailConfigured, notifyOwner, sendEmail } from "../lib/email";
 import { type SendResult, type SignupDetails, completeSignup, sendSignIn, sendSignupConfirmation } from "../lib/signin";
 import { cleanCode } from "../lib/tokens";
 import { nextMonday } from "../lib/planning";
-import { waitingByProject } from "../lib/workspace";
+import { BUILD_STATUSES, HEALTH, buildProgress, builtByProject, latestUpdates, listTasks, listUpdates, openTasks } from "../lib/progress";
+import { SEARCH_GROUPS, searchPortal } from "../lib/search";
+import { type Upload, clientRoom, readUploads, waitingByProject } from "../lib/workspace";
 import {
   CLIENT_PROJECT_STATUS,
   type ClientOverview,
@@ -45,29 +48,38 @@ import {
   clientBilling,
   clientOverview,
   clientProjectView,
+  confirmRequest,
   createRequest,
+  firstSteps,
   getClientProject,
   getRequest,
+  invoiceTitle,
   isBuilt,
   isRequestKind,
   listClientRequests,
+  needsConfirm,
   needsReply,
+  planUse,
   portalNav,
   projectName,
   requestMessages,
   roadmap,
   submitProjectRequest,
+  todoCount,
 } from "../lib/portal";
-import { isProjectType, shortType } from "../lib/requirements";
+import { isProjectType, parseStoredRequirements } from "../lib/requirements";
 import { logActivity } from "../lib/services";
 import type { Phase, ProjectWithClient, QuoteSnapshot } from "../lib/types";
-import { addDays, formatDate, formatMoney, isEmail, lines, nowIso, todayIso } from "../lib/util";
-import { BillingLists, billingTotals, invoiceTitle } from "../views/billing-lists";
+import { addDays, formatMoney, isEmail, linkify, lines, nowIso, todayIso } from "../lib/util";
+import { BillingLists, HoursUsed, billingTotals } from "../views/billing-lists";
+import { AttachField, Attachments } from "../views/files";
 import { MOTION_JS } from "../views/motion";
 import { AppLayout, Avatar, Bar, ErrorAlert, Figures, History, Icon, type IconName, PORTAL_CSS, PageTop, Pill, PortalLogo, ProjectPill, TimeAxis, TimeSpan, type Tone, When, shortDate } from "../views/portal-ui";
+import { TodoRows, countTodos, todoList } from "../views/portal-todo";
 import { ProjectFields, formValues } from "../views/project-form";
 import { Head } from "../views/site";
-import { AskedFor, People, ProjectTop, clientFile, loadFrame, messagesPage, workspaceRoutes } from "./client-workspace";
+import { LatestUpdate, progressRoutes } from "./client-progress";
+import { AskedFor, BuildMeter, People, ProjectTop, WRITE_ERRORS, clientFile, inOrder, loadFrame, messagesPage, workspaceRoutes } from "./client-workspace";
 import { START_CHOICES } from "./public";
 
 /**
@@ -99,6 +111,7 @@ const OK: Record<string, string> = {
   sent: "Thanks, we have it. We'll reply within two business days.",
   request: "Request sent. The team will reply here.",
   reply: "Reply sent.",
+  confirmed: "Thanks. This one is closed.",
   joined: "You're in. Everything for your organization is here.",
   others: "Signed out on your other devices.",
   resent: "We sent a new code. Use the newest email.",
@@ -107,12 +120,10 @@ const OK: Record<string, string> = {
   removed: "Removed from your team.",
   revoked: "Invite canceled.",
   role: "Role updated.",
+  billing: "They can see billing now.",
+  nobilling: "Billing is hidden from them now.",
   signedout: "You're signed out.",
 };
-
-function typeLabel(type: string): string {
-  return isProjectType(type) ? shortType(type) : "Project";
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -127,7 +138,8 @@ function Page({ c, title, children }: { c: Context<AppEnv>; title: string; child
 
 const WHAT_IS_HERE: [IconName, string][] = [
   ["projects", "Where every project stands, and what comes next"],
-  ["mockup", "Notes, requirements, and mockups to approve"],
+  ["update", "An update every week until launch"],
+  ["mockup", "Requirements and mockups to approve"],
   ["messages", "Messages with the team"],
   ["proposal", "Proposals to approve and invoices to pay"],
   ["tutorial", "The finished product, and how to use it"],
@@ -439,11 +451,15 @@ async function inviteContext(db: D1Database, token: string) {
   return { link, clientId: link.client_id, org: client.company || client.name };
 }
 
-function InvitePage({ c, org, email, name, error }: { c: Context<AppEnv>; org: string; email: string; name: string; error?: any }) {
+const invitedToBilling = (link: ClientLink) => link.role === "owner" || Boolean(link.billing);
+
+function InvitePage({ c, org, email, name, billing, error }: { c: Context<AppEnv>; org: string; email: string; name: string; billing: boolean; error?: any }) {
   return (
     <AuthLayout c={c} title={`Join ${org}`}>
       <h1>Join {org}</h1>
-      <p class="muted">See every project, proposal and invoice for {org}, and send requests to the Built Once team.</p>
+      <p class="muted">
+        See every {billing ? "project, proposal and invoice" : "project"} for {org}, and send requests to the Built Once team.
+      </p>
       <ErrorAlert error={error} />
       <form method="post" class="stack">
         <label>
@@ -482,7 +498,7 @@ clientPortalRoutes.get("/invite/:token", async (c) => {
       </AuthLayout>,
     );
   }
-  return c.html(<InvitePage c={c} org={ctx.org} email={ctx.link.email} name={ctx.link.name ?? ""} />);
+  return c.html(<InvitePage c={c} org={ctx.org} email={ctx.link.email} name={ctx.link.name ?? ""} billing={invitedToBilling(ctx.link)} />);
 });
 
 clientPortalRoutes.post("/invite/:token", async (c) => {
@@ -491,12 +507,12 @@ clientPortalRoutes.post("/invite/:token", async (c) => {
   if (!ctx) return c.html(<LinkExpired c={c} what="invite" />, 410);
   const form = await c.req.parseBody();
   const name = String(form.name ?? "").trim().slice(0, 200);
-  if (!name) return c.html(<InvitePage c={c} org={ctx.org} email={ctx.link.email} name={name} error="Please add your name." />, 422);
+  if (!name) return c.html(<InvitePage c={c} org={ctx.org} email={ctx.link.email} name={name} billing={invitedToBilling(ctx.link)} error="Please add your name." />, 422);
   if (await emailTaken(db, ctx.link.email)) return c.redirect(`/portal/invite/${c.req.param("token")}`, 303);
   if (!(await claimLink(db, ctx.link.id))) return c.html(<LinkExpired c={c} what="invite" />, 410);
   let userId: string;
   try {
-    userId = await createClientUser(db, { clientId: ctx.clientId, name, email: ctx.link.email, role: ctx.link.role });
+    userId = await createClientUser(db, { clientId: ctx.clientId, name, email: ctx.link.email, role: ctx.link.role, billing: invitedToBilling(ctx.link) });
   } catch {
     // Two submits at once: the second hits the unique email.
     return c.redirect(`/portal/login?email=${encodeURIComponent(ctx.link.email)}`, 303);
@@ -572,7 +588,7 @@ function Schedule({ projects, org, today }: { projects: PlannedProject[]; org: s
               {seen.length ? (
                 seen.map((s) => <Bar seg={s} span={span} label proposed={p.proposed} />)
               ) : (
-                <span class="proj-idle">{p.status === "maintenance" ? "Changes and updates every month" : p.status === "complete" ? "All done" : "Dates come with the proposal"}</span>
+                <span class="proj-idle">{p.status === "maintenance" ? "Changes and updates every month" : p.status === "complete" ? "All done" : isBuilt(p.status) ? "An update every week until launch" : "Dates come with the proposal"}</span>
               )}
             </span>
             <ProjectPill status={p.status} />
@@ -605,86 +621,60 @@ function NextSteps() {
   );
 }
 
-/** The kinds of thing that can wait on a client, one and many. */
-const WAITING: [icons: IconName[], one: string, many: string][] = [
-  [["invoice"], "invoice", "invoices"],
-  [["proposal"], "proposal", "proposals"],
-  [["care"], "care plan", "care plans"],
-  [["mockup"], "mockup", "mockups"],
-  [["messages", "reply"], "message", "messages"],
-];
+/** What a new client can get done while we plan their project. Gone once it's all ticked, or work begins. */
+function FirstSteps({ project, done, owner }: { project: { id: string }; done: Awaited<ReturnType<typeof firstSteps>>; owner: boolean }) {
+  const steps: [done: boolean, title: string, text: string, href: string][] = [
+    [done.files, "Add your files", "Logos, photos, price lists, the spreadsheet you use now", `/portal/projects/${project.id}/files`],
+    ...(owner ? [[done.team, "Invite your team", "Anyone who should weigh in on the plan", "/portal/team"] as [boolean, string, string, string]] : []),
+    [done.message, "Tell us more", "Anything the form didn't ask about", `/portal/projects/${project.id}/messages`],
+  ];
+  return steps.every(([ok]) => ok) ? null : (
+    <section class="app-card app-flush">
+      <h2>Help us plan it well</h2>
+      <ul class="ask-list">
+        {steps.map(([ok, title, text, href]) => (
+          <li>
+            <a class={ok ? "first-step task-done" : "first-step"} href={href}>
+              <i class="task-box" aria-hidden="true">
+                {ok && <Icon name="check" />}
+              </i>
+              <span>
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </span>
+              {ok ? <span class="sr-only">Done</span> : <Icon name="next" />}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 clientPortalRoutes.get("/", async (c) => {
   const u = me(c);
   const db = c.env.DB;
-  const [ov, requests, activity, inProjects] = await Promise.all([
+  const billing = seesBilling(u);
+  const [ov, requests, activity, inProjects, tasks, updates, first] = await Promise.all([
     clientOverview(db, u.client_id),
     listClientRequests(db, u.client_id),
-    clientActivity(db, u.client_id, { limit: 7 }),
+    clientActivity(db, u.client_id, { limit: 7, billing }),
     waitingByProject(db, u),
+    openTasks(db, u.client_id),
+    latestUpdates(db, u.client_id),
+    firstSteps(db, u.client_id),
   ]);
   const org = clientLabel(u);
   const today = todayIso();
   const projects = withPlans(ov, today).filter((p) => p.status !== "lost");
-  const named = (p: { project_name: string }) => projectName(p.project_name, org);
-  const todos: { href: string; icon: IconName; title: string; sub: string; amount?: string; action: string; late?: boolean }[] = [
-    ...ov.invoices.map((i) => {
-      const late = Boolean(i.due_date && i.due_date < today);
-      return {
-        href: `/i/${i.token}`,
-        icon: "invoice" as const,
-        title: invoiceTitle(i),
-        sub: [`Invoice ${i.number}`, named(i), i.due_date && `${late ? "overdue since" : "due"} ${shortDate(i.due_date)}`].filter(Boolean).join(" · "),
-        amount: formatMoney(i.amount_cents),
-        action: "Pay",
-        late,
-      };
-    }),
-    ...ov.proposals.map((q) => ({
-      href: `/p/${q.token}`,
-      icon: "proposal" as const,
-      title: `${named(q)} proposal is ready`,
-      sub: [`Proposal ${q.number}`, q.valid_until && `valid until ${shortDate(q.valid_until)}`].filter(Boolean).join(" · "),
-      amount: formatMoney(q.total_cents),
-      action: "Review",
-    })),
-    ...ov.plans.map((m) => ({
-      href: `/m/${m.token}`,
-      icon: "care" as const,
-      title: m.status === "past_due" ? `Update the card for your ${m.name} care plan` : `${m.name} care plan is ready`,
-      sub: named(m),
-      amount: `${formatMoney(m.monthly_cents)}/mo`,
-      action: m.status === "past_due" ? "Update" : "Start",
-      late: m.status === "past_due",
-    })),
-    ...inProjects
-      .filter((w) => w.mockups)
-      .map((w) => ({
-        href: `/portal/projects/${w.project_id}/mockups`,
-        icon: "mockup" as const,
-        title: w.mockups === 1 ? `${w.mockup} mockup is ready` : `${w.mockups} mockups are ready`,
-        sub: named(w),
-        action: "Review",
-      })),
-    ...inProjects
-      .filter((w) => w.messages)
-      .map((w) => ({
-        href: `/portal/projects/${w.project_id}/messages`,
-        icon: "messages" as const,
-        title: w.messages === 1 ? "New message from the team" : `${w.messages} new messages from the team`,
-        sub: `${named(w)} · ${w.last_message}`,
-        action: "Read",
-      })),
-    ...requests.filter(needsReply).map((r) => ({ href: `/portal/requests/${r.id}`, icon: "reply" as const, title: r.title, sub: `The team replied · ${named(r)}`, action: "Read" })),
-  ];
-  const waiting = WAITING.map(([icons, one, many]) => [todos.filter((t) => icons.includes(t.icon)).length, one, many] as const)
-    .filter(([n]) => n)
-    .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
-    .join(", ");
+  const todos = todoList({ org, today, waiting: inProjects, tasks, requests, money: billing ? ov : undefined });
   const due = ov.invoices.reduce((sum, i) => sum + i.amount_cents, 0);
   const firstDue = ov.invoices.map((i) => i.due_date).filter((d): d is string => Boolean(d)).sort()[0];
   const now = projects.find((p) => !p.proposed && p.plan && p.plan.current >= 0);
   const next = now?.plan!.segments[now.plan!.current + 1];
+  // The last two weeks of updates, for the two projects heard from most recently.
+  const news = updates.filter((x) => x.posted_at! > addDays(today, -14)).slice(0, 2);
+  const planning = projects.every((p) => !isBuilt(p.status)) ? projects[0] : undefined;
   return c.html(
     <Page c={c} title="Overview">
       <PageTop title="Overview" sub={new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date())}>
@@ -700,8 +690,10 @@ clientPortalRoutes.get("/", async (c) => {
 
       <Figures
         items={[
-          { label: "Due now", value: formatMoney(due), note: !due ? "Nothing to pay" : firstDue ? (firstDue < today ? `Overdue since ${shortDate(firstDue)}` : `By ${shortDate(firstDue)}`) : "Ready to pay", strong: due > 0 },
-          { label: "Waiting on you", value: String(todos.length), note: waiting || "All caught up" },
+          ...(billing
+            ? [{ label: "Due now", value: formatMoney(due), note: !due ? "Nothing to pay" : firstDue ? (firstDue < today ? `Overdue since ${shortDate(firstDue)}` : `By ${shortDate(firstDue)}`) : "Ready to pay", strong: due > 0 }]
+            : []),
+          { label: "Waiting on you", value: String(todos.length), note: countTodos(todos) || "All caught up" },
           now
             ? { label: "Under way", value: now.plan!.segments[now.plan!.current]!.phase.name, note: `${projectName(now.name, org)}, until ${shortDate(now.plan!.segments[now.plan!.current]!.end)}` }
             : { label: "Projects", value: String(projects.length), note: projects.length === 1 ? CLIENT_PROJECT_STATUS[projects[0]!.status] : "With us" },
@@ -712,23 +704,11 @@ clientPortalRoutes.get("/", async (c) => {
       {todos.length > 0 && (
         <section class="app-card app-flush">
           <h2>Waiting on you</h2>
-          <ul class="todo-list">
-            {todos.map((t) => (
-              <li>
-                <a href={t.href} class={t.late ? "todo todo-late" : "todo"}>
-                  <Icon name={t.icon} />
-                  <span class="todo-text">
-                    <strong>{t.title}</strong>
-                    <span>{t.sub}</span>
-                  </span>
-                  <span class="todo-amount">{t.amount}</span>
-                  <span class={t.icon === "invoice" ? "todo-go todo-pay" : "todo-go"}>{t.action}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <TodoRows todos={todos} />
         </section>
       )}
+
+      {planning && <FirstSteps project={planning} done={first} owner={u.role === "owner"} />}
 
       {projects.length ? (
         <section class="app-card app-flush">
@@ -755,7 +735,15 @@ clientPortalRoutes.get("/", async (c) => {
         </section>
       )}
 
-      {projects.length > 0 && !projects.some((p) => p.plan) && <NextSteps />}
+      {news.length > 0 && (
+        <div class={news.length > 1 ? "app-grid app-grid-even" : "app-one"}>
+          {news.map((x) => (
+            <LatestUpdate update={x} name={projects.length > 1 ? projectName(x.project_name, org) : undefined} />
+          ))}
+        </div>
+      )}
+
+      {projects.some((p) => !isBuilt(p.status)) && !projects.some((p) => p.plan) && <NextSteps />}
 
       <div class="app-grid app-grid-even">
         <section class="app-card app-flush">
@@ -793,9 +781,19 @@ function RequestList({ rows, org, showProject = true }: { rows: RequestRow[]; or
                 <span class="req-meta">
                   {showProject && `${projectName(r.project_name, org)} · `}
                   {shortDate(r.updated_at)}
+                  {r.file_count > 0 && ` · ${r.file_count} ${r.file_count === 1 ? "file" : "files"}`}
                 </span>
               </span>
-              {reply ? <Pill tone="action">Team replied</Pill> : <Pill tone={requestTone(r.status)}>{REQUEST_STATUSES[r.status] ?? r.status}</Pill>}
+              <span class="req-state">
+                {r.urgency === "urgent" && !["done", "declined"].includes(r.status) && <Pill tone="late">Urgent</Pill>}
+                {reply ? (
+                  <Pill tone="action">Team replied</Pill>
+                ) : needsConfirm(r) ? (
+                  <Pill tone="action">Please check</Pill>
+                ) : (
+                  <Pill tone={requestTone(r.status)}>{REQUEST_STATUSES[r.status] ?? r.status}</Pill>
+                )}
+              </span>
             </a>
           </li>
         );
@@ -808,9 +806,11 @@ function RequestList({ rows, org, showProject = true }: { rows: RequestRow[]; or
 
 clientPortalRoutes.get("/projects", async (c) => {
   const u = me(c);
+  const db = c.env.DB;
   const org = clientLabel(u);
   const today = todayIso();
-  const projects = withPlans(await clientOverview(c.env.DB, u.client_id), today);
+  const [ov, updates, inProjects, built] = await Promise.all([clientOverview(db, u.client_id), latestUpdates(db, u.client_id), waitingByProject(db, u), builtByProject(db, u.client_id)]);
+  const projects = withPlans(ov, today);
   return c.html(
     <Page c={c} title="Projects">
       <PageTop title="Projects">
@@ -822,7 +822,11 @@ clientPortalRoutes.get("/projects", async (c) => {
         <section class="app-card app-flush">
           <ul class="proj-list">
             {projects.map((p) => {
-              const n = p.proposed ? 0 : (p.plan?.segments.length ?? 0);
+              const phases = p.proposed ? 0 : (p.plan?.segments.length ?? 0);
+              const update = updates.find((x) => x.project_id === p.id);
+              const w = inProjects.find((x) => x.project_id === p.id);
+              const [todo, fresh] = [todoCount(w), w?.messages ?? 0];
+              const features = parseStoredRequirements(p.shared_requirements_json)?.features.length ?? 0;
               return (
                 <li>
                   <a href={`/portal/projects/${p.id}`} class={p.status === "lost" ? "proj-row proj-closed" : "proj-row"}>
@@ -831,17 +835,39 @@ clientPortalRoutes.get("/projects", async (c) => {
                       <span>{stageNote(p)}</span>
                     </span>
                     <span class="proj-phases">
-                      {n > 0 && (
-                        <span class="meter" role="img" aria-label={`${p.phases_done} of ${n} phases done`}>
-                          {p.plan!.segments.map((s) => (
-                            <i class={`is-${s.state}`} />
-                          ))}
-                        </span>
+                      {phases > 0 && (
+                        <>
+                          <span class="meter" role="img" aria-label={`${p.phases_done} of ${phases} phases done`}>
+                            {p.plan!.segments.map((s) => (
+                              <i class={`is-${s.state}`} />
+                            ))}
+                          </span>
+                          <span>
+                            {p.phases_done} of {phases} phases
+                            {features > 0 && built.has(p.id) && `, ${built.get(p.id)} of ${features} features`}
+                          </span>
+                        </>
                       )}
-                      {n > 0 && `${p.phases_done} of ${n} phases done`}
                     </span>
-                    <span class="proj-when">Updated {shortDate(p.updated_at)}</span>
-                    <ProjectPill status={p.status} />
+                    <span class="proj-news">
+                      {update ? (
+                        <>
+                          <span>{update.summary}</span>
+                          <small>
+                            <i class={`health health-${update.health}`} title={HEALTH[update.health]} />
+                            Update, {shortDate(update.posted_at)}
+                          </small>
+                        </>
+                      ) : (
+                        <small>Updated {shortDate(p.updated_at)}</small>
+                      )}
+                    </span>
+                    <span class="proj-end">
+                      {todo + fresh > 0 && (
+                        <b class="count-pill">{[todo && `${todo} to do`, fresh && `${fresh} new ${fresh === 1 ? "message" : "messages"}`].filter(Boolean).join(", ")}</b>
+                      )}
+                      <ProjectPill status={p.status} />
+                    </span>
                   </a>
                 </li>
               );
@@ -929,7 +955,7 @@ const KIND_CHOICES: [kind: keyof typeof REQUEST_KINDS, label: string][] = [
 
 function RequestForm({ action, projects, org }: { action: string; projects?: { id: string; name: string }[]; org: string }) {
   return (
-    <form method="post" action={action} class="stack">
+    <form method="post" action={action} enctype="multipart/form-data" class="stack">
       <fieldset class="seg seg-fill">
         <legend class="sr-only">Type</legend>
         {KIND_CHOICES.map(([k, label], i) => (
@@ -955,7 +981,12 @@ function RequestForm({ action, projects, org }: { action: string; projects?: { i
       </label>
       <label>
         Details
-        <textarea name="body" rows={4} required />
+        <textarea name="body" rows={4} maxlength={10000} required />
+      </label>
+      <AttachField label="Attach screenshots or files" />
+      <label class="check">
+        <input type="checkbox" name="urgent" value="1" />
+        <span>Urgent: it's holding up our work</span>
       </label>
       <div>
         <button class="btn" type="submit">
@@ -998,12 +1029,31 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
   const frame = await loadFrame(c);
   if (!frame) return c.notFound();
   const { project, name } = frame;
-  const [view, team, activity] = await Promise.all([
+  const billing = seesBilling(u);
+  const [view, team, activity, updates, tasks, progress, requests, ov, first] = await Promise.all([
     clientProjectView(db, project),
     listClientUsers(db, u.client_id),
-    clientActivity(db, u.client_id, { projectId: project.id, limit: 6 }),
+    clientActivity(db, u.client_id, { projectId: project.id, limit: 6, billing }),
+    listUpdates(db, project.id, { posted: true }),
+    listTasks(db, project.id),
+    buildProgress(db, project.id),
+    listClientRequests(db, u.client_id),
+    billing ? clientOverview(db, u.client_id) : undefined,
+    firstSteps(db, u.client_id),
   ]);
   const today = todayIso();
+  const care = view.plans.find((m) => m.status === "active");
+  const use = care && (await planUse(db, [care.id], today)).get(care.id);
+  const features = inOrder(parseStoredRequirements(project.shared_requirements_json)?.features ?? []);
+  const todos = todoList({
+    org,
+    today,
+    waiting: frame.waiting ? [frame.waiting] : [],
+    tasks: tasks.filter((t) => !t.done_at).map((t) => ({ ...t, project_name: project.name })),
+    requests,
+    money: ov,
+    inside: project.id,
+  });
   const quote = view.quotes.find((q) => q.status === "sent" || q.status === "accepted");
   const proposed = !isBuilt(project.status);
   const start = project.start_date ?? (quote ? (JSON.parse(quote.snapshot_json) as QuoteSnapshot).start_date : nextMonday(today));
@@ -1013,12 +1063,12 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
   const [paid, due, later] = [sum("paid"), sum("open"), sum("draft")];
   const billed = paid + due + later;
   const docs = view.quotes.length + view.invoices.length + view.plans.length;
-  const err = c.req.query("err") === "request" ? "Please add a subject and a few words of detail." : undefined;
+  const err = requestError(c, "Please add a subject and a few words of detail.");
   const done = plan?.segments.filter((s) => s.state === "done").length ?? 0;
   return c.html(
     <Page c={c} title={name}>
       <ProjectTop frame={frame} tab="">
-        {quote?.status === "sent" && (
+        {quote?.status === "sent" && billing && (
           <a class="btn" href={`/p/${quote.token}`}>
             Review proposal
           </a>
@@ -1044,6 +1094,17 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
 
       <div class="app-grid">
         <div class="app-col">
+          {todos.length > 0 && project.status !== "lost" && (
+            <section class="app-card app-flush">
+              <h2>Waiting on you</h2>
+              <TodoRows todos={todos} />
+            </section>
+          )}
+
+          {!isBuilt(project.status) && project.status !== "lost" && <FirstSteps project={project} done={first} owner={u.role === "owner"} />}
+
+          {updates[0] && <LatestUpdate update={updates[0]} />}
+
           {plan && span && (
             <section class="app-card app-flush">
               <div class="card-head">
@@ -1087,68 +1148,70 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
 
           {!plan && project.status !== "lost" && !isBuilt(project.status) && <NextSteps />}
 
-          <section class="app-card app-flush">
-            <h2>Proposals and billing</h2>
-            {billed > 0 && (
-              <div class="paid">
-                <div class="paid-bar" role="img" aria-label={`${formatMoney(paid)} of ${formatMoney(billed)} paid`}>
-                  {paid > 0 && <i class="is-paid" style={`flex-grow:${paid}`} />}
-                  {due > 0 && <i class="is-due" style={`flex-grow:${due}`} />}
-                  {later > 0 && <i class="is-later" style={`flex-grow:${later}`} />}
+          {billing && (
+            <section class="app-card app-flush">
+              <h2>Proposals and billing</h2>
+              {billed > 0 && (
+                <div class="paid">
+                  <div class="paid-bar" role="img" aria-label={`${formatMoney(paid)} of ${formatMoney(billed)} paid`}>
+                    {paid > 0 && <i class="is-paid" style={`flex-grow:${paid}`} />}
+                    {due > 0 && <i class="is-due" style={`flex-grow:${due}`} />}
+                    {later > 0 && <i class="is-later" style={`flex-grow:${later}`} />}
+                  </div>
+                  <ul>
+                    <li class="is-paid">
+                      Paid <strong>{formatMoney(paid)}</strong>
+                    </li>
+                    {due > 0 && (
+                      <li class="is-due">
+                        Due now <strong>{formatMoney(due)}</strong>
+                      </li>
+                    )}
+                    {later > 0 && (
+                      <li class="is-later">
+                        Later <strong>{formatMoney(later)}</strong>
+                      </li>
+                    )}
+                  </ul>
                 </div>
-                <ul>
-                  <li class="is-paid">
-                    Paid <strong>{formatMoney(paid)}</strong>
-                  </li>
-                  {due > 0 && (
-                    <li class="is-due">
-                      Due now <strong>{formatMoney(due)}</strong>
-                    </li>
-                  )}
-                  {later > 0 && (
-                    <li class="is-later">
-                      Later <strong>{formatMoney(later)}</strong>
-                    </li>
-                  )}
-                </ul>
-              </div>
-            )}
-            {docs ? (
-              <ul class="doc-list">
-                {view.quotes.map((q) => (
-                  <DocRow
-                    href={`/p/${q.token}`}
-                    kind="Proposal"
-                    title={q.number}
-                    sub={shortDate(q.sent_at ?? q.created_at)}
-                    amount={formatMoney(q.total_cents)}
-                    tone={q.status === "sent" ? "action" : q.status === "accepted" ? "done" : "quiet"}
-                    state={q.status === "sent" ? "Review" : q.status === "accepted" ? "Accepted" : "Declined"}
-                  />
-                ))}
-                {view.invoices.map((i) => {
-                  const late = i.status === "open" && i.due_date && i.due_date < today;
-                  return (
+              )}
+              {docs ? (
+                <ul class="doc-list">
+                  {view.quotes.map((q) => (
                     <DocRow
-                      href={`/i/${i.token}`}
-                      kind="Invoice"
-                      title={invoiceTitle({ description: i.description, project_name: project.name })}
-                      sub={[i.number, i.status === "open" && i.due_date && `due ${shortDate(i.due_date)}`, i.status === "paid" && `paid ${shortDate(i.paid_at)}`].filter(Boolean).join(" · ")}
-                      amount={formatMoney(i.amount_cents)}
-                      tone={late ? "late" : i.status === "open" ? "action" : i.status === "paid" ? "done" : "quiet"}
-                      state={late ? "Overdue" : i.status === "open" ? "Due" : i.status === "paid" ? "Paid" : "Scheduled"}
+                      href={`/p/${q.token}`}
+                      kind="Proposal"
+                      title={q.number}
+                      sub={shortDate(q.sent_at ?? q.created_at)}
+                      amount={formatMoney(q.total_cents)}
+                      tone={q.status === "sent" ? "action" : q.status === "accepted" ? "done" : "quiet"}
+                      state={q.status === "sent" ? "Review" : q.status === "accepted" ? "Accepted" : "Declined"}
                     />
-                  );
-                })}
-                {view.plans.map((m) => {
-                  const [state, tone] = PLAN_STATE[m.status] ?? [m.status, "quiet" as Tone];
-                  return <DocRow href={`/m/${m.token}`} kind="Care plan" title={m.name} sub={`${m.hours_included}h a month`} amount={`${formatMoney(m.monthly_cents)}/mo`} tone={tone} state={state} />;
-                })}
-              </ul>
-            ) : (
-              <p class="card-none">The proposal will appear here, then an invoice as each phase starts.</p>
-            )}
-          </section>
+                  ))}
+                  {view.invoices.map((i) => {
+                    const late = i.status === "open" && i.due_date && i.due_date < today;
+                    return (
+                      <DocRow
+                        href={`/i/${i.token}`}
+                        kind="Invoice"
+                        title={invoiceTitle({ description: i.description, project_name: project.name })}
+                        sub={[i.number, i.status === "open" && i.due_date && `due ${shortDate(i.due_date)}`, i.status === "paid" && `paid ${shortDate(i.paid_at)}`].filter(Boolean).join(" · ")}
+                        amount={formatMoney(i.amount_cents)}
+                        tone={late ? "late" : i.status === "open" ? "action" : i.status === "paid" ? "done" : "quiet"}
+                        state={late ? "Overdue" : i.status === "open" ? "Due" : i.status === "paid" ? "Paid" : "Scheduled"}
+                      />
+                    );
+                  })}
+                  {view.plans.map((m) => {
+                    const [state, tone] = PLAN_STATE[m.status] ?? [m.status, "quiet" as Tone];
+                    return <DocRow href={`/m/${m.token}`} kind="Care plan" title={m.name} sub={`${m.hours_included}h a month`} amount={`${formatMoney(m.monthly_cents)}/mo`} tone={tone} state={state} />;
+                  })}
+                </ul>
+              ) : (
+                <p class="card-none">The proposal will appear here, then an invoice as each phase starts.</p>
+              )}
+            </section>
+          )}
 
           <section class="app-card app-flush" id="requests">
             <h2>Requests</h2>
@@ -1171,6 +1234,44 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
         <aside class="app-side">
           {/* Until the requirements are written up, this is what we're working from. */}
           {!project.requirements_shared_at && !isBuilt(project.status) && view.intake.map((n) => <AskedFor note={n} />)}
+          {features.length > 0 && progress.size > 0 && (
+            <section class="app-card">
+              <div class="card-head">
+                <h2>What we're building</h2>
+                <a href={`/portal/projects/${project.id}/requirements`}>See all</a>
+              </div>
+              <BuildMeter ordered={features} progress={progress} />
+              <ul class="built-list">
+                {features
+                  .filter((f) => ["building", "ready"].includes(progress.get(f.id)?.status ?? ""))
+                  .slice(0, 5)
+                  .map((f) => (
+                    <li>
+                      <a href={`/portal/projects/${project.id}/requirements/${f.id}`}>{f.title}</a>
+                      <span>{BUILD_STATUSES[progress.get(f.id)!.status]}</span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
+          {care && use && (
+            <section class="app-card">
+              <h2>{care.name} care plan</h2>
+              <HoursUsed used={use.used} included={care.hours_included} />
+              {use.recent.length > 0 && (
+                <ul class="built-list">
+                  {use.recent.map((l) => (
+                    <li>
+                      <span>{l.description}</span>
+                      <span>
+                        {shortDate(l.work_date)}, {l.hours}h
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {activity.length > 0 && (
             <section class="app-card">
               <h2>History</h2>
@@ -1185,35 +1286,53 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
 });
 
 clientPortalRoutes.route("/projects", workspaceRoutes);
+clientPortalRoutes.route("/projects", progressRoutes);
 clientPortalRoutes.get("/messages", messagesPage);
 clientPortalRoutes.get("/files/:fileId", clientFile);
 
 /* ---------------- Requests ---------------- */
 
-async function sendNewRequest(c: Context<AppEnv>, project: ProjectWithClient, form: Record<string, unknown>) {
+/** What went wrong with a request or reply, from ?err=. */
+const requestError = (c: Context<AppEnv>, missing: string) => {
+  const err = c.req.query("err") ?? "";
+  return err === "request" ? missing : (WRITE_ERRORS[err] ?? undefined);
+};
+
+/** Reads what a client is sending on a request: the form and its files, checked. */
+async function readSent(c: Context<AppEnv>): Promise<{ form: Record<string, unknown>; uploads: Upload[] } | { error: string }> {
+  const { files, ...rest } = await c.req.parseBody({ all: true });
+  const uploads = await readUploads(files, { documents: true });
+  return Array.isArray(uploads) ? { form: Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, [v].flat()[0]])), uploads } : { error: uploads.code };
+}
+
+/** Its id, or what stopped it. */
+async function sendNewRequest(c: Context<AppEnv>, project: ProjectWithClient, form: Record<string, unknown>, uploads: Upload[]): Promise<{ id: string } | { error: string }> {
   const u = me(c);
   const title = String(form.title ?? "").trim().slice(0, 200);
   const body = String(form.body ?? "").trim().slice(0, 10000);
   const kind = isRequestKind(form.kind) ? form.kind : "change";
-  if (title.length < 3 || body.length < 3) return null;
-  const id = await createRequest(c.env.DB, { projectId: project.id, user: { id: u.id, name: u.name }, kind, title, body });
+  if (title.length < 3 || body.length < 3) return { error: "request" };
+  if (!(await clientRoom(c.env.DB, project.id, uploads))) return { error: "full" };
+  const urgent = form.urgent === "1";
+  const id = await createRequest(c.env.DB, { projectId: project.id, user: { id: u.id, name: u.name }, kind, title, body, urgent, uploads });
   c.executionCtx.waitUntil(
     notifyOwner(
       c.env,
-      `New request: ${title}`,
-      `${u.name} (${clientLabel(u)}) on ${project.name}\n${REQUEST_KINDS[kind]}\n\n${body}\n\nReply: ${absoluteUrl(c, `/admin/requests/${id}`)}`,
+      `${urgent ? "Urgent" : "New"} request: ${title}`,
+      `${u.name} (${clientLabel(u)}) on ${project.name}\n${REQUEST_KINDS[kind]}${uploads.length ? `, ${uploads.length} attached` : ""}\n\n${body}\n\nReply: ${absoluteUrl(c, `/admin/requests/${id}`)}`,
     ),
   );
-  return id;
+  return { id };
 }
 
 clientPortalRoutes.post("/projects/:id/requests", async (c) => {
   const u = me(c);
   const project = await getClientProject(c.env.DB, u.client_id, c.req.param("id"));
   if (!project) return c.notFound();
-  const id = await sendNewRequest(c, project, await c.req.parseBody());
-  if (!id) return c.redirect(`/portal/projects/${project.id}?err=request#requests`, 303);
-  return c.redirect(`/portal/requests/${id}?ok=request`, 303);
+  const sent = await readSent(c);
+  const done = "error" in sent ? sent : await sendNewRequest(c, project, sent.form, sent.uploads);
+  if ("error" in done) return c.redirect(`/portal/projects/${project.id}?err=${done.error}#requests`, 303);
+  return c.redirect(`/portal/requests/${done.id}?ok=request`, 303);
 });
 
 const SHOW: Record<string, [label: string, keep: (r: RequestRow) => boolean]> = {
@@ -1228,7 +1347,7 @@ clientPortalRoutes.get("/requests", async (c) => {
   const [all, nav] = await Promise.all([listClientRequests(db, u.client_id), portalNav(db, u)]);
   const show = SHOW[c.req.query("show") ?? ""] ? c.req.query("show")! : "all";
   const rows = show === "all" ? all : all.filter(SHOW[show]![1]);
-  const err = c.req.query("err") === "request" ? "Please pick a project and add a subject and a few words of detail." : undefined;
+  const err = requestError(c, "Please pick a project and add a subject and a few words of detail.");
   return c.html(
     <Page c={c} title="Requests">
       <PageTop title="Requests" sub="Changes and problems, followed until they're done." />
@@ -1265,12 +1384,12 @@ clientPortalRoutes.get("/requests", async (c) => {
 
 clientPortalRoutes.post("/requests", async (c) => {
   const u = me(c);
-  const form = await c.req.parseBody();
-  const project = await getClientProject(c.env.DB, u.client_id, String(form.project_id ?? ""));
-  if (!project) return c.redirect("/portal/requests?err=request", 303);
-  const id = await sendNewRequest(c, project, form);
-  if (!id) return c.redirect("/portal/requests?err=request", 303);
-  return c.redirect(`/portal/requests/${id}?ok=request`, 303);
+  const sent = await readSent(c);
+  if ("error" in sent) return c.redirect(`/portal/requests?err=${sent.error}#new`, 303);
+  const project = await getClientProject(c.env.DB, u.client_id, String(sent.form.project_id ?? ""));
+  const done = project ? await sendNewRequest(c, project, sent.form, sent.uploads) : { error: "request" };
+  if ("error" in done) return c.redirect(`/portal/requests?err=${done.error}#new`, 303);
+  return c.redirect(`/portal/requests/${done.id}?ok=request`, 303);
 });
 
 async function loadOwnRequest(c: Context<AppEnv>) {
@@ -1283,9 +1402,9 @@ clientPortalRoutes.get("/requests/:id", async (c) => {
   if (!r) return c.notFound();
   const u = me(c);
   const org = clientLabel(u);
-  const messages = await requestMessages(c.env.DB, r.id);
+  const messages = await requestMessages(c.env.DB, r);
   const closed = r.status === "done" || r.status === "declined";
-  const err = c.req.query("err") === "empty" ? "Write a few words before sending." : undefined;
+  const err = WRITE_ERRORS[c.req.query("err") ?? ""];
   const people = [...new Map(messages.map((m) => [m.author_name, m])).values()];
   return c.html(
     <Page c={c} title={r.title}>
@@ -1300,24 +1419,36 @@ clientPortalRoutes.get("/requests/:id", async (c) => {
                   <strong>{m.author_name}</strong>
                   <When at={m.created_at} />
                 </header>
-                <p class="prewrap">{m.body}</p>
+                {m.body && <p class="prewrap">{raw(linkify(m.body))}</p>}
+                <Attachments files={m.files} base="/portal/files" />
               </div>
             </article>
           ))}
-          <form method="post" action={`/portal/requests/${r.id}/reply`} class="msg-reply">
+          {needsConfirm(r) && (
+            <form method="post" action={`/portal/requests/${r.id}/confirm`} class="confirm">
+              <p>
+                <strong>{r.kind === "bug" ? "Is it fixed?" : "Is it how you wanted it?"}</strong> We've marked this as done. If something's still off, reply below and it opens again.
+              </p>
+              <button class="btn" type="submit">
+                {r.kind === "bug" ? "Yes, it's fixed" : "Yes, all good"}
+              </button>
+            </form>
+          )}
+          <form method="post" action={`/portal/requests/${r.id}/reply`} enctype="multipart/form-data" class="msg-reply">
             <Avatar name={u.name} />
-            <div class="stack">
+            <div class="write">
               <ErrorAlert error={err} />
               <label>
                 <span class="sr-only">Reply</span>
-                <textarea name="body" rows={3} required placeholder="Write a reply" />
+                <textarea name="body" rows={3} maxlength={10000} required placeholder="Write a reply" data-send />
               </label>
-              <div class="msg-send">
-                <button class="btn" type="submit">
+              <div class="write-go">
+                <AttachField />
+                <button class="btn btn-small" type="submit">
                   Send reply
                 </button>
-                {closed && <span>This request is {r.status === "done" ? "done" : "closed"}. A reply opens it again.</span>}
               </div>
+              {closed && <p class="hint">This request is {r.status === "done" ? "done" : "closed"}. A reply opens it again.</p>}
             </div>
           </form>
         </section>
@@ -1330,11 +1461,22 @@ clientPortalRoutes.get("/requests/:id", async (c) => {
                 <a href={`/portal/projects/${r.project_id}`}>{projectName(r.project_name, org)}</a>
               </dd>
               <dt>Type</dt>
-              <dd>{REQUEST_KINDS[r.kind] ?? r.kind}</dd>
+              <dd>
+                {REQUEST_KINDS[r.kind] ?? r.kind}
+                {r.urgency === "urgent" && ", urgent"}
+              </dd>
               <dt>Sent</dt>
               <dd>{shortDate(r.created_at)}</dd>
               <dt>Updated</dt>
               <dd>{shortDate(r.updated_at)}</dd>
+              {r.confirmed_at && (
+                <>
+                  <dt>Checked</dt>
+                  <dd>
+                    {r.confirmed_by}, {shortDate(r.confirmed_at)}
+                  </dd>
+                </>
+              )}
             </dl>
           </section>
           <section class="app-card">
@@ -1360,23 +1502,99 @@ clientPortalRoutes.post("/requests/:id/reply", async (c) => {
   const u = me(c);
   const r = await loadOwnRequest(c);
   if (!r) return c.notFound();
-  const form = await c.req.parseBody();
-  const body = String(form.body ?? "").trim().slice(0, 10000);
-  if (!body) return c.redirect(`/portal/requests/${r.id}?err=empty`, 303);
-  await addRequestMessage(c.env.DB, r, { author: "client", userId: u.id, authorName: u.name, body });
+  const sent = await readSent(c);
+  if ("error" in sent) return c.redirect(`/portal/requests/${r.id}?err=${sent.error}`, 303);
+  const { uploads } = sent;
+  const body = String(sent.form.body ?? "").trim().slice(0, 10000);
+  if (!body && !uploads.length) return c.redirect(`/portal/requests/${r.id}?err=empty`, 303);
+  if (!(await clientRoom(c.env.DB, r.project_id, uploads))) return c.redirect(`/portal/requests/${r.id}?err=full`, 303);
+  await addRequestMessage(c.env.DB, r, { author: "client", userId: u.id, authorName: u.name, body, uploads });
   c.executionCtx.waitUntil(
-    notifyOwner(c.env, `Reply on: ${r.title}`, `${u.name} (${clientLabel(u)}) wrote:\n\n${body}\n\nReply: ${absoluteUrl(c, `/admin/requests/${r.id}`)}`),
+    notifyOwner(
+      c.env,
+      `Reply on: ${r.title}`,
+      `${u.name} (${clientLabel(u)}) wrote:\n\n${body || "Sent a file."}${body && uploads.length ? `\n\n${uploads.length} attached` : ""}\n\nReply: ${absoluteUrl(c, `/admin/requests/${r.id}`)}`,
+    ),
   );
   return c.redirect(`/portal/requests/${r.id}?ok=reply`, 303);
+});
+
+clientPortalRoutes.post("/requests/:id/confirm", async (c) => {
+  const r = await loadOwnRequest(c);
+  if (!r) return c.notFound();
+  const done = await confirmRequest(c.env.DB, r, me(c).name);
+  return c.redirect(`/portal/requests/${r.id}${done ? "?ok=confirmed" : ""}`, 303);
+});
+
+/* ---------------- Search ---------------- */
+
+clientPortalRoutes.get("/search", async (c) => {
+  const u = me(c);
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  const found = q.length > 1 ? await searchPortal(c.env.DB, { id: u.client_id, org: clientLabel(u), billing: seesBilling(u) }, q) : [];
+  const groups = SEARCH_GROUPS.map((g) => [g, found.filter((f) => f.group === g)] as const).filter(([, rows]) => rows.length);
+  return c.html(
+    <Page c={c} title={q ? `Search: ${q}` : "Search"}>
+      <PageTop title="Search" />
+      <form action="/portal/search" class="search-form" role="search">
+        <label>
+          <span class="sr-only">Search the portal</span>
+          <Icon name="search" />
+          <input type="search" name="q" value={q} maxlength={100} placeholder="Messages, files, requirements, invoices" autofocus={!found.length} />
+        </label>
+        <button class="btn" type="submit">
+          Search
+        </button>
+      </form>
+      {groups.length > 0 ? (
+        <div class="app-card app-flush found">
+          {groups.map(([g, rows]) => (
+            <section>
+              <h2>{g}</h2>
+              <ul>
+                {rows.map((f) => (
+                  <li>
+                    <a href={f.href} {...(f.group === "Files" ? { target: "_blank", rel: "noopener" } : {})}>
+                      <strong>{f.title}</strong>
+                      {f.excerpt && <span>{f.excerpt}</span>}
+                      <small>{[f.project, f.at && shortDate(f.at)].filter(Boolean).join(" · ")}</small>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <section class="app-card app-empty">
+          <h2>{q.length > 1 ? `Nothing found for "${q}"` : "Search everything in one go"}</h2>
+          <p>{q.length > 1 ? "Try fewer words, or part of a word." : "Projects, requirements, mockups, messages, requests and files."}</p>
+        </section>
+      )}
+    </Page>,
+  );
 });
 
 /* ---------------- Billing ---------------- */
 
 clientPortalRoutes.get("/billing", async (c) => {
   const u = me(c);
+  if (!seesBilling(u)) {
+    return c.html(
+      <Page c={c} title="Billing">
+        <PageTop title="Billing" />
+        <section class="app-card app-empty">
+          <h2>Billing is off for your account</h2>
+          <p>An owner on your team can turn it on, on the Team page.</p>
+        </section>
+      </Page>,
+      403,
+    );
+  }
   const org = clientLabel(u);
   const today = todayIso();
   const b = await clientBilling(c.env.DB, u.client_id, { scheduled: true });
+  const use = await planUse(c.env.DB, b.plans.filter((m) => m.status === "active").map((m) => m.id), today);
   const t = billingTotals(b);
   const monthly = b.plans.filter((m) => m.status === "active").reduce((n, m) => n + m.monthly_cents, 0);
   const nothing = !b.invoices.length && !b.proposals.length && !b.plans.length;
@@ -1392,7 +1610,7 @@ clientPortalRoutes.get("/billing", async (c) => {
         ]}
       />
       <div class="app-card app-flush bills">
-        {nothing ? <p class="card-none">Nothing here yet. Proposals and invoices will show up as your project gets going.</p> : <BillingLists b={b} org={org} today={today} />}
+        {nothing ? <p class="card-none">Nothing here yet. Proposals and invoices will show up as your project gets going.</p> : <BillingLists b={b} org={org} today={today} use={use} />}
       </div>
       {!nothing && <p class="app-fine">{c.get("settings").payment_instructions}</p>}
     </Page>,
@@ -1412,11 +1630,10 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
   const db = c.env.DB;
   const [team, invites] = await Promise.all([listClientUsers(db, u.client_id), pendingInvites(db, u.client_id)]);
   const owner = u.role === "owner";
-  const org = clientLabel(u);
   const v = opts.values ?? {};
   return (
     <Page c={c} title="Team">
-      <PageTop title="Team" sub="Everyone here can see all projects and billing, and send requests." />
+      <PageTop title="Team" sub="Everyone here can see all projects and send requests. Owners choose who sees billing." />
       <div class="app-grid">
         <div class="app-col">
           <section class="app-card app-flush">
@@ -1441,7 +1658,7 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
                       <span>{i.email}</span>
                     </span>
                     <span class="member-seen">Expires {shortDate(i.expires_at)}</span>
-                    <Pill tone="quiet">{CLIENT_ROLES[i.role]}</Pill>
+                    <Pill tone="quiet">{i.role === "member" && !i.billing ? "Member, no billing" : CLIENT_ROLES[i.role]}</Pill>
                     {owner && (
                       <span class="member-actions">
                         <form method="post" action={`/portal/team/invites/${i.id}/revoke`}>
@@ -1500,6 +1717,10 @@ async function teamPage(c: Context<AppEnv>, opts: { invite?: InviteResult; error
                   </div>
                   <p class="hint">Owners can also invite and remove people.</p>
                 </fieldset>
+                <label class="check">
+                  <input type="checkbox" name="billing" value="1" checked={!v.email || v.billing === "1"} />
+                  <span>Can see prices, proposals and invoices</span>
+                </label>
                 <button class="btn btn-block" type="submit">
                   Create invite
                 </button>
@@ -1527,11 +1748,19 @@ function MemberRow({ person, me: u, owner }: { person: ClientUser; me: PortalUse
         <span>{person.email}</span>
       </span>
       <span class="member-seen">{person.last_login_at ? `Last here ${shortDate(person.last_login_at)}` : "Not signed in yet"}</span>
-      <Pill tone={person.role === "owner" ? "info" : "quiet"}>{CLIENT_ROLES[person.role]}</Pill>
+      <Pill tone={person.role === "owner" ? "info" : "quiet"}>{seesBilling(person) ? CLIENT_ROLES[person.role] : "Member, no billing"}</Pill>
       {owner && (
         <span class="member-actions">
           {!self && (
             <>
+              {person.role === "member" && (
+                <form method="post" action={`/portal/team/${person.id}/billing`}>
+                  <input type="hidden" name="billing" value={person.billing ? "" : "1"} />
+                  <button class="linklike" type="submit">
+                    {person.billing ? "Hide billing" : "Show billing"}
+                  </button>
+                </form>
+              )}
               <form method="post" action={`/portal/team/${person.id}/role`}>
                 <input type="hidden" name="role" value={person.role === "owner" ? "member" : "owner"} />
                 <button class="linklike" type="submit">
@@ -1560,6 +1789,7 @@ clientPortalRoutes.post("/team/invite", async (c) => {
   const values = formValues(await c.req.parseBody());
   const email = normalizeEmail(values.email ?? "");
   const role = isClientRole(values.role) ? values.role : "member";
+  const billing = role === "owner" || values.billing === "1";
   if (!email || !isEmail(email)) return c.html(await teamPage(c, { error: "Please add a valid email.", values }), 422);
   const taken = await emailTaken(db, email);
   if (taken) {
@@ -1569,14 +1799,14 @@ clientPortalRoutes.post("/team/invite", async (c) => {
         : `${email} already has a portal account with another organization. Use a different email, or email us and we'll sort it out.`;
     return c.html(await teamPage(c, { error, values }), 422);
   }
-  const { token } = await createLink(db, { kind: "invite", clientId: u.client_id, email, name: values.name || null, role, createdBy: `client:${u.id}` });
+  const { token } = await createLink(db, { kind: "invite", clientId: u.client_id, email, name: values.name || null, role, billing, createdBy: `client:${u.id}` });
   const link = absoluteUrl(c, `/portal/invite/${token}`);
   const org = clientLabel(u);
   const emailed = await sendEmail(
     c.env,
     email,
     `${u.name} invited you to ${org} on Built Once`,
-    `${u.name} invited you to the Built Once client portal for ${org}, where you can follow projects, review proposals and invoices, and send requests to the team.\n\nAccept the invite:\n${link}\n\nThe link works once, for 14 days.`,
+    `${u.name} invited you to the Built Once client portal for ${org}, where you can follow projects, ${billing ? "review proposals and invoices, " : "review mockups, "}and send requests to the team.\n\nAccept the invite:\n${link}\n\nThe link works once, for 14 days.`,
   );
   await logActivity(db, null, "portal", `${u.name} invited ${email} to ${org}'s portal`);
   return c.html(await teamPage(c, { invite: { email, link, emailed } }));
@@ -1598,6 +1828,14 @@ clientPortalRoutes.post("/team/:userId/role", async (c) => {
   const role = isClientRole(form.role) ? form.role : "member";
   await c.env.DB.prepare("UPDATE client_users SET role = ?, updated_at = ? WHERE id = ?").bind(role, nowIso(), person.id).run();
   return c.redirect("/portal/team?ok=role", 303);
+});
+
+clientPortalRoutes.post("/team/:userId/billing", async (c) => {
+  const person = await teammate(c);
+  if (!person || person.role === "owner") return c.notFound();
+  const on = (await c.req.parseBody()).billing === "1";
+  await c.env.DB.prepare("UPDATE client_users SET billing = ?, updated_at = ? WHERE id = ?").bind(on ? 1 : 0, nowIso(), person.id).run();
+  return c.redirect(`/portal/team?ok=${on ? "billing" : "nobilling"}`, 303);
 });
 
 clientPortalRoutes.post("/team/:userId/remove", async (c) => {

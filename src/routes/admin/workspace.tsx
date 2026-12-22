@@ -4,6 +4,7 @@ import { raw } from "hono/html";
 import type { AppEnv } from "../../env";
 import { type ClientUser, absoluteUrl, listClientUsers } from "../../lib/accounts";
 import { emailConfigured, sendEmail } from "../../lib/email";
+import { BUILD_STATUSES, type Progress } from "../../lib/progress";
 import { getProject, logActivity, touchProject } from "../../lib/services";
 import { type Feature, PRIORITIES, type Priority, type Requirements, emptyRequirements, newFeature, parseStoredRequirements, withIds } from "../../lib/requirements";
 import type { ProjectWithClient } from "../../lib/types";
@@ -29,6 +30,7 @@ import {
   moveItemUp,
   projectFiles,
   projectMessages,
+  readPin,
   readUpTo,
   readUploads,
   saveFiles,
@@ -78,31 +80,33 @@ export function NotifyField({ users, clientId, canEmail }: Audience) {
 }
 
 /** Emails everyone at the client who can sign in. How many went out. */
-async function emailClient(c: Context<AppEnv>, p: ProjectWithClient, subject: string, text: string, path: string): Promise<number> {
+export async function emailClient(c: Context<AppEnv>, p: ProjectWithClient, subject: string, text: string, path: string): Promise<number> {
   if (!emailConfigured(c.env)) return 0;
   const users = await listClientUsers(c.env.DB, p.client_id);
   const sent = await Promise.all(users.map((u) => sendEmail(c.env, u.email, subject, `${text}\n\n—\nOpen it in your portal:\n${absoluteUrl(c, path)}`)));
   return sent.filter(Boolean).length;
 }
 
-const told = (n: number) => (n ? ` ${n === 1 ? "One person" : `${n} people`} emailed.` : "");
+export const told = (n: number) => (n ? ` ${n === 1 ? "One person" : `${n} people`} emailed.` : "");
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 /* ---------------- Messages ---------------- */
 
 /** Where in admin to find what a message is about. */
-function topicPage(projectId: string, topic: string): string {
+export function topicPage(projectId: string, topic: string): string {
   const base = `/admin/projects/${projectId}`;
   const [kind, id = ""] = topic.split(/:(.*)/s);
   if (kind === "req") return `${base}/requirement/${id}`;
   if (kind === "note") return `${base}?tab=requirements#note-${id}`;
-  if (kind === "item") return `${base}?tab=mockups#item-${id}`;
+  if (kind === "item") return `${base}/mockup/${id}`;
+  if (kind === "update" || kind === "task") return `${base}?tab=updates#${kind}-${id}`;
+  if (kind === "files") return `${base}?tab=files`;
   return `${base}?tab=requirements`;
 }
 
 /** Messages in order. In the whole conversation, each says what it's about and can be answered there. */
-function Thread({ p, messages, seen, whole = false }: { p: ProjectWithClient; messages: ProjectMessage[]; seen: number; whole?: boolean }) {
+export function Thread({ p, messages, seen, whole = false }: { p: ProjectWithClient; messages: ProjectMessage[]; seen: number; whole?: boolean }) {
   return (
     <ol class="thread">
       {messages.map((m) => (
@@ -129,7 +133,7 @@ function Thread({ p, messages, seen, whole = false }: { p: ProjectWithClient; me
 }
 
 /** Writes to the client: in the conversation, or on the thing it's about. */
-function WriteForm({ p, topic, audience, title, button }: { p: ProjectWithClient; topic?: Topic | null; audience: Audience; title: string; button: string }) {
+export function WriteForm({ p, topic, audience, title, button }: { p: ProjectWithClient; topic?: Topic | null; audience: Audience; title: string; button: string }) {
   return (
     <form method="post" action={`/admin/projects/${p.id}/messages`} enctype="multipart/form-data" class="card stack" id="write" data-busy="Sending…">
       <h2>{title}</h2>
@@ -166,14 +170,15 @@ workspaceAdminRoutes.post("/:id/messages", async (c) => {
   if (!p) return c.notFound();
   const form = await c.req.parseBody({ all: true });
   const topic = await findTopic(c.env.DB, p, form.topic);
-  // A comment on a requirement goes back to it. Everything else is in the conversation.
-  const url = topic?.key.startsWith("req:") ? topicPage(p.id, topic.key) : `/admin/projects/${p.id}?tab=messages`;
+  // A comment on a requirement or a mockup goes back to it. Everything else is in the conversation.
+  const item = topic?.key.startsWith("item:") ? await getItem(c.env.DB, p.id, topic.key.slice(5)) : null;
+  const url = topic && (topic.key.startsWith("req:") || item?.kind === "mockup") ? topicPage(p.id, topic.key) : `/admin/projects/${p.id}?tab=messages`;
   const body = typeof form.body === "string" ? form.body.trim() : "";
   const uploads = await readUploads(form.files, { documents: true });
   if (!Array.isArray(uploads)) return back(c, url, undefined, uploads.text);
   if (form.topic && !topic) return back(c, url, undefined, "The client can't see that yet. Share it first.");
   if (!body && !uploads.length) return back(c, url, undefined, "Write a message or attach a file first.");
-  await sendProjectMessage(c.env.DB, { projectId: p.id, author: "team", authorName: `${c.get("settings").business_name} team`, about: topic?.label, topic: topic?.key, body, uploads });
+  await sendProjectMessage(c.env.DB, { projectId: p.id, author: "team", authorName: `${c.get("settings").business_name} team`, about: topic?.label, topic: topic?.key, body, uploads, pin: item && readPin(form, item) });
   await logActivity(c.env.DB, p.id, "message", topic ? `Comment sent on ${topic.label}` : "Message sent to the client");
   const words = [body, uploads.length > 0 && `${uploads.length === 1 ? "1 file" : `${uploads.length} files`} attached.`].filter(Boolean).join("\n\n");
   const n = form.notify ? await emailClient(c, p, topic ? `${topic.label}: new comment` : `New message about ${p.name}`, words, `/portal/projects/${p.id}${topic?.path ?? "/messages"}`) : 0;
@@ -185,7 +190,10 @@ workspaceAdminRoutes.post("/:id/messages", async (c) => {
 const LEVELS: Record<Priority, string> = { must: "Must have", should: "Should have", could: "Later" };
 
 /** The list of requirements, each with what's been added to it. */
-export function RequirementList({ p, req, counts }: { p: ProjectWithClient; req: Requirements | null; counts: Map<string, TopicCount> }) {
+export function RequirementList({ p, req, counts, progress, audience }: { p: ProjectWithClient; req: Requirements | null; counts: Map<string, TopicCount>; progress: Map<string, Progress>; audience: Audience }) {
+  // How far along it is only means something to the client on what they can see.
+  const shared = new Set(parseStoredRequirements(p.shared_requirements_json)?.features.map((f) => f.id));
+  const trackable = req?.features.some((f) => shared.has(f.id)) ?? false;
   return (
     <div class="reqs">
       <div class="card-head">
@@ -195,8 +203,9 @@ export function RequirementList({ p, req, counts }: { p: ProjectWithClient; req:
         </a>
       </div>
       {req && req.features.length > 0 ? (
-        <ul>
+        <ul id="progress">
           {PRIORITIES.flatMap((level) => req.features.filter((f) => f.priority === level)).map((f) => {
+            const at = progress.get(f.id);
             const count = counts.get(`req:${f.id}`);
             const has = [
               f.description || f.done.length ? "write-up" : "no write-up yet",
@@ -207,8 +216,18 @@ export function RequirementList({ p, req, counts }: { p: ProjectWithClient; req:
               <li>
                 <a href={`/admin/projects/${p.id}/requirement/${f.id}`}>{f.title}</a>
                 {count && count.fresh > 0 && <Badge status="open" label={`${count.fresh} new`} />}
+                {shared.has(f.id) && (
+                  <select name={`status-${f.id}`} form="progress-form" aria-label={`Progress of ${f.title}`}>
+                    {Object.entries(BUILD_STATUSES).map(([k, label]) => (
+                      <option value={k} selected={k === (at?.status ?? "planned")}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <span class="muted small">
                   {LEVELS[f.priority]} · {has.join(" · ")}
+                  {at?.confirmed_by && ` · ${at.confirmed_by} says it works`}
                 </span>
               </li>
             );
@@ -216,6 +235,17 @@ export function RequirementList({ p, req, counts }: { p: ProjectWithClient; req:
         </ul>
       ) : (
         <p class="muted small">Add one here, or extract them from your notes. Each has its own page for details, files and comments.</p>
+      )}
+      {trackable && (
+        <form method="post" action={`/admin/projects/${p.id}/requirements/progress`} id="progress-form" class="stack">
+          <NotifyField {...audience} />
+          <div class="inline-actions">
+            <button class="btn btn-small" type="submit">
+              Save progress
+            </button>
+            <span class="muted small">Emails go out only when something is ready to try.</span>
+          </div>
+        </form>
       )}
     </div>
   );
@@ -554,8 +584,13 @@ function ItemCard({ p, item, first, audience }: { p: ProjectWithClient; item: Pr
           {item.answered_at && (
             <span class="small">
               {item.answered_by} {item.status === "approved" ? "approved it" : "asked for changes"} {formatDate(item.answered_at)}.{" "}
-              <a href={`/admin/projects/${p.id}?tab=messages`}>Read what they said</a>
+              <a href={`/admin/projects/${p.id}/mockup/${item.id}`}>Read what they said</a>
             </span>
+          )}
+          {item.kind === "mockup" && item.files.some(isImage) && item.shared_at && !item.answered_at && (
+            <a class="small" href={`/admin/projects/${p.id}/mockup/${item.id}`}>
+              Screens and comments
+            </a>
           )}
         </div>
         <div class="item-state">

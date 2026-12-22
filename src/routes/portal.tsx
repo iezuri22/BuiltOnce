@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "../lib/email";
-import { clientBilling, projectName, roadmap } from "../lib/portal";
+import { clientBilling, invoiceTitle, projectName, roadmap } from "../lib/portal";
 import {
   acceptQuote,
   activateMaintenance,
@@ -25,7 +25,7 @@ import {
 } from "../lib/stripe";
 import type { Invoice, MaintenanceLog, MaintenancePlan, Phase, ProjectWithClient, Quote, QuoteSnapshot } from "../lib/types";
 import { formatDate, formatMoney, lines, nowIso, todayIso } from "../lib/util";
-import { BillingLists, billingTotals, invoiceTitle } from "../views/billing-lists";
+import { BillingLists, billingTotals } from "../views/billing-lists";
 import { Bar, DocLayout, Icon, TimeAxis, TimeSpan, shortDate } from "../views/portal-ui";
 
 export const portalRoutes = new Hono<AppEnv>();

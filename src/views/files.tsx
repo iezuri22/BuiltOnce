@@ -25,7 +25,13 @@ export function AttachField({ label = "Attach files" }: { label?: string }) {
   );
 }
 
-function fileSize(bytes: number): string {
+/** "PDF", "XLSX". */
+export const fileKind = (f: Pick<StoredFile, "name">): string => /\.([a-z0-9]{1,4})$/i.exec(f.name)?.[1]?.toUpperCase() ?? "FILE";
+
+/** Pictures and PDFs open in a new tab; anything else downloads. */
+export const opensInTab = (f: Pick<StoredFile, "name" | "type">) => (opensInBrowser(f) ? { target: "_blank", rel: "noopener" } : { download: f.name });
+
+export function fileSize(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
@@ -40,7 +46,7 @@ export function Attachments({ files, base }: { files: StoredFile[]; base: "/port
         <ul class="attached-images">
           {images.map((f) => (
             <li>
-              <a href={`${base}/${f.id}`} target="_blank" rel="noopener">
+              <a href={`${base}/${f.id}`} data-view target="_blank" rel="noopener">
                 <img src={`${base}/${f.id}`} alt={f.name} loading="lazy" />
               </a>
             </li>
@@ -51,8 +57,8 @@ export function Attachments({ files, base }: { files: StoredFile[]; base: "/port
         <ul class="attached-files">
           {others.map((f) => (
             <li>
-              <a href={`${base}/${f.id}`} {...(opensInBrowser(f) ? { target: "_blank", rel: "noopener" } : { download: f.name })}>
-                <b>{/\.([a-z0-9]{1,4})$/i.exec(f.name)?.[1]?.toUpperCase() ?? "FILE"}</b>
+              <a href={`${base}/${f.id}`} {...opensInTab(f)}>
+                <b>{fileKind(f)}</b>
                 <span>
                   {f.name}
                   <small>{fileSize(f.size)}</small>

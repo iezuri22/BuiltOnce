@@ -2577,10 +2577,10 @@ pre.note-body {
 }
 
 .reqs li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
   padding: 10px 14px;
 }
 
@@ -2593,7 +2593,75 @@ pre.note-body {
 }
 
 .reqs li > .muted {
-  margin-left: auto;
+  grid-row: 2;
+}
+
+.reqs li select {
+  grid-row: span 2;
+  width: 128px;
+  min-height: 0;
+  padding: 4px 28px 4px 10px;
+  font-size: 13px;
+}
+
+/* A mockup's screens, on the same ground as in the portal */
+.card > .screens {
+  border-radius: var(--radius-ctl);
+}
+
+.versions a,
+.versions strong {
+  margin-left: 10px;
+}
+
+/* What's happened since the last update, to write the next one from */
+.since summary {
+  width: fit-content;
+  color: var(--text-2);
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 13.5px;
+}
+
+.since ul {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.item .thread {
+  margin-top: 12px;
+}
+
+.file-items .item {
+  padding: 12px 0;
+}
+
+.file-items .item-head {
+  align-items: center;
+}
+
+.file-items .item-thumb {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 44px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.file-items .item-state:empty {
+  display: none;
+}
+
+.file-items .item-state {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
 }
 
 /* Files already attached, each with a way to remove it */
@@ -2737,6 +2805,14 @@ p.label {
   .item-state {
     order: 1;
     flex-basis: 100%;
+  }
+
+  .file-items .item-head {
+    flex-wrap: nowrap;
+  }
+
+  .file-items .item-state {
+    flex-basis: auto;
   }
 
   .attention li {

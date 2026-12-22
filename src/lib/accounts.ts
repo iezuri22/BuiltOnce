@@ -39,6 +39,8 @@ export interface ClientUser {
   name: string;
   email: string;
   role: ClientRole;
+  /** 1 if they see prices, invoices and proposals. Owners always do: ask seesBilling. */
+  billing: number;
   email_verified_at: string | null;
   last_login_at: string | null;
   created_at: string;
@@ -59,6 +61,7 @@ export interface ClientLink {
   email: string;
   name: string | null;
   role: ClientRole;
+  billing: number;
   code_hash: string | null;
   attempts: number;
   payload: string | null;
@@ -68,7 +71,7 @@ export interface ClientLink {
   created_at: string;
 }
 
-const USER_COLUMNS = "u.id, u.client_id, u.name, u.email, u.role, u.email_verified_at, u.last_login_at, u.created_at, u.updated_at";
+const USER_COLUMNS = "u.id, u.client_id, u.name, u.email, u.role, u.billing, u.email_verified_at, u.last_login_at, u.created_at, u.updated_at";
 
 export function isoIn(ms: number): string {
   return new Date(Date.now() + ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -81,6 +84,9 @@ export function normalizeEmail(email: string): string {
 export function isClientRole(v: unknown): v is ClientRole {
   return v === "owner" || v === "member";
 }
+
+/** Whether someone sees prices, invoices, proposals and care plan fees. */
+export const seesBilling = (u: Pick<ClientUser, "role" | "billing">): boolean => u.role === "owner" || Boolean(u.billing);
 
 /** The company name people at this client see, falling back to the contact's name. */
 export function clientLabel(u: { client_company: string | null; client_name: string }): string {
@@ -105,11 +111,11 @@ export async function listClientUsers(db: D1Database, clientId: string): Promise
   return results ?? [];
 }
 
-export async function createClientUser(db: D1Database, input: { clientId: string; name: string; email: string; role: ClientRole }): Promise<string> {
+export async function createClientUser(db: D1Database, input: { clientId: string; name: string; email: string; role: ClientRole; billing?: boolean }): Promise<string> {
   const id = randomId();
   await db
-    .prepare("INSERT INTO client_users (id, client_id, name, email, role) VALUES (?, ?, ?, ?, ?)")
-    .bind(id, input.clientId, input.name.trim().slice(0, 200), normalizeEmail(input.email), input.role)
+    .prepare("INSERT INTO client_users (id, client_id, name, email, role, billing) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, input.clientId, input.name.trim().slice(0, 200), normalizeEmail(input.email), input.role, input.billing === false ? 0 : 1)
     .run();
   return id;
 }
@@ -176,6 +182,8 @@ export interface NewLink {
   userId?: string | null;
   name?: string | null;
   role?: ClientRole;
+  /** For an invite: whether they'll see billing. They do unless it's false. */
+  billing?: boolean;
   createdBy?: string | null;
   /** Where to go after signing in ({ next }), or a sign-up's details. */
   payload?: unknown;
@@ -202,7 +210,7 @@ export async function createLink(db: D1Database, input: NewLink): Promise<{ id: 
     db.prepare("DELETE FROM client_links WHERE expires_at < ?").bind(isoIn(-KEEP_LINKS_DAYS * 86_400_000)),
     db
       .prepare(
-        "INSERT INTO client_links (id, kind, client_id, user_id, email, name, role, code_hash, payload, created_by, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO client_links (id, kind, client_id, user_id, email, name, role, billing, code_hash, payload, created_by, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .bind(
         id,
@@ -212,6 +220,7 @@ export async function createLink(db: D1Database, input: NewLink): Promise<{ id: 
         email,
         input.name?.trim().slice(0, 200) || null,
         input.role ?? "member",
+        input.billing === false ? 0 : 1,
         code ? await sha256Hex(`${id}:${code}`) : null,
         input.payload === undefined ? null : JSON.stringify(input.payload),
         input.createdBy ?? null,

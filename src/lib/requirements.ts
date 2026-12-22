@@ -109,7 +109,8 @@ export function withIds(features: Feature[]): Feature[] {
 
 /**
  * Keeps each feature's id, write-up and files when the list is rewritten. Matched by title. When the list was edited by
- * hand (`edited`) and a single line changed its title, it's the same feature renamed.
+ * hand (`edited`) and a single line changed its title, it's the same feature renamed, unless nothing else about the line
+ * is the same: then one was taken out and another put in its place.
  */
 export function keepDetails(next: Feature[], before: Feature[], edited = false): Feature[] {
   const key = (f: Feature) => f.title.trim().toLowerCase();
@@ -117,7 +118,9 @@ export function keepDetails(next: Feature[], before: Feature[], edited = false):
   const claim = (f: Feature | undefined) => (f && left.delete(f) ? f : undefined);
   const matched = next.map((f) => claim([...left].find((b) => key(b) === key(f))));
   const at = matched.findIndex((m) => !m);
-  const renamed = edited && next.length === before.length && left.size === 1 && left.has(before[at]!) ? at : -1;
+  const words = (f: Feature) => new Set(key(f).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
+  const alike = (a: Feature, b: Feature) => (a.detail === b.detail && a.priority === b.priority) || [...words(a)].some((w) => words(b).has(w));
+  const renamed = edited && next.length === before.length && left.size === 1 && left.has(before[at]!) && alike(next[at]!, before[at]!) ? at : -1;
   return withIds(
     next.map((f, i) => {
       const was = matched[i] ?? (i === renamed ? before[i] : undefined);
@@ -125,6 +128,31 @@ export function keepDetails(next: Feature[], before: Feature[], edited = false):
     }),
   );
 }
+
+export interface Changes {
+  added: Set<string>;
+  changed: Set<string>;
+  /** Titles of requirements that were taken out. */
+  removed: string[];
+  /** The summary, goals or who uses it are different. */
+  brief: boolean;
+}
+
+/** What's different between two copies of the requirements, in ways that matter to someone approving them. */
+export function requirementChanges(now: Requirements, before: Requirements): Changes {
+  const facts = (r: Requirements) => JSON.stringify([r.summary, r.goals, r.users, r.integrations]);
+  const parts = (f: Feature) => JSON.stringify([f.title, f.detail, f.priority, f.description, f.done, f.files]);
+  const was = new Map(before.features.map((f) => [f.id, f]));
+  const is = new Set(now.features.map((f) => f.id));
+  return {
+    added: new Set(now.features.filter((f) => !was.has(f.id)).map((f) => f.id)),
+    changed: new Set(now.features.filter((f) => was.has(f.id) && parts(was.get(f.id)!) !== parts(f)).map((f) => f.id)),
+    removed: before.features.filter((f) => !is.has(f.id)).map((f) => f.title),
+    brief: facts(now) !== facts(before),
+  };
+}
+
+export const countChanges = (c: Changes) => c.added.size + c.changed.size + c.removed.length + (c.brief ? 1 : 0);
 
 export function emptyRequirements(): Requirements {
   return {

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { scheduleTimeline } from "../../lib/planning";
+import { updatesDue } from "../../lib/progress";
 import { unconfirmedSignups } from "../../lib/signin";
 import type { Activity, Phase, Project } from "../../lib/types";
 import { addDays, formatDate, formatMoney, todayIso } from "../../lib/util";
@@ -223,6 +224,8 @@ dashboardRoutes.get("/", async (c) => {
     });
   for (const r of (waitingRequests.results ?? []) as any[])
     attention.push({ href: `/admin/requests/${r.id}`, text: `Reply: ${r.title}`, meta: `${r.project_name} · ${formatDate(r.updated_at)}`, kind: "request" });
+  for (const p of await updatesDue(db))
+    attention.push({ href: `/admin/projects/${p.id}?tab=updates#add-update`, text: `Update due: ${p.name}`, meta: p.last ? `last one ${formatDate(p.last)}` : "none posted yet", kind: "quote" });
   for (const r of (inquiries.results ?? []) as any[])
     attention.push({ href: `/admin/projects/${r.id}`, text: `New inquiry: ${r.name}`, meta: formatDate(r.created_at), kind: "inquiry" });
   // Sign-ups not confirmed within an hour probably won't be: worth a direct email.

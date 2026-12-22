@@ -14,6 +14,7 @@ import {
   listClientUsers,
   normalizeEmail,
   pendingInvites,
+  seesBilling,
 } from "../../lib/accounts";
 import { emailConfigured, mailtoLink, sendEmail } from "../../lib/email";
 import { billingToken } from "../../lib/portal";
@@ -290,7 +291,8 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                   {users.map((u) => (
                     <tr>
                       <td>
-                        {u.name} <Badge status={u.role === "owner" ? "active" : "draft"} label={CLIENT_ROLES[u.role]} />
+                        {u.name} <Badge status={u.role === "owner" ? "active" : "draft"} label={CLIENT_ROLES[u.role]} />{" "}
+                        {!seesBilling(u) && <Badge status="void" label="No billing" />}
                         <div class="muted small">
                           {u.email} · {u.email_verified_at ? "email confirmed" : "email not confirmed"} ·{" "}
                           {u.last_login_at ? `last in ${formatDate(u.last_login_at)}` : "never signed in"}
@@ -306,6 +308,13 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                               {u.role === "owner" ? "Make member" : "Make owner"}
                             </button>
                           </form>
+                          {u.role === "member" && (
+                            <form method="post" action={`${base}/portal/${u.id}/billing`}>
+                              <button class="linklike" type="submit">
+                                {u.billing ? "Hide billing" : "Show billing"}
+                              </button>
+                            </form>
+                          )}
                           <form method="post" action={`${base}/portal/${u.id}/remove`} data-confirm={`Remove ${u.name}'s portal access?`}>
                             <button class="linklike danger" type="submit">
                               Remove
@@ -328,7 +337,7 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                     <li class="inline-actions">
                       <span>
                         {i.name ? `${i.name} · ` : ""}
-                        {i.email} <span class="muted small">· {CLIENT_ROLES[i.role]} · expires {formatDate(i.expires_at)}</span>
+                        {i.email} <span class="muted small">· {CLIENT_ROLES[i.role]}{i.role === "member" && !i.billing ? ", no billing" : ""} · expires {formatDate(i.expires_at)}</span>
                       </span>
                       <form method="post" action={`${base}/portal/invites/${i.id}/revoke`}>
                         <button class="linklike danger" type="submit">
@@ -362,6 +371,9 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                     Member
                   </option>
                 </select>
+              </label>
+              <label class="check">
+                <input type="checkbox" name="billing" value="1" checked /> Can see prices, proposals and invoices
               </label>
               <div>
                 <button class="btn btn-small" type="submit">
@@ -549,7 +561,7 @@ clientRoutes.post("/:id/portal/invite", async (c) => {
       undefined,
       taken.client_id === id ? `${email} already has access.` : `${email} already has a portal account with another client. Merge the clients, or use another email.`,
     );
-  const { token } = await createLink(db, { kind: "invite", clientId: id, email, name: name || null, role, createdBy: "admin" });
+  const { token } = await createLink(db, { kind: "invite", clientId: id, email, name: name || null, role, billing: role === "owner" || form.billing === "1", createdBy: "admin" });
   const link = absoluteUrl(c, `/portal/invite/${token}`);
   const org = cl.company || cl.name;
   const emailed = await sendEmail(
@@ -564,9 +576,9 @@ clientRoutes.post("/:id/portal/invite", async (c) => {
 });
 
 async function portalUser(c: Context<AppEnv>) {
-  const u = await c.env.DB.prepare("SELECT id, client_id, name, email, role FROM client_users WHERE id = ? AND client_id = ?")
+  const u = await c.env.DB.prepare("SELECT id, client_id, name, email, role, billing FROM client_users WHERE id = ? AND client_id = ?")
     .bind(c.req.param("userId"), c.req.param("id"))
-    .first<{ id: string; client_id: string; name: string; email: string; role: string }>();
+    .first<{ id: string; client_id: string; name: string; email: string; role: string; billing: number }>();
   return u ?? null;
 }
 
@@ -592,6 +604,13 @@ clientRoutes.post("/:id/portal/:userId/link", async (c) => {
   );
   const page = await clientPage(c, u.client_id, { label: `Sign-in link for ${u.email}. It works once, for 3 days.`, link, emailed });
   return c.html(page!);
+});
+
+clientRoutes.post("/:id/portal/:userId/billing", async (c) => {
+  const u = await portalUser(c);
+  if (!u || u.role === "owner") return c.notFound();
+  await c.env.DB.prepare("UPDATE client_users SET billing = 1 - billing, updated_at = ? WHERE id = ?").bind(nowIso(), u.id).run();
+  return back(c, `/admin/clients/${u.client_id}#portal`, `${u.name} ${u.billing ? "can't see billing any more" : "can see billing now"}.`);
 });
 
 clientRoutes.post("/:id/portal/:userId/role", async (c) => {

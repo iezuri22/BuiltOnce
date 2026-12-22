@@ -114,6 +114,9 @@ describe("a requirement's id and write-up", () => {
     const renamed = [newFeature("Daily schedule", "", "must"), newFeature("Photos", "", "must")];
     expect(keepDetails(renamed, [written, other], true)[0]).toMatchObject({ id: "crew", description: "All of it.", title: "Daily schedule" });
     expect(keepDetails(renamed, [written, other])[0]).toMatchObject({ id: "daily-schedule", description: "" });
+    // Another word for the same line is a new name. A different line altogether is a different requirement.
+    expect(keepDetails([newFeature("Rota", written.detail, written.priority), other], [written, other], true)[0]).toMatchObject({ id: "crew" });
+    expect(keepDetails([newFeature("Pay online", "Card or bank", "should"), other], [written, other], true)[0]).toMatchObject({ id: "pay-online", description: "" });
     expect(keepDetails([newFeature("A", "", "must"), newFeature("B", "", "must")], [written, other], true).map((f) => f.files)).toEqual([[], []]);
     expect(keepDetails([newFeature("Daily schedule", "", "must")], [written, other], true)[0].files).toEqual([]);
   });

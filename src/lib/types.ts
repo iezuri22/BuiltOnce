@@ -55,6 +55,10 @@ export interface Project {
   /** The requirements as the client sees them, once shared. */
   shared_requirements_json: string | null;
   requirements_shared_at: string | null;
+  /** The copy the client approved, when, and who did. */
+  approved_requirements_json: string | null;
+  requirements_approved_at: string | null;
+  requirements_approved_by: string | null;
   /** The last client message the team has opened. */
   team_seen_message: number;
   created_at: string;
