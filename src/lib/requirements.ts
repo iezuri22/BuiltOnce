@@ -20,6 +20,22 @@ export function isProjectType(v: unknown): v is ProjectType {
   return typeof v === "string" && Object.hasOwn(PROJECT_TYPES, v);
 }
 
+/** A type's name without its second half: "Web app / portal" is "Web app". */
+export function shortType(type: ProjectType): string {
+  return PROJECT_TYPES[type].replace(/ \/.*$/, "");
+}
+
+/** The types in a comma-separated list, in the order Start a project offers them, so the first is the main one. */
+export function projectTypes(v: unknown): ProjectType[] {
+  return typeof v === "string" ? [...new Set(v.split(",").filter(isProjectType))] : [];
+}
+
+/** "Website", "Website and Dashboard", "Website and 2 more". */
+export function typeNames(types: readonly ProjectType[]): string {
+  const names = types.map(shortType);
+  return names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(" and ");
+}
+
 export const PRIORITIES = ["must", "should", "could"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
@@ -168,14 +184,15 @@ export function guessProjectType(text: string): ProjectType {
   return best;
 }
 
-export function extractRequirementsHeuristic(text: string): Requirements {
+/** `must` holds things the client ticked on the form: they go in as they are, ahead of anything read from the text. */
+export function extractRequirementsHeuristic(text: string, must: string[] = []): Requirements {
   const sentences = splitSentences(text);
   const req = emptyRequirements();
   const goals: string[] = [];
   const constraints: string[] = [];
   const risks: string[] = [];
   const questions: string[] = [];
-  const features: Feature[] = [];
+  const features: Feature[] = must.map((title) => ({ title: clampText(title, 60), detail: "", priority: "must" }));
 
   for (const s of sentences) {
     const labelled = /^([A-Za-z ]{2,30}):\s*(.+)$/.exec(s);
@@ -226,7 +243,7 @@ export function extractRequirementsHeuristic(text: string): Requirements {
       return true;
     })
     .slice(0, 25);
-  req.suggested_type = guessProjectType(text);
+  req.suggested_type = guessProjectType([...must, text].join("\n"));
 
   const firstMeaningful = sentences.find((s) => s.length > 30 && !QUESTION.test(s)) ?? sentences[0] ?? "";
   req.summary = clampText(firstMeaningful.replace(/^([A-Za-z ]{2,30}):\s*/, ""), 280);

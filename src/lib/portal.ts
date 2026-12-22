@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { notifyOwner } from "./email";
-import { PROJECT_TYPES, extractRequirementsHeuristic, isProjectType } from "./requirements";
+import { extractRequirementsHeuristic, projectTypes, shortType, typeNames } from "./requirements";
 import { createProject, logActivity, touchProject } from "./services";
 import type { Invoice, MaintenancePlan, Note, Phase, ProjectWithClient, Quote } from "./types";
 import { clampText, nowIso, randomId, randomToken } from "./util";
@@ -83,7 +83,7 @@ const REQUEST_SELECT = `SELECT r.*, p.name AS project_name, p.client_id, cl.name
 
 /* ---------------- New projects from clients ---------------- */
 
-/** Fields from the project form: type, details, goals, timeline, website (others are ignored). */
+/** Fields from the project form: type (one or several), business, needs (one to a line), details, goals, timeline, website. Others are ignored. */
 export type ProjectRequestValues = Record<string, string | undefined>;
 
 /** A client asks for a new project: it lands in admin as a new inquiry with their words as an intake note. */
@@ -94,42 +94,44 @@ export async function submitProjectRequest(
   const db = c.env.DB;
   const { person, company } = input;
   const v = input.values;
-  const values = { type: v.type, details: v.details ?? "", goals: v.goals, timeline: v.timeline, website: v.website };
-  // No type picked: guess one from what they wrote.
-  const type = isProjectType(values.type) ? values.type : extractRequirementsHeuristic(`${values.details}\n${values.goals ?? ""}`).suggested_type;
-  const label = PROJECT_TYPES[type].replace(/ \/.*$/, "");
-  const projectName = `${company || person.name} — ${label}`;
+  const details = v.details ?? "";
+  const needs = (v.needs ?? "")
+    .split("\n")
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .slice(0, 40);
+  const types = projectTypes(v.type);
+  const told = [details, v.goals && `What success looks like: ${v.goals}`, [v.timeline && `Timeline: ${v.timeline}`, v.website && `Website: ${v.website}`].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
+  const req = extractRequirementsHeuristic(told, needs);
+  // A project is filed under one type, the first they chose. None chosen: guess it from what they told us.
+  const type = types[0] ?? req.suggested_type;
+  const projectName = `${company || person.name} — ${typeNames(types.length ? types : [type])}`;
+  const summary = clampText([needs.join(", "), details.split(/\n/)[0]].filter(Boolean).join(". "), 280);
+  const about = [types.length > 1 && `Asked for: ${types.map(shortType).join(", ")}`, v.business && `Business: ${v.business}`].filter(Boolean).join("\n");
+  const asked = [about, needs.map((n) => `- ${n}`).join("\n")].filter(Boolean).join("\n\n");
   const projectId = await createProject(db, {
     clientId: input.clientId,
     name: projectName,
     type,
     status: "inquiry",
-    summary: clampText(values.details.split(/\n/)[0], 280),
-    desiredTimeline: values.timeline || null,
+    summary,
+    desiredTimeline: v.timeline || null,
   });
-  const noteBody = [
-    values.details,
-    values.goals && `\nWhat success looks like: ${values.goals}`,
-    values.timeline && `\nTimeline: ${values.timeline}`,
-    values.website && `Website: ${values.website}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const req = extractRequirementsHeuristic(noteBody);
+  const noteBody = [asked, told].filter(Boolean).join("\n\n");
   await db.batch([
     db
       .prepare("INSERT INTO notes (id, project_id, kind, title, body) VALUES (?, ?, 'intake', ?, ?)")
       .bind(crypto.randomUUID(), projectId, `Project request from ${person.name}`, noteBody),
     db
       .prepare("UPDATE projects SET requirements_json = ?, requirements_source = 'heuristic', requirements_updated_at = ? WHERE id = ?")
-      .bind(JSON.stringify({ ...req, suggested_type: type }), nowIso(), projectId),
+      .bind(JSON.stringify({ ...req, summary: needs.length ? summary : req.summary, suggested_type: type }), nowIso(), projectId),
   ]);
   await logActivity(db, projectId, "inquiry", `New inquiry from ${person.name}${company ? ` (${company})` : ""}`);
   c.executionCtx.waitUntil(
     notifyOwner(
       c.env,
       `New inquiry: ${projectName}`,
-      `${person.name} <${person.email}>${values.timeline ? `\nTimeline: ${values.timeline}` : ""}\n\n${values.details}\n\nOpen: ${new URL(c.req.url).origin}/admin/projects/${projectId}`,
+      `${person.name} <${person.email}>${v.timeline ? `\nTimeline: ${v.timeline}` : ""}\n\n${[asked, details].filter(Boolean).join("\n\n")}\n\nOpen: ${new URL(c.req.url).origin}/admin/projects/${projectId}`,
     ),
   );
   return projectId;

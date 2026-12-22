@@ -471,33 +471,50 @@ try {
   check((await pub.locator("h1").innerText()) === "Do you really own your website?" && (await pub.locator(".prose h3").count()) === 6, "a guide opens and reads as a page");
   // One question to a screen: the answers build the brief beside it.
   await pub.goto(BASE + "/start?type=web_app");
-  check((await pickedType()) === "web_app" && (await question(pub)) === "details", "a service link opens on the second question, with the first answered");
+  check((await pickedType()) === "web_app" && (await question(pub)) === "business", "a service link opens on the second question, with the first answered");
   check((await pub.locator("select[name=budget], input[name=budget]").count()) === 0, "start form doesn't ask for a budget");
   check((await pub.locator("input[type=password]").count()) === 0, "sign-up asks for no password");
   check((await pub.locator(".site-nav a", { hasText: "Sign in" }).count()) === 1, "header offers sign in");
   await pub.click(".quiz-next");
+  check((await question(pub)) === "details" && /manage in one place/.test(await pub.locator("#q-details").innerText()), "the third question suits the kind of project");
+  await pub.click(".quiz-next");
   check((await pub.locator(".q-error:visible").count()) === 1 && (await question(pub)) === "details", "a question we need answered won't be skipped");
   await pub.click(".quiz-back");
+  await pub.click(".quiz-back");
   check((await question(pub)) === "type" && (await pub.locator(".q:visible").count()) === 1, "only one question shows at a time");
-  await pub.locator(".pick", { hasText: "Dashboards" }).click();
+  /** Taps an answer to the question on screen. */
+  const tap = (page, text) => page.locator(".q:visible .pick", { hasText: text }).first().click();
+  const brief = (k) => pub.locator(`[data-line=${k}] b`).innerText();
+  await tap(pub, "Dashboards");
+  await tap(pub, "Websites");
+  check((await question(pub)) === "type" && (await brief("type")) === "Platforms, Websites, Dashboards" && (await pub.locator(".quiz-key").innerText()) === "3 selected", "several kinds of project can be chosen");
+  await tap(pub, "Not sure yet");
+  check((await brief("type")) === "Not sure yet", "Not sure yet clears the rest");
+  await tap(pub, "Dashboards");
+  await tap(pub, "Websites");
+  check((await brief("type")) === "Websites, Dashboards", "and choosing something clears Not sure yet");
+  await pub.click(".quiz-next");
+  await tap(pub, "Restaurant");
   await pub.waitForSelector("[data-q=details]:visible");
-  check(/numbers/.test(await pub.locator("#q-details").innerText()), "choosing moves on by itself, and the next question suits the choice");
+  const offered = () => pub.locator("[data-q=details] .pick").allInnerTexts();
+  check(
+    (await pub.locator(".need-ask").count()) === 2 && (await offered()).includes("Food costs") && (await offered()).includes("Online orders") && !(await offered()).includes("Crew schedules"),
+    "one tap moves on, to answers that suit each project and the business",
+  );
+  await tap(pub, "Reservations");
+  await tap(pub, "Food costs");
   const words = "We need online booking so families can request visits. Staff must log in to see the schedule. Text reminders would be great.";
   await pub.fill("textarea[name=details]", words);
   await pub.reload();
-  check((await question(pub)) === "details" && (await pub.locator("textarea[name=details]").inputValue()) === words, "a reload keeps their answers and their place");
-  await pub.keyboard.press("Escape");
+  check((await question(pub)) === "details" && (await pub.locator("textarea[name=details]").inputValue()) === words && (await pub.locator("input[name=need]:checked").count()) === 2 && (await pub.locator("input[name=type]:checked").count()) === 2, "a reload keeps their answers and their place");
   await pub.click(".quiz-next");
   check((await question(pub)) === "goals" && (await pub.locator(".quiz-next").innerText()) === "Skip", "an optional question can be skipped");
   await pub.goBack();
   check((await question(pub)) === "details", "the browser's Back goes to the question before");
   await pub.goForward();
-  await pub.locator(".pick", { hasText: "Save staff time" }).click();
-  await pub.locator(".pick", { hasText: "Get paid faster" }).click();
+  await tap(pub, "Save staff time");
+  await tap(pub, "Get paid faster");
   await pub.click(".quiz-next");
-  await pub.keyboard.press("b");
-  await pub.waitForSelector("[data-q=website]:visible");
-  check((await pub.locator("input[name=timeline]:checked").getAttribute("value")) === "Within 1–2 months", "a letter key chooses an answer");
   await pub.click(".quiz-next");
   await pub.fill("input[name=name]", "Dana Whitfield");
   await pub.fill("input[name=company]", "Bright Path Home Care");
@@ -509,23 +526,36 @@ try {
   check(await pub.locator(".q-error", { hasText: "valid email" }).isVisible(), "a bad email is refused");
   await pub.fill("input[name=email]", "dana@example.com");
   check(
-    (await pub.locator(".quiz-brief .is-done").count()) === 6 && (await pub.locator(".quiz-pct").innerText()) === "75%" && (await pub.locator(".quiz-brief b", { hasText: "Skipped" }).count()) === 2,
+    (await pub.locator(".quiz-brief .is-done").count()) === 6 && (await brief("details")) === "Reservations and 2 more" && (await pub.locator(".quiz-pct").innerText()) === "75%" && (await pub.locator(".quiz-brief b", { hasText: "Skipped" }).count()) === 2,
     "the brief fills in with each answer and marks what was skipped",
   );
   await shot(pub, "01-start-quiz");
   const refused = await formPost("/start", "name=Dana&email=dana%40example&details=" + encodeURIComponent(words));
   const refusedPage = await refused.text();
   check(refused.status === 422 && /valid email/.test(refusedPage) && /data-start="email"/.test(refusedPage) && refusedPage.includes(words), "the server checks too, and keeps what they wrote");
+  const nothing = await (await formPost("/start", "name=Dana&email=dana%40example.com&type=website&type=dashboard")).text();
+  check(/data-start="details"/.test(nothing) && /value="website" checked/.test(nothing) && /value="dashboard" checked/.test(nothing), "the server asks what they need too, and keeps every choice");
+  const linked = await browser.newPage();
+  await linked.goto(BASE + "/start?type=web_app&business=construction");
+  check((await question(linked)) === "details" && (await linked.locator(".q:visible .pick").allInnerTexts()).includes("Subcontractor paperwork"), "a link can name the project and the business");
+  await linked.close();
+  const salon = await browser.newPage();
+  await salon.goto(BASE + "/start?business=salon");
+  await tap(salon, "Mobile apps");
+  await salon.click(".quiz-next");
+  check((await question(salon)) === "details" && (await salon.locator(".q:visible .pick").allInnerTexts()).includes("Buy gift cards"), "a link that names the business saves them that question");
+  await salon.close();
   const plainCtx = await browser.newContext({ javaScriptEnabled: false });
   const plain = await plainCtx.newPage();
   await plain.goto(BASE + "/start");
   check((await plain.locator(".q:visible").count()) === 8 && (await plain.locator("button[type=submit]").isVisible()), "without scripts it's an ordinary form");
   await plainCtx.close();
-  /** Answers only what we need, skipping the rest, and stops on the last question. */
-  const fillSignup = async (page, { name, email, company }) => {
-    await page.click(".quiz-next");
-    await page.fill("textarea[name=details]", words);
-    for (let i = 0; i < 4; i++) await page.click(".quiz-next");
+  /** Answers only what we need, skipping the rest, and stops on the last question. Types nothing about the project when given needs to tap. */
+  const fillSignup = async (page, { name, email, company, needs }) => {
+    for (let i = 0; i < 2; i++) await page.click(".quiz-next");
+    if (needs) for (const n of needs) await tap(page, n);
+    else await page.fill("textarea[name=details]", words);
+    for (let i = 0; i < 3; i++) await page.click(".quiz-next");
     await page.fill("input[name=name]", name);
     if (company) await page.fill("input[name=company]", company);
     for (let i = 0; i < 2; i++) await page.click(".quiz-next");
@@ -549,13 +579,15 @@ try {
   check(await pub.getByText("Your account is ready").isVisible(), "sign-up lands on the project in the portal");
   check(await pub.locator(".stepper .step-now", { hasText: "Request" }).isVisible(), "project shows it's at the request step");
   check(await pub.getByText("What you asked for").isVisible(), "project shows what the client asked for");
-  check(await pub.getByText("Save staff time, Get paid faster").first().isVisible(), "with the goals they ticked");
+  const asked = await pub.locator(".prewrap").first().innerText();
+  check(/Save staff time, Get paid faster/.test(asked), "with the goals they ticked");
+  check(/Asked for: Website, Dashboard\nBusiness: Restaurant/.test(asked) && /- Website: Reservations\n- Dashboard: Food costs/.test(asked) && asked.includes(words), "and every project, the business and what they need");
   const portalCookie = (await visitor.cookies()).find((c) => c.name === "bo_client");
   check(portalCookie && portalCookie.httpOnly && portalCookie.secure && portalCookie.sameSite === "Lax", "portal cookie is HttpOnly, Secure and SameSite=Lax");
   await shot(pub, "01-portal-signup-project");
   check((await fetch(linkIn(danaMail))).status === 410, "the confirmation link stops working once the code is used");
   await new Promise((r) => setTimeout(r, 300));
-  check(emails.some((e) => e.to?.includes("owner@builtonce.example") && /New inquiry: Bright Path/.test(e.subject)), "the team is emailed about the new project");
+  check(emails.some((e) => e.to?.includes("owner@builtonce.example") && /New inquiry: Bright Path Home Care — Website and Dashboard/.test(e.subject) && /- Website: Reservations/.test(e.text ?? JSON.stringify(e))), "the team is emailed about the new project");
   await pub.goto(BASE + "/work");
   check((await pub.locator(".site-nav a", { hasText: "Your portal" }).count()) === 1, "header links to the portal once signed in");
   await pub.goto(BASE + "/start?type=dashboard");
@@ -931,13 +963,14 @@ try {
   const priyaCtx = await browser.newContext();
   const priya = await newPage(priyaCtx);
   await priya.goto(BASE + "/start");
-  await fillSignup(priya, { name: "Priya Shah", email: "priya@example.com", company: "Shah Physio" });
+  await fillSignup(priya, { name: "Priya Shah", email: "priya@example.com", company: "Shah Physio", needs: ["Billing and payroll", "Let’s talk it through"] });
   await priya.click("button[type=submit]");
   await priya.waitForURL(/\/portal\/check\?/);
   await priyaCtx.close();
   await admin.goto(BASE + "/admin/clients");
   const waiting = admin.locator("#signups");
   check((await waiting.locator("tr").count()) === 2, "admin lists sign-ups waiting for email confirmation");
+  check(await waiting.locator("tr", { hasText: "Priya Shah" }).getByText("Billing and payroll. Let’s talk it through.").isVisible(), "with what they tapped, when they wrote nothing");
   await waiting.locator("tr", { hasText: "Dana W" }).locator("button", { hasText: "Dismiss" }).click();
   await admin.waitForLoadState();
   await admin.locator("#signups tr", { hasText: "Priya Shah" }).locator("button", { hasText: "Add as client" }).click();

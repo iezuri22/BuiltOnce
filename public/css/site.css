@@ -6211,7 +6211,7 @@ html.is-scrolled .scroll-cue {
   color: var(--muted);
 }
 
-.q > :is(.picks, textarea, label, .field-row) {
+.q > :is(.picks, .need-list, label, .field-row) {
   margin-top: 24px;
 }
 
@@ -6235,32 +6235,15 @@ html.is-scrolled .scroll-cue {
   box-shadow: 0 0 0 1px var(--err);
 }
 
-.q-starters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.q .q-more {
   gap: 8px;
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 0.92rem;
 }
 
-.q-starters button {
-  padding: 8px 13px;
-  border: 1px solid var(--line-2);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--text);
-  font: 500 0.92rem/1.2 var(--sans);
-  cursor: pointer;
+.q .q-more :is(input, textarea) {
+  margin: 0;
 }
 
-.q-starters button:hover {
-  border-color: var(--brand);
-  color: var(--brand);
-}
-
-/* Choices */
+/* Choices: squares tick several, circles pick one. */
 .picks {
   display: grid;
   gap: 10px;
@@ -6270,8 +6253,9 @@ html.is-scrolled .scroll-cue {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.picks-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.picks-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
 }
 
 .pick {
@@ -6279,8 +6263,8 @@ html.is-scrolled .scroll-cue {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 60px;
-  padding: 11px 14px;
+  min-height: 56px;
+  padding: 11px 16px;
   border: 1px solid var(--line-2);
   border-radius: 8px;
   background: #fff;
@@ -6293,10 +6277,6 @@ html.is-scrolled .scroll-cue {
     box-shadow 0.15s ease;
 }
 
-.pick:hover {
-  border-color: var(--brand);
-}
-
 .pick input {
   position: absolute;
   inset: 0;
@@ -6307,32 +6287,22 @@ html.is-scrolled .scroll-cue {
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  .pick:hover {
+    border-color: #a3aec4;
+    box-shadow: 0 6px 16px -8px rgba(11, 23, 57, 0.28);
+  }
+}
+
 .pick:has(input:checked) {
   border-color: var(--brand);
   background: var(--brand-tint);
-  box-shadow: 0 0 0 1px var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
 }
 
 .pick:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-}
-
-.picks-3 .pick {
-  gap: 10px;
-  padding-inline: 13px;
-  font-size: 0.95rem;
-}
-
-.pick-icon {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: var(--brand);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .pick-text {
@@ -6342,28 +6312,118 @@ html.is-scrolled .scroll-cue {
 
 .pick small {
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--muted);
   font-size: 0.84rem;
   font-weight: 400;
+  line-height: 1.3;
 }
 
-.pick kbd {
-  display: none;
+.pick-mark {
   flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  color: var(--muted);
-  font: 600 0.72rem/1 var(--sans);
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #b3bdd1;
+  border-radius: 5px;
+  background: #fff center / 13px no-repeat;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
-.pick:has(input:checked) kbd {
+.pick input[type="radio"] ~ .pick-mark {
+  border-radius: 50%;
+}
+
+.pick input:checked ~ .pick-mark {
   border-color: var(--brand);
-  background: var(--brand);
-  color: #fff;
+  background-color: var(--brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.3l2.4 2.4 4.8-5.2' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.pick-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s ease;
+}
+
+.pick:has(input:checked) .pick-icon {
+  stroke: var(--brand);
+}
+
+.picks-tiles .pick {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 132px;
+  padding: 16px 14px 14px;
+}
+
+.picks-tiles .pick-text {
+  flex: none;
+  width: 100%;
+}
+
+.picks-tiles .pick-mark {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+/* One tap answers these and moves on, so there's nothing to tick. */
+.picks-tiles input[type="radio"]:not(:checked) ~ .pick-mark {
+  display: none;
+}
+
+/* What they need: two columns for one kind of project, a row of small choices under each for several. */
+.need-picks,
+.need-list {
+  display: grid;
+  gap: 10px;
+}
+
+.need-list.is-one {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.is-one :is(.need-set, .need-picks) {
+  display: contents;
+}
+
+.need-list:not(.is-one) {
+  gap: 22px;
+}
+
+.need-list:not(.is-one) .need-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.need-list:not(.is-one) .pick {
+  width: fit-content;
+  gap: 9px;
+  min-height: 42px;
+  padding: 7px 14px 7px 11px;
+  font-size: 0.95rem;
+}
+
+.need-list:not(.is-one) .pick-mark {
+  order: -1;
+  width: 17px;
+  height: 17px;
+}
+
+.need-ask {
+  margin: 0 0 9px;
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
 .quiz-nav {
@@ -6392,8 +6452,9 @@ html.is-scrolled .scroll-cue {
 
 .quiz-key {
   margin: 0 0 0 auto;
-  color: var(--faint);
-  font-size: 0.88rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .quiz-contact {
@@ -6417,6 +6478,8 @@ html.is-scrolled .scroll-cue {
 }
 
 .quiz.is-on .quiz-main {
+  /* A question sliding in must not widen the page: on a phone that would push the button off the screen. */
+  overflow-x: clip;
   padding-right: 64px;
 }
 
@@ -6496,10 +6559,14 @@ html.is-scrolled .scroll-cue {
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .quiz.is-on .pick kbd {
-    display: grid;
-  }
+/* The button stays in reach however long the list of answers is. */
+.quiz.is-on .quiz-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -4px;
+  padding: 12px 4px;
+  background: var(--bg);
 }
 
 .quiz.is-on .quiz-side {
@@ -6515,6 +6582,8 @@ html.is-scrolled .scroll-cue {
   position: relative;
   flex: 1;
   min-height: 260px;
+  /* Keeps the brief on the first screen when the answers run longer than it. */
+  max-height: calc(100svh - 460px);
 }
 
 .quiz-tower canvas {
@@ -6580,10 +6649,11 @@ html.is-scrolled .scroll-cue {
 }
 
 .quiz-brief b {
+  display: -webkit-box;
   overflow: hidden;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .quiz-brief .is-now button {
@@ -6655,16 +6725,27 @@ html.is-scrolled .scroll-cue {
   }
 
   .quiz-stage {
-    margin: 26px 0 22px;
+    margin: 22px 0 12px;
   }
 
-  .picks-3 .pick {
-    min-height: 54px;
-    padding-block: 7px;
+  .picks-tiles .pick {
+    gap: 8px;
+    min-height: 108px;
+    padding: 13px 13px 11px;
   }
 
-  .q > :is(.picks, textarea, label, .field-row) {
-    margin-top: 18px;
+  .picks-tiles .pick-icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .is-one .pick {
+    min-height: 50px;
+    padding-block: 8px;
+  }
+
+  .q > :is(.picks, .need-list, label, .field-row) {
+    margin-top: 16px;
   }
 
   .quiz-tower {
@@ -6681,9 +6762,9 @@ html.is-scrolled .scroll-cue {
   }
 }
 
-@media (max-width: 1180px) {
-  .picks-3 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (min-width: 901px) and (max-width: 1180px) {
+  .picks-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -6704,6 +6785,7 @@ html.is-scrolled .scroll-cue {
     flex: none;
     height: 176px;
     min-height: 0;
+    max-height: none;
   }
 
   .quiz-brief {
@@ -6750,25 +6832,41 @@ html.is-scrolled .scroll-cue {
     margin: 28px 0 24px;
   }
 
-  .picks {
+  .picks,
+  .need-list.is-one {
     gap: 8px;
   }
 
-  .picks-2 {
+  .picks-2,
+  .need-list.is-one {
     grid-template-columns: 1fr;
   }
 
-  .picks-2 .pick {
-    min-height: 52px;
+  .picks-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .picks-3 .pick {
+  .pick {
+    min-height: 50px;
+  }
+
+  .picks-tiles .pick {
     gap: 10px;
-    padding-inline: 12px;
-    font-size: 0.92rem;
+    min-height: 78px;
+    padding: 12px;
   }
 
-  .picks-3 small {
+  .picks-tiles .pick-mark {
+    top: 12px;
+    right: 12px;
+  }
+
+  .picks-tiles .pick-icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .picks-tiles small {
     display: none;
   }
 

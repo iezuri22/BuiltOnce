@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { raw } from "hono/html";
 import type { Context } from "hono";
+import { isBusiness } from "../content/needs";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
 import { PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
 import { GUIDES, guideBySlug } from "../content/guides";
@@ -8,13 +9,13 @@ import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
 import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../lib/signin";
-import { isProjectType } from "../lib/requirements";
+import { isProjectType, projectTypes } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
 import { CostCalculator, PostCard, readingNote } from "../views/insights";
 import { CALC_JS, MOTION_JS, PROCESS_JS, WORK_JS } from "../views/motion";
 import { formValues } from "../views/project-form";
-import { StartQuiz, withGoals, type QuizChoice, type QuizStep } from "../views/start-quiz";
+import { StartQuiz, foldAnswers, type QuizChoice, type QuizStep } from "../views/start-quiz";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 import { WorkFeature } from "../views/work-feature";
 
@@ -1660,13 +1661,13 @@ publicRoutes.get("/services", (c) => {
 
 /** What someone can ask for: the services, plus two for when they're not sure. The labels sit on small tiles, so they're short. */
 const START_CHOICES: QuizChoice[] = [
-  ...SERVICES.map((s) => ({ value: s.key, label: s.name, note: s.want, glyph: SERVICE_GLYPHS[s.key] ?? GLYPHS.services })),
+  ...SERVICES.map((s) => ({ value: s.key, label: s.key === "web_app" ? "Platforms" : s.name, note: s.want, glyph: SERVICE_GLYPHS[s.key] ?? GLYPHS.services })),
   { value: "process_audit", label: "Process review", note: "Find out what to fix first", glyph: SERVICE_GLYPHS.process_audit ?? GLYPHS.services },
   { value: "other", label: "Something else", note: "Tell us about it", glyph: "M12 5v14M5 12h14" },
   { value: "unsure", label: "Not sure yet", note: "We’ll help you work it out", glyph: "M9 9a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8v.5M12 17.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
 ];
 
-function StartPage({ c, ...quiz }: { c: Context<AppEnv>; values: Record<string, string>; type?: string; error?: any; errorStep?: QuizStep }) {
+function StartPage({ c, ...quiz }: { c: Context<AppEnv>; values: Record<string, string>; type?: string; business?: string; error?: any; errorStep?: QuizStep }) {
   const s = c.get("settings");
   return (
     <SiteLayout
@@ -1713,16 +1714,18 @@ function StartPage({ c, ...quiz }: { c: Context<AppEnv>; values: Record<string, 
 }
 
 publicRoutes.get("/start", (c) => {
-  const type = c.req.query("type");
-  const picked = isProjectType(type) ? type : undefined;
-  if (c.get("clientUser")) return c.redirect(`/portal/projects/new${picked ? `?type=${picked}` : ""}`, 303);
-  return c.html(<StartPage c={c} values={{}} type={picked} />);
+  const types = projectTypes(c.req.query("type"));
+  const business = c.req.query("business");
+  if (c.get("clientUser")) return c.redirect(`/portal/projects/new${types.length ? `?type=${types[0]}` : ""}`, 303);
+  return c.html(<StartPage c={c} values={{}} type={types.join(",") || undefined} business={isBusiness(business) ? business : undefined} />);
 });
 
 publicRoutes.post("/start", async (c) => {
   if (!sameOrigin(c)) return c.text("Cross-site request blocked.", 403);
   if (c.get("clientUser")) return c.redirect("/portal/projects/new", 303);
-  const values = formValues(await c.req.parseBody());
+  const body = await c.req.parseBody({ all: true });
+  const all = (k: string, by: string) => [body[k] ?? []].flat().filter((x) => typeof x === "string").join(by).slice(0, 10000);
+  const values: Record<string, string> = { ...formValues(body), type: all("type", ","), need: all("need", "\n") };
 
   // Honeypot: bots fill every field. Pretend it worked.
   if (values.company_url) return c.redirect("/start/thanks", 303);
@@ -1733,10 +1736,11 @@ publicRoutes.post("/start", async (c) => {
   const verify = emailConfigured(c.env);
   const email = normalizeEmail(values.email ?? "");
   const loginLink = `/portal/login?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portal/projects/new")}`;
+  const answers = foldAnswers(values);
   let error: any;
   let errorStep: QuizStep = "email";
-  if (!values.details || values.details.length < 10) {
-    error = "Please tell us a little about the project.";
+  if (!answers.needs && (answers.details ?? "").length < 10) {
+    error = "Please choose what you need, or tell us in a few words.";
     errorStep = "details";
   } else if (!values.name) {
     error = "Please add your name.";
@@ -1749,7 +1753,7 @@ publicRoutes.post("/start", async (c) => {
       </>
     );
 
-  const details = { ...withGoals(values), email } as SignupDetails;
+  const details = { ...answers, email } as SignupDetails;
   if (!error && verify) {
     // Nothing is created until they confirm the email: then the account and project are made (lib/signin.ts).
     const sent = await sendSignupConfirmation(c, details);

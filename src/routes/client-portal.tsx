@@ -49,7 +49,7 @@ import {
   requestMessages,
   submitProjectRequest,
 } from "../lib/portal";
-import { PROJECT_TYPES, isProjectType } from "../lib/requirements";
+import { isProjectType, shortType } from "../lib/requirements";
 import { logActivity } from "../lib/services";
 import type { ProjectWithClient } from "../lib/types";
 import { formatDate, formatMoney, isEmail, nowIso, todayIso } from "../lib/util";
@@ -119,7 +119,7 @@ function formatWhen(iso: string | null | undefined): string {
 }
 
 function typeLabel(type: string): string {
-  return isProjectType(type) ? PROJECT_TYPES[type].replace(/ \/.*$/, "") : "Project";
+  return isProjectType(type) ? shortType(type) : "Project";
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

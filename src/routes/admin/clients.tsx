@@ -19,7 +19,7 @@ import { emailConfigured, mailtoLink, sendEmail } from "../../lib/email";
 import { billingToken } from "../../lib/portal";
 import { createInvoice, createMaintenancePlan, createProject, findOrCreateClient, logActivity } from "../../lib/services";
 import { type SignupDetails, completeSignup, unconfirmedSignups } from "../../lib/signin";
-import { PROJECT_TYPES, isProjectType } from "../../lib/requirements";
+import { projectTypes, typeNames } from "../../lib/requirements";
 import type { Client, Invoice, MaintenancePlan, Payment, Project } from "../../lib/types";
 import { formatDate, formatMoney, isEmail, nowIso, parseMoneyToCents } from "../../lib/util";
 import { AdminLayout, Badge, CopyField, Empty, back } from "../../views/admin-layout";
@@ -65,9 +65,9 @@ clientRoutes.get("/", async (c) => {
                     <strong>{l.details?.name ?? l.name ?? l.email}</strong>
                     {l.details?.company && <span class="muted"> · {l.details.company}</span>}
                     <div class="muted small">
-                      {l.email} · {isProjectType(l.details?.type) ? PROJECT_TYPES[l.details!.type as keyof typeof PROJECT_TYPES] : "Project"} · {formatDate(l.created_at)}
+                      {l.email} · {typeNames(projectTypes(l.details?.type)) || "Project"} · {formatDate(l.created_at)}
                     </div>
-                    {l.details?.details && <div class="small clamp-2">{l.details.details}</div>}
+                    {(l.details?.needs || l.details?.details) && <div class="small clamp-2">{[l.details.needs?.replace(/\n/g, ", "), l.details.details].filter(Boolean).join(". ")}</div>}
                   </td>
                   <td class="num">
                     <div class="inline-actions">

@@ -1,12 +1,15 @@
 import { raw } from "hono/html";
-import type { ProjectType } from "../lib/requirements";
+import { BUSINESSES, NEED_MAX, NEED_SETS, SEVERAL, TALK, foldNeeds, isBusiness, needSetsFor, needValue, needsFor, type NeedKey } from "../content/needs";
+import { projectTypes } from "../lib/requirements";
 import { TIMELINES } from "./project-form";
 
 /*
  * Start a project, one question to a screen. The form is an ordinary one: without
  * the script every question shows at once and it posts the same fields. With it,
  * each answer adds a floor to the building in the side panel and a line to the
- * client's brief, and unanswered optional questions can be skipped.
+ * client's brief, and unanswered optional questions can be skipped. Almost
+ * everything is a tap: what they're offered to choose from depends on the kind of
+ * project and the kind of business (content/needs.ts).
  */
 
 export interface QuizChoice {
@@ -20,33 +23,15 @@ export interface QuizChoice {
 /** The questions in order: [key, its line in the brief]. */
 const QUESTIONS = [
   ["type", "Project"],
+  ["business", "Business"],
   ["details", "What you need"],
   ["goals", "Goal"],
   ["timeline", "Timing"],
-  ["website", "Website"],
   ["name", "You"],
   ["source", "Found us"],
   ["email", "Contact"],
 ] as const;
 export type QuizStep = (typeof QUESTIONS)[number][0];
-
-/** The second question, asked to suit the kind of project. */
-const DETAIL_QUESTIONS: Partial<Record<ProjectType, string>> = {
-  web_app: "What do you need to manage in one place?",
-  website: "What should the website do for you?",
-  advertising: "Who are you trying to reach?",
-  automation: "What do you keep doing by hand?",
-  mobile_app: "What should people be able to do in the app?",
-  dashboard: "Which numbers do you need to see?",
-  elearning: "Who needs training, and in what?",
-  ai_tool: "What work would you like help with?",
-  small_job: "What needs fixing?",
-  process_audit: "What takes up too much time?",
-};
-const DETAIL_DEFAULT = "What do you want to build or fix?";
-
-/** Ways to begin, for anyone looking at an empty box. */
-const STARTERS = ["Right now we use ", "It takes too long to ", "I want to be able to "];
 
 const GOALS = [
   ["goal_time", "Save staff time"],
@@ -55,20 +40,22 @@ const GOALS = [
   ["goal_compliance", "Stay on top of compliance"],
   ["goal_costs", "Cut software costs"],
   ["goal_calls", "Fewer calls and emails"],
+  ["goal_ontime", "Finish work on time"],
+  ["goal_evenings", "Get my evenings back"],
 ] as const;
 
 const SOURCES = ["Someone referred me", "Google search", "Social media", "An ad", "Met in person", "Somewhere else"];
 
-/** Folds the ticked goals into the one goals field the rest of the app reads. */
-export function withGoals(values: Record<string, string>): Record<string, string> {
-  const out = { ...values };
+/** Folds everything ticked into the fields the rest of the app reads. */
+export function foldAnswers(values: Record<string, string>): Record<string, string> {
+  const out = foldNeeds(values);
   const picked = GOALS.filter(([k]) => out[k]).map(([, label]) => label);
   for (const [k] of GOALS) delete out[k];
   out.goals = [picked.join(", "), out.goals].filter(Boolean).join(". ");
   return out;
 }
 
-function Pick({ type, name, value, label, note, glyph, checked, letter }: { type: "radio" | "checkbox"; name: string; value: string; label: string; note?: string; glyph?: string; checked: boolean; letter: number }) {
+function Pick({ type, name, value, label, note, glyph, checked }: { type: "radio" | "checkbox"; name: string; value: string; label: string; note?: string; glyph?: string; checked?: boolean }) {
   return (
     <label class="pick">
       <input type={type} name={name} value={value} checked={checked} data-label={label} />
@@ -78,11 +65,33 @@ function Pick({ type, name, value, label, note, glyph, checked, letter }: { type
         </svg>
       )}
       <span class="pick-text">
-        {label}
+        <span>{label}</span>
         {note && <small>{note}</small>}
       </span>
-      <kbd aria-hidden="true">{String.fromCharCode(65 + letter)}</kbd>
+      <i class="pick-mark" aria-hidden="true" />
     </label>
+  );
+}
+
+/** What they need: one set of answers for each kind of project they chose. QUIZ_JS redraws it when those change. */
+function Needs({ values, sets }: { values: Record<string, string>; sets: NeedKey[] }) {
+  const business = isBusiness(values.business) ? values.business : undefined;
+  const ticked = (values.need ?? "").split("\n");
+  const one = sets.length === 1;
+  return (
+    <div class={one ? "need-list is-one" : "need-list"} data-for={`${sets.join(",")}/${values.business ?? ""}`}>
+      {sets.map((key) => (
+        <div class="need-set" role="group" aria-label={NEED_SETS[key].ask}>
+          {!one && <p class="need-ask">{NEED_SETS[key].ask}</p>}
+          <div class="need-picks">
+            {needsFor(key, business, one ? NEED_MAX.one : NEED_MAX.several).map((text) => (
+              <Pick type="checkbox" name="need" value={needValue(key, text)} label={text} checked={ticked.includes(needValue(key, text))} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <Pick type="checkbox" name="need" value={needValue("talk", TALK)} label={TALK} checked={ticked.includes(needValue("talk", TALK))} />
+    </div>
   );
 }
 
@@ -102,6 +111,7 @@ function Question({ id, title, hint, children }: { id: QuizStep; title: any; hin
 export function StartQuiz({
   values,
   type,
+  business,
   verify,
   choices,
   error,
@@ -110,6 +120,7 @@ export function StartQuiz({
 }: {
   values: Record<string, string>;
   type?: string;
+  business?: string;
   verify: boolean;
   choices: QuizChoice[];
   error?: any;
@@ -117,8 +128,10 @@ export function StartQuiz({
   contact: any;
 }) {
   const v = (k: string) => values[k] ?? "";
-  const picked = v("type") || type;
-  const start = errorStep ?? (type ? "details" : "type");
+  const picked = (v("type") || type || "").split(",");
+  const trade = v("business") || business;
+  const sets = needSetsFor(projectTypes(picked.join(",")));
+  const start = errorStep ?? (!type ? "type" : business ? "details" : "business");
   return (
     <section class="quiz" data-start={start} data-fresh={error ? undefined : ""}>
       <div class="quiz-main">
@@ -140,30 +153,38 @@ export function StartQuiz({
             </p>
           )}
           <div class="quiz-stage">
-            <Question id="type" title="What can we help you with?">
-              <div class="picks picks-3">
-                {choices.map((o, i) => (
-                  <Pick type="radio" name="type" value={o.value} label={o.label} note={o.note} glyph={o.glyph} checked={picked === o.value} letter={i} />
+            <Question id="type" title="What can we help you with?" hint="Choose as many as you like.">
+              <div class="picks picks-tiles">
+                {choices.map((o) => (
+                  <Pick type="checkbox" name="type" value={o.value} label={o.label} note={o.note} glyph={o.glyph} checked={picked.includes(o.value)} />
                 ))}
               </div>
             </Question>
-            <Question id="details" title={(picked && DETAIL_QUESTIONS[picked as ProjectType]) || DETAIL_DEFAULT} hint="A sentence or two is enough. You can also paste in notes.">
-              <textarea name="details" rows={6} required aria-labelledby="q-details">
-                {v("details")}
-              </textarea>
-              <div class="q-starters" hidden>
-                <span>Start with</span>
-                {STARTERS.map((s) => (
-                  <button type="button" data-text={s}>
-                    {s.trim()}…
-                  </button>
+            <Question id="business" title="What kind of business do you run?">
+              <div class="picks picks-tiles">
+                {BUSINESSES.map((b) => (
+                  <Pick type="radio" name="business" value={b.key} label={b.label} note={b.note} glyph={b.glyph} checked={trade === b.key} />
                 ))}
               </div>
+            </Question>
+            <Question id="details" title={sets.length === 1 ? NEED_SETS[sets[0]!].ask : SEVERAL} hint="Choose as many as you like.">
+              <Needs values={{ ...values, business: trade ?? "" }} sets={sets} />
+              <template class="pick-blank">
+                <Pick type="checkbox" name="need" value="" label="" />
+              </template>
+              <label class="q-more">
+                <span>
+                  Anything else? <span class="opt">optional</span>
+                </span>
+                <textarea name="details" rows={2} placeholder="Add a few words, or paste in your notes">
+                  {v("details")}
+                </textarea>
+              </label>
             </Question>
             <Question id="goals" title="What would make this worth it?" hint="Choose as many as you like.">
               <div class="picks picks-2">
-                {GOALS.map(([k, label], i) => (
-                  <Pick type="checkbox" name={k} value="on" label={label} checked={Boolean(v(k))} letter={i} />
+                {GOALS.map(([k, label]) => (
+                  <Pick type="checkbox" name={k} value="on" label={label} checked={Boolean(v(k))} />
                 ))}
               </div>
               <label class="q-more">
@@ -175,18 +196,10 @@ export function StartQuiz({
             </Question>
             <Question id="timeline" title="When do you need it?">
               <div class="picks picks-2">
-                {TIMELINES.map((t, i) => (
-                  <Pick type="radio" name="timeline" value={t} label={t} checked={v("timeline") === t} letter={i} />
+                {TIMELINES.map((t) => (
+                  <Pick type="radio" name="timeline" value={t} label={t} checked={v("timeline") === t} />
                 ))}
               </div>
-            </Question>
-            <Question id="website" title="Do you have a website now?" hint="We’ll look at it before we talk. Skip this if you don’t have one.">
-              <label>
-                <span>
-                  Website address <span class="opt">optional</span>
-                </span>
-                <input name="website" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck={false} placeholder="yourcompany.com" value={v("website")} />
-              </label>
             </Question>
             <Question id="name" title="Who will we be working with?">
               <div class="field-row">
@@ -201,11 +214,17 @@ export function StartQuiz({
                   <input name="company" autocomplete="organization" value={v("company")} />
                 </label>
               </div>
+              <label>
+                <span>
+                  Website, if you have one <span class="opt">optional</span>
+                </span>
+                <input name="website" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck={false} placeholder="yourcompany.com" value={v("website")} />
+              </label>
             </Question>
             <Question id="source" title="How did you hear about us?">
               <div class="picks picks-2">
-                {SOURCES.map((s, i) => (
-                  <Pick type="radio" name="source" value={s} label={s} checked={v("source") === s} letter={i} />
+                {SOURCES.map((s) => (
+                  <Pick type="radio" name="source" value={s} label={s} checked={v("source") === s} />
                 ))}
               </div>
             </Question>
@@ -269,7 +288,7 @@ export function StartQuiz({
           </ol>
         </div>
       </aside>
-      <script>{raw(`var QUIZ_ASK=${JSON.stringify({ ...DETAIL_QUESTIONS, "": DETAIL_DEFAULT })};`)}</script>
+      <script>{raw(`var QUIZ_NEEDS=${JSON.stringify({ sets: NEED_SETS, several: SEVERAL, max: NEED_MAX, talk: TALK })};`)}</script>
       <script>{raw(QUIZ_JS)}</script>
     </section>
   );
@@ -289,17 +308,19 @@ function val(n){var e=f(n);return e&&e.value?e.value.trim():"";}
 function on(n){return form.querySelector("input[name="+n+"]:checked");}
 function short(s,n){s=s.split(/[ ]+/).join(" ");return s.length>n?s.slice(0,n-1).trim()+"\\u2026":s;}
 function mailOk(s){return /^[^ @]+@[^ @]+[.][^ @.]+$/.test(s);}
+function ticks(k){return all("[data-q="+k+"] input[type=checkbox]:checked");}
+function names(l){return l.map(function(i){return i.getAttribute("data-label");});}
 var REQUIRED={details:1,name:1,email:1};
 /* What each question has been answered with, for the brief; empty when it hasn't. */
 function answer(k){
-if(k==="type"||k==="timeline"||k==="source"){var r=on(k);return r?r.getAttribute("data-label"):"";}
-if(k==="details"){var d=val("details");return d.length>=10?d:"";}
-if(k==="goals"){var g=all("[data-q=goals] input:checked").map(function(i){return i.getAttribute("data-label");});if(val("goals"))g.push(val("goals"));return g.length>1?g[0]+" and "+(g.length-1)+" more":g[0]||"";}
+if(k==="type")return names(ticks(k)).join(", ");
+if(k==="business"||k==="timeline"||k==="source"){var r=on(k);return r?r.getAttribute("data-label"):"";}
+if(k==="details"||k==="goals"){var g=names(ticks(k)),x=val(k);if(k==="goals"?x:x.length>=10)g.push(x);return g.length>1?g[0]+" and "+(g.length-1)+" more":g[0]||"";}
 if(k==="name")return val("name")?val("name")+(val("company")?", "+val("company"):""):"";
 if(k==="email")return mailOk(val("email"))?val("email"):"";
 return val(k);}
 function problem(k){
-if(k==="details"&&!answer(k))return "Please add a sentence about what you need.";
+if(k==="details"&&!answer(k))return "Choose at least one, or add a few words of your own.";
 if(k==="name"&&!answer(k))return "Please add your name.";
 if(k==="email"&&!answer(k))return "Please add a valid email address.";
 return "";}
@@ -313,30 +334,46 @@ $("button",li).disabled=!seen||sending;
 bars[i].className=(ok?"is-done":i<far?"is-skipped":"")+(i===at?" is-now":"");
 if(tower)tower.floor(i,ok,i===at,i<far&&!ok);});
 pct.textContent=Math.round(done/N*100)+"%";root.setAttribute("data-done",String(done));
-var k=keys[at];next.textContent=REQUIRED[k]||answer(k)?"Continue":"Skip";next.classList.toggle("btn-ghost",!REQUIRED[k]&&!answer(k));
-if(tower)tower.part(k==="details"?Math.min(1,val("details").length/60):0);}
-function personal(){var n=val("name").split(" ")[0],t=on("type");n=n&&n.length<20?", "+n:"";
-$("#q-details").textContent=QUIZ_ASK[t?t.value:""]||QUIZ_ASK[""];
+var k=keys[at],n=ticks(k).length;hint.textContent=$("input[type=checkbox]",qs[at])?(n?n+" selected":""):$("input[type=radio]",qs[at])?"":"Press Enter";
+next.textContent=REQUIRED[k]||answer(k)?"Continue":"Skip";next.classList.toggle("btn-ghost",!REQUIRED[k]&&!answer(k));
+if(tower)tower.part(0);}
+/* The answers on offer: this kind of business's own first, then the ones that suit anybody (needsFor in content/needs.ts). */
+var ticked=null;
+function offer(){var Q=QUIZ_NEEDS,t=ticks("type").map(function(i){return i.value;}).filter(function(v){return Q.sets[v];}),b=on("business"),box=$(".need-list"),blank=$(".pick-blank"),was=ticked||ticks("details").map(function(i){return i.value;});
+b=b?b.value:"";ticked=null;if(!t.length)t=["general"];var one=t.length===1,key=t.join(",")+"/"+b;
+$("#q-details").textContent=one?Q.sets[t[0]].ask:Q.several;
+function pick(v,text){var l=blank.content.firstElementChild.cloneNode(true),i=$("input",l);i.value=v;i.setAttribute("data-label",text);$(".pick-text span",l).textContent=text;return l;}
+if(box.getAttribute("data-for")!==key){box.setAttribute("data-for",key);box.textContent="";box.classList.toggle("is-one",one);
+t.forEach(function(k){var s=Q.sets[k],gone={},list=(s.by[b]||[]).map(function(o){if(typeof o==="string")return o;gone[o[1]]=1;return o[0];});
+list=list.concat(s.all.filter(function(o){return !gone[o];})).slice(0,one?Q.max.one:Q.max.several);
+var set=document.createElement("div"),row=document.createElement("div");set.className="need-set";set.setAttribute("role","group");set.setAttribute("aria-label",s.ask);row.className="need-picks";
+if(!one){var p=document.createElement("p");p.className="need-ask";p.textContent=s.ask;set.appendChild(p);}
+list.forEach(function(o){row.appendChild(pick(k+"|"+o,o));});set.appendChild(row);box.appendChild(set);});
+box.appendChild(pick("talk|"+Q.talk,Q.talk));}
+all("input",box).forEach(function(i){i.checked=was.indexOf(i.value)>=0;});}
+function personal(){offer();var n=val("name").split(" ")[0];n=n&&n.length<20?", "+n:"";
 $("#q-source").textContent="How did you hear about us"+n+"?";$("#q-email").textContent="Where can we reach you"+n+"?";}
 function show(i,dir,quiet){at=i;far=Math.max(far,i);personal();
 qs.forEach(function(q,j){q.hidden=j!==i;q.classList.remove("is-fwd","is-back");});
 var q=qs[i];if(dir&&!reduce){void q.offsetWidth;q.classList.add(dir>0?"is-fwd":"is-back");}
 var last=i===N-1,text=$("textarea,input:not([type=radio]):not([type=checkbox])",q),tiles=$(".pick",q);
 next.hidden=last;send.hidden=!last;back.hidden=i===0;count.textContent=countText();
-hint.hidden=!mouse;hint.textContent=tiles?"Press a letter to choose":keys[i]==="details"?"Ctrl or \\u2318 + Enter":"Press Enter";
 refresh();save();
 if(!quiet){if(mouse&&text&&!tiles)text.focus({preventScroll:true});else $("h2",q).focus({preventScroll:true});
 var y=root.getBoundingClientRect().top;if(y<0||y>200)window.scrollTo({top:Math.max(0,y+pageYOffset-80),behavior:reduce?"auto":"smooth"});}}
 function go(i,push){if(sending||i<0||i>=N||i===at)return;var d=i>at?1:-1;if(alertBox){alertBox.hidden=true;}
 try{if(push)history.pushState({q:i},"");else history.replaceState({q:i},"");}catch(e){}
 show(i,d);}
-function forward(){if(!complain(at))return;if(at===N-1)submit();else go(at+1,true);}
-function save(){if(!store)return;var o={};[].forEach.call(form.elements,function(e){if(!e.name||e.name==="company_url")return;if(e.type==="radio"||e.type==="checkbox"){if(e.checked)o[e.name]=e.value;}else if(e.value)o[e.name]=e.value;});
-try{store.setItem(KEY,JSON.stringify({at:at,far:far,v:o}));}catch(e){}}
-/* A reload picks up where they left off. A link that names the kind of project wins over the saved one. */
+/* A link that already says what kind of business it is saves them that question. */
+var given=on("business");
+function forward(){if(!complain(at))return;if(at===N-1)submit();else go(given&&keys[at+1]==="business"&&far<=at?at+2:at+1,true);}
+function save(){if(!store)return;var o={};[].forEach.call(form.elements,function(e){if(!e.name||e.name==="company_url")return;if(e.type==="radio"||e.type==="checkbox"){if(e.checked)o[e.name]=o[e.name]?[].concat(o[e.name],e.value):e.value;}else if(e.value)o[e.name]=e.value;});
+try{store.setItem(KEY,JSON.stringify({at:at,far:far,link:location.search,v:o}));}catch(e){}}
+/* A reload picks up where they left off. A new link that names the project or the business wins over the saved one. */
 function restore(){if(!store||!root.hasAttribute("data-fresh"))return null;var s=null;try{s=JSON.parse(store.getItem(KEY)||"null");}catch(e){}
-if(!s||!s.v)return null;var linked=on("type");
-Object.keys(s.v).forEach(function(n){if(n==="type"&&linked)return;var e=f(n);if(!e)return;if(e.length&&!e.tagName||e.type==="checkbox"){var r=form.querySelector("input[name="+n+"][value="+JSON.stringify(s.v[n])+"]");if(r)r.checked=true;}else e.value=s.v[n];});
+if(!s||!s.v)return null;s.same=s.link===location.search;var linked=s.same?{}:{type:on("type"),business:on("business")};if(s.same)ticks("type").forEach(function(i){i.checked=false;});
+ticked=[].concat(s.v.need||[]);
+Object.keys(s.v).forEach(function(n){if(n==="need"||linked[n])return;var e=f(n);if(!e)return;if(e.length&&!e.tagName||e.type==="checkbox"||e.type==="radio")[].concat(s.v[n]).forEach(function(x){var r=form.querySelector("input[name="+n+"][value="+JSON.stringify(x)+"]");if(r)r.checked=true;});else e.value=s.v[n];});
 return s;}
 function submit(){if(sending)return;for(var i=0;i<N;i++)if(problem(keys[i])){if(i!==at)go(i,true);complain(i);return;}
 sending=true;send.disabled=true;back.hidden=true;send.textContent="Sending\\u2026";refresh();try{if(store)store.removeItem(KEY);}catch(e){}
@@ -345,18 +382,19 @@ form.addEventListener("submit",function(e){e.preventDefault();forward();});
 next.addEventListener("click",forward);back.addEventListener("click",function(){go(at-1,false);});
 window.addEventListener("popstate",function(e){if(e.state&&e.state.q!=null&&e.state.q!==at&&!sending){var i=e.state.q;show(i,i>at?1:-1);}});
 form.addEventListener("input",function(){var e=$(".q-error",qs[at]);if(!e.hidden&&!problem(keys[at]))complain(at);refresh();save();});
-/* Choosing one of several with a tap or click moves on by itself; arrow keys only move the choice. */
+/* "Not sure yet" and the rest rule each other out. A building already standing lights up again for each extra choice. */
+form.addEventListener("change",function(e){var t=e.target;if(t.type!=="checkbox")return;
+if(t.name==="type"&&t.checked)ticks("type").forEach(function(i){if(i!==t&&(t.value==="unsure"||i.value==="unsure"))i.checked=false;});
+if(t.checked&&tower)tower.hit(at);refresh();save();});
+/* Where only one answer fits, choosing it with a tap or click moves on by itself; arrow keys only move the choice. */
 var tapped=0,timer=0;
 form.addEventListener("pointerdown",function(e){if(e.target.closest(".pick"))tapped=Date.now();});
 function pickNext(){clearTimeout(timer);var was=at;timer=setTimeout(function(){if(at===was)forward();},reduce?0:340);}
 form.addEventListener("click",function(e){var t=e.target;if(t.type==="radio"&&Date.now()-tapped<900){tapped=0;refresh();save();pickNext();}});
-document.addEventListener("keydown",function(e){if(e.defaultPrevented||e.isComposing||sending)return;var t=e.target,tag=t.tagName,box=tag==="TEXTAREA"||tag==="INPUT"&&t.type!=="radio"&&t.type!=="checkbox";
+document.addEventListener("keydown",function(e){if(e.defaultPrevented||e.isComposing||sending)return;var t=e.target,tag=t.tagName;
 if(!root.contains(t)&&t!==document.body)return;
-if(e.key==="Enter"){if(tag==="BUTTON"||tag==="A"||tag==="SUMMARY")return;if(tag==="TEXTAREA"&&!(e.metaKey||e.ctrlKey))return;e.preventDefault();forward();return;}
-if(box||e.metaKey||e.ctrlKey||e.altKey||e.key.length!==1)return;
-var i=e.key.toLowerCase().charCodeAt(0)-97,p=all(".pick input",qs[at])[i];if(!p)return;e.preventDefault();
-if(p.type==="radio"){p.checked=true;refresh();save();pickNext();}else{p.checked=!p.checked;refresh();save();}});
-all(".q-starters button").forEach(function(b){b.addEventListener("click",function(){var d=f("details"),x=d.value;d.value=(x&&!/[ ]$/.test(x)?x+(/[.!?]$/.test(x)?" ":". "):x)+b.getAttribute("data-text");d.focus();d.setSelectionRange(d.value.length,d.value.length);refresh();save();});});
+if(e.key==="Enter"){if(tag==="BUTTON"||tag==="A"||tag==="SUMMARY")return;if(tag==="TEXTAREA"&&!(e.metaKey||e.ctrlKey))return;e.preventDefault();forward();}
+});
 all("[data-line]").forEach(function(li,i){$("button",li).addEventListener("click",function(){go(i,true);});});
 window.addEventListener("pageshow",function(e){if(e.persisted&&sending){sending=false;send.disabled=false;send.textContent="Send my project";show(at,0,true);}});
 
@@ -399,11 +437,11 @@ size();if(window.ResizeObserver)new ResizeObserver(function(){size();draw(0);}).
 document.addEventListener("visibilitychange",function(){last=0;start();});
 if(window.IntersectionObserver)new IntersectionObserver(function(l){near=l[l.length-1].isIntersecting;last=0;start();}).observe(cv);
 start();
-return {floor:function(i,ok,cur,skip){var o=fl[i];o.on=ok;o.cur=cur;o.skip=skip;still();},part:function(x){part=x;still();},finish:function(){done=now||1;}};})();
+return {floor:function(i,ok,cur,skip){var o=fl[i];o.on=ok;o.cur=cur;o.skip=skip;still();},part:function(x){part=x;still();},hit:function(i){if(fl[i].v>0.9){fl[i].glow=1;burst(i);still();}},finish:function(){done=now||1;}};})();
 
-root.classList.add("is-on");hint.hidden=!mouse;$(".q-starters").hidden=false;
+root.classList.add("is-on");hint.hidden=!mouse;
 var s=restore(),first=Math.max(0,keys.indexOf(root.getAttribute("data-start")));
-if(s){far=Math.min(N-1,Math.max(s.far||0,first));first=on("type")&&first===1&&s.at<1?1:Math.min(N-1,s.at||0);}
+if(s){far=Math.min(N-1,Math.max(s.far||0,first));first=Math.min(N-1,s.same?s.at||0:Math.max(first,s.at||0));}
 if(alertBox){far=N-1;}
 try{history.replaceState({q:first},"");}catch(e){}
 show(first,0,true);
