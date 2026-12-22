@@ -2422,68 +2422,6 @@ label.check input {
   gap: 16px;
 }
 
-.start-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 96px;
-  align-items: start;
-}
-
-.start-grid > div:first-child {
-  position: sticky;
-  top: 112px;
-}
-
-.start-grid h1 {
-  max-width: none;
-}
-
-.intake {
-  display: grid;
-  gap: 22px;
-  padding: 36px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.intake .small {
-  margin: 0;
-  text-align: center;
-}
-
-.mini-steps {
-  list-style: none;
-  margin: 40px 0;
-  padding: 0;
-  counter-reset: ms;
-}
-
-.mini-steps li {
-  position: relative;
-  padding: 18px 0 18px 48px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-}
-
-.mini-steps li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.mini-steps strong {
-  color: var(--text);
-}
-
-.mini-steps li::before {
-  counter-increment: ms;
-  content: "0" counter(ms);
-  position: absolute;
-  left: 0;
-  top: 22px;
-  font: 0.82rem/1 var(--mono);
-  color: var(--accent-text);
-}
-
 /* ---------- Alerts & badges ---------- */
 
 .alert {
@@ -3056,14 +2994,12 @@ label.check input {
 }
 
 @media (max-width: 900px) {
-  .start-grid,
   .two-col,
   .case-grid {
     grid-template-columns: 1fr;
     gap: 48px;
   }
 
-  .start-grid > div:first-child,
   .case-side {
     position: static;
   }
@@ -3289,10 +3225,6 @@ label.check input {
 
   .cta-band {
     padding: 96px 0;
-  }
-
-  .intake {
-    padding: 22px;
   }
 
   .doc {
@@ -3833,27 +3765,6 @@ label.check input {
 
 /* ---------- Start a project: account + project ---------- */
 
-.intake-part {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-
-.intake-part + .intake-part {
-  padding-top: 26px;
-  border-top: 1px solid var(--line);
-}
-
-.intake-legend {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 /* "optional" sits beside the label text instead of on its own row. */
 label:has(> .opt) {
   grid-template-columns: max-content minmax(0, 1fr);
@@ -3863,18 +3774,6 @@ label:has(> .opt) {
 
 label:has(> .opt) > :not(.opt) {
   grid-column: 1 / -1;
-}
-
-.intake-num {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 
 /* ---------- Client portal (signed in) ---------- */
@@ -5069,10 +4968,6 @@ input:disabled {
   .auth-card {
     padding: 24px;
   }
-
-  .intake-legend {
-    font-size: 1.05rem;
-  }
 }
 
 /* ---------- Home: full-screen sections over one live scene ----------
@@ -5956,4 +5851,646 @@ html.is-scrolled .scroll-cue {
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.76rem;
   font-weight: 500;
+}
+
+/* ---------- Start a project: one question to a screen ----------
+   Without the script the questions stack as an ordinary form; with it (.quiz.is-on) they come one at a time beside a
+   navy panel, where each answer adds a floor to the building and a line to the client's brief. */
+.quiz {
+  /* Lines the form up with the logo and the panel with the header's last button. */
+  --edge: max(40px, calc((100vw - var(--wrap)) / 2 + 40px));
+}
+
+.quiz [hidden] {
+  display: none !important;
+}
+
+.quiz-main {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(36px, 9vh, 92px) var(--edge) 32px;
+}
+
+.quiz-form {
+  width: 100%;
+  max-width: 760px;
+}
+
+.quiz-top h1 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.quiz-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-bar {
+  display: none;
+}
+
+.quiz-stage {
+  display: grid;
+  gap: 52px;
+  margin: 36px 0 32px;
+}
+
+.quiz h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.7rem, 2.5vw, 2.3rem);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.quiz h2:focus {
+  outline: none;
+}
+
+.q-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.q > :is(.picks, textarea, label, .field-row) {
+  margin-top: 24px;
+}
+
+.q :is(input:not([type="radio"], [type="checkbox"]), textarea) {
+  padding: 15px 16px;
+  font-size: 1.08rem;
+}
+
+.q label > span {
+  display: block;
+}
+
+.q-error {
+  margin: 14px 0 0;
+  color: var(--err);
+  font-weight: 600;
+}
+
+.q [aria-invalid="true"] {
+  border-color: var(--err);
+  box-shadow: 0 0 0 1px var(--err);
+}
+
+.q-starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.q-starters button {
+  padding: 8px 13px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font: 500 0.92rem/1.2 var(--sans);
+  cursor: pointer;
+}
+
+.q-starters button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* Choices */
+.picks {
+  display: grid;
+  gap: 10px;
+}
+
+.picks-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.picks-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 11px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.pick:hover {
+  border-color: var(--brand);
+}
+
+.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+
+.pick:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.picks-3 .pick {
+  gap: 10px;
+  padding-inline: 13px;
+  font-size: 0.95rem;
+}
+
+.pick-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pick-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pick small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+}
+
+.pick kbd {
+  display: none;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 600 0.72rem/1 var(--sans);
+}
+
+.pick:has(input:checked) kbd {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.quiz-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.quiz-nav .btn {
+  min-width: 148px;
+}
+
+.quiz-back {
+  padding: 12px 4px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 600 1rem/1 var(--sans);
+  cursor: pointer;
+}
+
+.quiz-back:hover {
+  color: var(--brand);
+}
+
+.quiz-key {
+  margin: 0 0 0 auto;
+  color: var(--faint);
+  font-size: 0.88rem;
+}
+
+.quiz-contact {
+  margin-top: auto;
+}
+
+.quiz-contact p {
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.quiz-side {
+  display: none;
+}
+
+.quiz.is-on {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  min-height: calc(100svh - var(--header-h, 73px));
+}
+
+.quiz.is-on .quiz-main {
+  padding-right: 64px;
+}
+
+.quiz.is-on .quiz-top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+
+.quiz.is-on .quiz-top h1 {
+  margin: 0;
+}
+
+.quiz.is-on .quiz-bar {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  margin-top: 14px;
+}
+
+.quiz-bar i {
+  position: relative;
+  overflow: hidden;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.quiz-bar i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--brand);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease);
+}
+
+.quiz-bar .is-skipped {
+  background: #b9c4dc;
+}
+
+.quiz-bar .is-now::after {
+  transform: scaleX(0.35);
+}
+
+.quiz-bar .is-done::after {
+  transform: none;
+}
+
+.quiz.is-on .quiz-stage {
+  align-items: start;
+  min-height: 264px;
+}
+
+.q.is-fwd {
+  animation: q-fwd 0.42s var(--ease) both;
+}
+
+.q.is-back {
+  animation: q-back 0.42s var(--ease) both;
+}
+
+@keyframes q-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(44px);
+  }
+}
+
+@keyframes q-back {
+  from {
+    opacity: 0;
+    transform: translateX(-44px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quiz.is-on .pick kbd {
+    display: grid;
+  }
+}
+
+.quiz.is-on .quiz-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 24px var(--edge) 32px 48px;
+  background: radial-gradient(120% 70% at 60% 28%, #17297a 0%, rgba(23, 41, 122, 0) 70%), var(--navy);
+  color: #fff;
+}
+
+.quiz-tower {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+}
+
+.quiz-tower canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.quiz-brief-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.quiz-pct {
+  color: #a9b9ee;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-brief ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-brief button {
+  display: grid;
+  grid-template-columns: 14px 104px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: none;
+  color: rgba(255, 255, 255, 0.72);
+  font: 400 0.92rem/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.quiz-brief button:disabled {
+  cursor: default;
+}
+
+.quiz-brief button:not(:disabled):hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quiz-brief button:focus-visible {
+  outline-color: #fff;
+}
+
+.quiz-brief i {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  border-radius: 50%;
+}
+
+.quiz-brief b {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quiz-brief .is-now button {
+  color: #fff;
+}
+
+.quiz-brief .is-now i {
+  border-color: #fff;
+}
+
+.quiz-brief .is-done b {
+  color: #fff;
+  font-weight: 600;
+  animation: line-in 0.5s var(--ease) both;
+}
+
+.quiz-brief .is-done i {
+  border-color: #5fd0c5;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.8 6.2l2.2 2.2 4.2-4.6' fill='none' stroke='%230a1633' stroke-width='1.8'/%3E%3C/svg%3E")
+      center / 11px no-repeat,
+    #5fd0c5;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+.next-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.next-steps li {
+  padding-top: 20px;
+  border-top: 2px solid var(--brand);
+  counter-increment: step;
+}
+
+.next-steps li::before {
+  content: counter(step, decimal-leading-zero);
+  color: var(--brand);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.next-steps h3 {
+  margin: 14px 0 6px;
+}
+
+.next-steps p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Short laptop screens: tighten so a question, its answers and the button all fit. */
+@media (min-width: 901px) and (max-height: 800px) {
+  .quiz-main {
+    padding-top: 28px;
+    padding-bottom: 20px;
+  }
+
+  .quiz-stage {
+    margin: 26px 0 22px;
+  }
+
+  .picks-3 .pick {
+    min-height: 54px;
+    padding-block: 7px;
+  }
+
+  .q > :is(.picks, textarea, label, .field-row) {
+    margin-top: 18px;
+  }
+
+  .quiz-tower {
+    min-height: 200px;
+  }
+
+  .quiz-brief button {
+    min-height: 30px;
+    padding: 3px 0;
+  }
+
+  .quiz-contact p {
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .picks-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablets and phones: the building moves to a strip along the top and the brief is left off. */
+@media (max-width: 900px) {
+  .quiz.is-on {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: 0;
+  }
+
+  .quiz.is-on .quiz-side {
+    order: -1;
+    padding: 0;
+  }
+
+  .quiz-tower {
+    flex: none;
+    height: 176px;
+    min-height: 0;
+  }
+
+  .quiz-brief {
+    display: none;
+  }
+
+  .quiz.is-on .quiz-main {
+    padding: 24px var(--edge) 40px;
+  }
+
+  .quiz-form {
+    max-width: none;
+  }
+
+  .quiz.is-on .quiz-stage {
+    min-height: 0;
+  }
+
+  .next-steps {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .quiz {
+    --edge: 20px;
+  }
+
+  /* The count needs the whole line; the title stays for screen readers. */
+  .quiz.is-on .quiz-top h1 {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .quiz-tower {
+    height: 148px;
+  }
+
+  .quiz-stage {
+    margin: 28px 0 24px;
+  }
+
+  .picks {
+    gap: 8px;
+  }
+
+  .picks-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .picks-2 .pick {
+    min-height: 52px;
+  }
+
+  .picks-3 .pick {
+    gap: 10px;
+    padding-inline: 12px;
+    font-size: 0.92rem;
+  }
+
+  .picks-3 small {
+    display: none;
+  }
+
+  .quiz-nav .btn {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q.is-fwd,
+  .q.is-back,
+  .quiz-brief .is-done b {
+    animation: none;
+  }
+
+  .quiz-bar i::after {
+    transition: none;
+  }
 }

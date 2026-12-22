@@ -10,7 +10,8 @@ import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../l
 import { isProjectType } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
-import { ProjectFields, formValues } from "../views/project-form";
+import { formValues } from "../views/project-form";
+import { StartQuiz, withGoals, type QuizChoice, type QuizStep } from "../views/start-quiz";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -27,58 +28,67 @@ function meta(c: Context<AppEnv>, title: string, description: string, extra: Par
   };
 }
 
-/** What a client can come to us for: the service, what they end up with, and an everyday example. */
+/** What a client can come to us for: the service, what they end up with, an everyday example, and a few words for its tile on Start a project. */
 const SERVICES = [
   {
     key: "web_app",
+    want: "Run everything in one place",
     name: "Platforms & portals",
     gain: "Run everything from one place",
     body: "Scheduling, paperwork, clients and billing in one system you own. Hire ten more people and the bill stays the same.",
   },
   {
     key: "website",
+    want: "New, faster or back in your name",
     name: "Websites",
     gain: "Own a website you’re proud of",
     body: "It opens fast, people can find it, and you can change it any time. If someone else holds the logins, we’ll help you get them back.",
   },
   {
     key: "advertising",
+    want: "Get more calls",
     name: "Advertising",
     gain: "Get more calls from the right people",
     body: "People find you when they’re looking for what you do. You’ll see which ads brought in calls, so you know where to spend.",
   },
   {
     key: "automation",
+    want: "Stop typing things twice",
     name: "Automations",
     gain: "Stop typing the same thing twice",
     body: "A new client fills in one form, and it updates their file, the schedule and the first invoice.",
   },
   {
     key: "mobile_app",
+    want: "For your staff or clients",
     name: "Mobile apps",
     gain: "Let your team work from their phones",
     body: "They check tomorrow’s schedule, clock in and send you a photo from the job without calling the office.",
   },
   {
     key: "dashboard",
+    want: "See your numbers",
     name: "Dashboards",
     gain: "See your numbers at any time",
     body: "Hours worked, what’s been billed and who still owes you, all on one page.",
   },
   {
     key: "elearning",
+    want: "Train staff online",
     name: "Training",
     gain: "Train new staff faster",
     body: "New staff learn the job in short online lessons, so your experienced people spend less time training them.",
   },
   {
     key: "ai_tool",
+    want: "Help with notes and paperwork",
     name: "AI tools",
     gain: "Get through the paperwork faster",
     body: "Meeting notes written up, long documents summed up, replies ready to send. You read it over before anything goes out.",
   },
   {
     key: "small_job",
+    want: "A repair or an update",
     name: "Small jobs",
     gain: "Get a quick repair or update",
     body: "A contact form that stopped sending, or a page with last year’s prices. Tell us what you need and you’ll get one price.",
@@ -1591,102 +1601,65 @@ publicRoutes.get("/services", (c) => {
 
 /* ---------------- Start a project: create a portal account and send the brief ---------------- */
 
-function StartForm({ values, error, type, verify }: { values: Record<string, string>; error?: any; type?: string; verify: boolean }) {
-  const v = (k: string) => values[k] ?? "";
+/** What someone can ask for: the services, plus two for when they're not sure. The labels sit on small tiles, so they're short. */
+const START_CHOICES: QuizChoice[] = [
+  ...SERVICES.map((s) => ({ value: s.key, label: s.name, note: s.want, glyph: SERVICE_GLYPHS[s.key] ?? GLYPHS.services })),
+  { value: "process_audit", label: "Process review", note: "Find out what to fix first", glyph: SERVICE_GLYPHS.process_audit ?? GLYPHS.services },
+  { value: "other", label: "Something else", note: "Tell us about it", glyph: "M12 5v14M5 12h14" },
+  { value: "unsure", label: "Not sure yet", note: "We’ll help you work it out", glyph: "M9 9a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8v.5M12 17.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
+];
+
+function StartPage({ c, ...quiz }: { c: Context<AppEnv>; values: Record<string, string>; type?: string; error?: any; errorStep?: QuizStep }) {
+  const s = c.get("settings");
   return (
-    <form method="post" action="/start" class="intake" novalidate>
-      {error && (
-        <p class="alert alert-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div class="intake-part" role="group" aria-labelledby="part-account">
-        <p class="intake-legend" id="part-account">
-          <span class="intake-num">1</span> Your portal account
-        </p>
-        <div class="field-row">
-          <label>
-            Your name
-            <input name="name" required autocomplete="name" value={v("name")} />
-          </label>
-          <label>
-            Work email
-            <input name="email" type="email" required autocomplete="email" value={v("email")} />
-          </label>
+    <SiteLayout
+      meta={meta(c, "Start a project", "Tell us what you need in eight short questions. You’ll get a plan, a timeline and a price.", quiz.error ? { noindex: true } : {})}
+    >
+      <StartQuiz
+        {...quiz}
+        verify={emailConfigured(c.env)}
+        choices={START_CHOICES}
+        contact={
+          <p>
+            Prefer email? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
+            {s.booking_url && (
+              <>
+                {" "}
+                or <a href={s.booking_url}>book a call</a>
+              </>
+            )}
+            . Already a client? <a href="/portal/login">Sign in</a>.
+          </p>
+        }
+      />
+      <section class="section section-first" id="next">
+        <div class="wrap">
+          <SectionHead eyebrow="After you send it" title="What happens next" intro="You’ll hear from us within two business days." />
+          <ol class="next-steps">
+            <li>
+              <h3>We talk for 30 minutes</h3>
+              <p>We go over your answers together and fill in what’s missing.</p>
+            </li>
+            <li>
+              <h3>You get a plan and a price</h3>
+              <p>What we’ll build, when each part will be ready and a fixed price for each phase.</p>
+            </li>
+            <li>
+              <h3>You follow it in your portal</h3>
+              <p>See progress, pay invoices, send requests and invite your team, all in one place.</p>
+            </li>
+          </ol>
         </div>
-        <div class="field-row">
-          <label>
-            Company or organization <span class="opt">optional</span>
-            <input name="company" autocomplete="organization" value={v("company")} />
-          </label>
-          <label>
-            Phone <span class="opt">optional</span>
-            <input name="phone" type="tel" autocomplete="tel" value={v("phone")} />
-          </label>
-        </div>
-      </div>
-      <div class="intake-part" role="group" aria-labelledby="part-project">
-        <p class="intake-legend" id="part-project">
-          <span class="intake-num">2</span> The project
-        </p>
-        <ProjectFields values={values} type={type} withSource />
-      </div>
-      <label class="hp" aria-hidden="true">
-        Leave this empty
-        <input name="company_url" tabindex={-1} autocomplete="off" />
-      </label>
-      <button class="btn btn-block" type="submit">
-        {verify ? "Continue" : "Create account and send"}
-      </button>
-      <p class="muted small">
-        {verify ? "No password. We’ll email you a code to confirm it’s you. " : "No password needed. "}
-        Already a client? <a href="/portal/login">Sign in</a>.
-      </p>
-    </form>
+      </section>
+    </SiteLayout>
   );
 }
 
 publicRoutes.get("/start", (c) => {
-  const s = c.get("settings");
   const type = c.req.query("type");
   const picked = isProjectType(type) ? type : undefined;
   if (c.get("clientUser")) return c.redirect(`/portal/projects/new${picked ? `?type=${picked}` : ""}`, 303);
-  return c.html(
-    <SiteLayout meta={meta(c, "Start a project", "Create your Built Once client portal account and tell us about your project.")}>
-      <section class="page-head">
-        <div class="wrap start-grid">
-          <div>
-            <h1>Start a project</h1>
-            <p class="lead muted">No spec needed. Describe the problem in your own words and we’ll turn it into a plan.</p>
-            <ol class="mini-steps">
-              <li>
-                <strong>Create your portal account</strong> and tell us about the project. About three minutes.
-              </li>
-              <li>
-                <strong>We talk for 30 minutes</strong> to fill in the gaps.
-              </li>
-              <li>
-                <strong>Your proposal lands in the portal</strong>: requirements, a timeline and a fixed price per phase.
-              </li>
-              <li>
-                <strong>Bring your team.</strong> Invite colleagues, follow progress, pay invoices and send requests in one place.
-              </li>
-            </ol>
-            <p class="muted small">
-              Prefer email? <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-              {s.booking_url && (
-                <>
-                  {" "}
-                  · or <a href={s.booking_url}>book a call</a>
-                </>
-              )}
-            </p>
-          </div>
-          <StartForm values={{}} type={picked} verify={emailConfigured(c.env)} />
-        </div>
-      </section>
-    </SiteLayout>,
-  );
+  return c.html(<StartPage c={c} values={{}} type={picked} />);
 });
 
 publicRoutes.post("/start", async (c) => {
@@ -1704,9 +1677,14 @@ publicRoutes.post("/start", async (c) => {
   const email = normalizeEmail(values.email ?? "");
   const loginLink = `/portal/login?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portal/projects/new")}`;
   let error: any;
-  if (!values.name) error = "Please add your name.";
-  else if (!email || !isEmail(email)) error = "Please add a valid email.";
-  else if (!values.details || values.details.length < 10) error = "Please tell us a little about the project.";
+  let errorStep: QuizStep = "email";
+  if (!values.details || values.details.length < 10) {
+    error = "Please tell us a little about the project.";
+    errorStep = "details";
+  } else if (!values.name) {
+    error = "Please add your name.";
+    errorStep = "name";
+  } else if (!email || !isEmail(email)) error = "Please add a valid email.";
   else if (!verify && (await emailTaken(db, email)))
     error = (
       <>
@@ -1714,7 +1692,7 @@ publicRoutes.post("/start", async (c) => {
       </>
     );
 
-  const details = { ...values, email } as SignupDetails;
+  const details = { ...withGoals(values), email } as SignupDetails;
   if (!error && verify) {
     // Nothing is created until they confirm the email: then the account and project are made (lib/signin.ts).
     const sent = await sendSignupConfirmation(c, details);
@@ -1729,19 +1707,7 @@ publicRoutes.post("/start", async (c) => {
     // Otherwise email failed for a new address: don't lose the lead, make the account now (below).
   }
 
-  if (error) {
-    return c.html(
-      <SiteLayout meta={meta(c, "Start a project", "Tell Built Once about your project.", { noindex: true })}>
-        <section class="page-head">
-          <div class="wrap narrow">
-            <h1>Start a project</h1>
-            <StartForm values={values} error={error} verify={verify} />
-          </div>
-        </section>
-      </SiteLayout>,
-      422,
-    );
-  }
+  if (error) return c.html(<StartPage c={c} values={values} error={error} errorStep={errorStep} />, 422);
 
   // Email isn't set up (or failed): make the account now and sign this browser in.
   const { userId, projectId } = await completeSignup(c, details, { verified: false });

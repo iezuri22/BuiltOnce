@@ -2,8 +2,8 @@ import { PROJECT_TYPES } from "../lib/requirements";
 
 export const TIMELINES = ["As soon as possible", "Within 1–2 months", "Within 3–6 months", "Flexible"];
 
-/** The "tell us about the project" fields, shared by Start a project and the portal's New project. */
-export function ProjectFields({ values, type, withSource = false }: { values: Record<string, string>; type?: string; withSource?: boolean }) {
+/** The portal's New project fields. Start a project asks the same things one at a time (start-quiz.tsx). */
+export function ProjectFields({ values, type }: { values: Record<string, string>; type?: string }) {
   const v = (k: string) => values[k] ?? "";
   const picked = v("type") || type;
   return (
@@ -48,12 +48,6 @@ export function ProjectFields({ values, type, withSource = false }: { values: Re
           <input name="website" type="url" placeholder="https://" value={v("website")} />
         </label>
       </div>
-      {withSource && (
-        <label>
-          How did you hear about us? <span class="opt">optional</span>
-          <input name="source" value={v("source")} />
-        </label>
-      )}
     </>
   );
 }

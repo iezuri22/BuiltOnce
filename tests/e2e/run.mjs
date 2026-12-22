@@ -409,7 +409,9 @@ try {
   );
   await pub.goto(BASE + "/#talk");
   await pub.click("#talk a[href='/start?type=process_audit']");
-  check((await pub.locator("select[name=type]").inputValue()) === "process_audit", "process review link preselects its type");
+  const pickedType = () => pub.locator("input[name=type]:checked").getAttribute("value");
+  const question = (page) => page.locator(".q:visible").getAttribute("data-q");
+  check((await pickedType()) === "process_audit", "process review link preselects its type");
   await pub.goto(BASE + "/services");
   check((await pub.locator("#problems .problem").count()) === 21 && (await pub.locator(".problem-set").count()) === 7, "services lists the problems we solve, by part of the business");
   check((await pub.locator("#own .own-bill-lines li").count()) === 5, "services also shows owning a platform against renting per-seat apps");
@@ -438,34 +440,72 @@ try {
   check((await pub.locator(".rise").count()) > 40 && (await pub.locator(".rise:not(.is-in)").count()) === 0, "every part of services shows once it's reached");
   check((await pub.locator("#advertising, #small_job").count()) === 2, "services offers advertising and small jobs");
   await pub.click("#problem-reporting .problem-link");
-  check((await pub.locator("select[name=type]").inputValue()) === "dashboard", "a problem's Fix this link preselects the right project type");
+  check((await pickedType()) === "dashboard", "a problem's Fix this link preselects the right project type");
   await pub.goto(BASE + "/work");
   check((await pub.locator(".work-group-title").allInnerTexts()).join("|") === "For teams and businesses|For everyday life", "work puts business problems first");
   check((await pub.locator(".work-card .work-pain").count()) === (await pub.locator(".work-card").count()), "every work card names the problem it solved");
+  // One question to a screen: the answers build the brief beside it.
   await pub.goto(BASE + "/start?type=web_app");
-  check((await pub.locator("select[name=type]").inputValue()) === "web_app", "service link preselects the project type");
+  check((await pickedType()) === "web_app" && (await question(pub)) === "details", "a service link opens on the second question, with the first answered");
   check((await pub.locator("select[name=budget], input[name=budget]").count()) === 0, "start form doesn't ask for a budget");
-  check((await pub.locator(".site-nav a", { hasText: "Sign in" }).count()) === 1, "header offers sign in");
-  await pub.click("button[type=submit]");
-  check(pub.url().endsWith("/start"), "empty form stays on the page");
-  check(await pub.locator(".alert-error").isVisible(), "validation error is shown");
-  const fillSignup = async (page, { name, email, company }) => {
-    await page.fill("input[name=name]", name);
-    await page.fill("input[name=email]", email);
-    if (company) await page.fill("input[name=company]", company);
-    await page.fill(
-      "textarea[name=details]",
-      "We need online booking so families can request visits. Staff must log in to see the schedule. Text reminders would be great.",
-    );
-  };
   check((await pub.locator("input[type=password]").count()) === 0, "sign-up asks for no password");
+  check((await pub.locator(".site-nav a", { hasText: "Sign in" }).count()) === 1, "header offers sign in");
+  await pub.click(".quiz-next");
+  check((await pub.locator(".q-error:visible").count()) === 1 && (await question(pub)) === "details", "a question we need answered won't be skipped");
+  await pub.click(".quiz-back");
+  check((await question(pub)) === "type" && (await pub.locator(".q:visible").count()) === 1, "only one question shows at a time");
+  await pub.locator(".pick", { hasText: "Dashboards" }).click();
+  await pub.waitForSelector("[data-q=details]:visible");
+  check(/numbers/.test(await pub.locator("#q-details").innerText()), "choosing moves on by itself, and the next question suits the choice");
+  const words = "We need online booking so families can request visits. Staff must log in to see the schedule. Text reminders would be great.";
+  await pub.fill("textarea[name=details]", words);
+  await pub.reload();
+  check((await question(pub)) === "details" && (await pub.locator("textarea[name=details]").inputValue()) === words, "a reload keeps their answers and their place");
+  await pub.keyboard.press("Escape");
+  await pub.click(".quiz-next");
+  check((await question(pub)) === "goals" && (await pub.locator(".quiz-next").innerText()) === "Skip", "an optional question can be skipped");
+  await pub.goBack();
+  check((await question(pub)) === "details", "the browser's Back goes to the question before");
+  await pub.goForward();
+  await pub.locator(".pick", { hasText: "Save staff time" }).click();
+  await pub.locator(".pick", { hasText: "Get paid faster" }).click();
+  await pub.click(".quiz-next");
+  await pub.keyboard.press("b");
+  await pub.waitForSelector("[data-q=website]:visible");
+  check((await pub.locator("input[name=timeline]:checked").getAttribute("value")) === "Within 1–2 months", "a letter key chooses an answer");
+  await pub.click(".quiz-next");
   await pub.fill("input[name=name]", "Dana Whitfield");
+  await pub.fill("input[name=company]", "Bright Path Home Care");
+  await pub.keyboard.press("Enter");
+  check((await question(pub)) === "source", "Enter moves on");
+  await pub.click(".quiz-next");
   await pub.fill("input[name=email]", "dana@example");
-  await pub.fill("textarea[name=details]", "We need online booking so families can request visits.");
   await pub.click("button[type=submit]");
-  check(await pub.locator(".alert-error", { hasText: "valid email" }).isVisible(), "a bad email is refused");
-  check((await pub.locator("textarea[name=details]").inputValue()).startsWith("We need online booking"), "the form keeps what they wrote");
-  await fillSignup(pub, { name: "Dana Whitfield", email: "dana@example.com", company: "Bright Path Home Care" });
+  check(await pub.locator(".q-error", { hasText: "valid email" }).isVisible(), "a bad email is refused");
+  await pub.fill("input[name=email]", "dana@example.com");
+  check(
+    (await pub.locator(".quiz-brief .is-done").count()) === 6 && (await pub.locator(".quiz-pct").innerText()) === "75%" && (await pub.locator(".quiz-brief b", { hasText: "Skipped" }).count()) === 2,
+    "the brief fills in with each answer and marks what was skipped",
+  );
+  await shot(pub, "01-start-quiz");
+  const refused = await formPost("/start", "name=Dana&email=dana%40example&details=" + encodeURIComponent(words));
+  const refusedPage = await refused.text();
+  check(refused.status === 422 && /valid email/.test(refusedPage) && /data-start="email"/.test(refusedPage) && refusedPage.includes(words), "the server checks too, and keeps what they wrote");
+  const plainCtx = await browser.newContext({ javaScriptEnabled: false });
+  const plain = await plainCtx.newPage();
+  await plain.goto(BASE + "/start");
+  check((await plain.locator(".q:visible").count()) === 8 && (await plain.locator("button[type=submit]").isVisible()), "without scripts it's an ordinary form");
+  await plainCtx.close();
+  /** Answers only what we need, skipping the rest, and stops on the last question. */
+  const fillSignup = async (page, { name, email, company }) => {
+    await page.click(".quiz-next");
+    await page.fill("textarea[name=details]", words);
+    for (let i = 0; i < 4; i++) await page.click(".quiz-next");
+    await page.fill("input[name=name]", name);
+    if (company) await page.fill("input[name=company]", company);
+    for (let i = 0; i < 2; i++) await page.click(".quiz-next");
+    await page.fill("input[name=email]", email);
+  };
   await pub.click("button[type=submit]");
   await pub.waitForURL(/\/portal\/check\?/);
   check(await pub.getByText("We sent a 6-digit code to dana@example.com").isVisible(), "sign-up asks the client to confirm their email");
@@ -484,6 +524,7 @@ try {
   check(await pub.getByText("Your account is ready").isVisible(), "sign-up lands on the project in the portal");
   check(await pub.locator(".stepper .step-now", { hasText: "Request" }).isVisible(), "project shows it's at the request step");
   check(await pub.getByText("What you asked for").isVisible(), "project shows what the client asked for");
+  check(await pub.getByText("Save staff time, Get paid faster").first().isVisible(), "with the goals they ticked");
   const portalCookie = (await visitor.cookies()).find((c) => c.name === "bo_client");
   check(portalCookie && portalCookie.httpOnly && portalCookie.secure && portalCookie.sameSite === "Lax", "portal cookie is HttpOnly, Secure and SameSite=Lax");
   await shot(pub, "01-portal-signup-project");
