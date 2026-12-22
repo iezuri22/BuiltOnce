@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  emptyRequirements,
   extractRequirementsHeuristic,
   featuresFromText,
   featuresToText,
   guessProjectType,
+  keepDetails,
+  newFeature,
   parseStoredRequirements,
   requirementsToMarkdown,
+  withIds,
 } from "../../src/lib/requirements";
 
 const NOTES = `Kickoff call with Dana, Bright Path Home Care.
@@ -73,12 +77,9 @@ describe("guessProjectType", () => {
 
 describe("feature text round-trip", () => {
   it("survives editing as plain text", () => {
-    const features = [
-      { title: "Online booking", detail: "Families request visits", priority: "must" as const },
-      { title: "Reminders", detail: "", priority: "could" as const },
-    ];
+    const features = [newFeature("Online booking", "Families request visits", "must"), newFeature("Reminders", "", "could")];
     expect(featuresFromText(featuresToText(features))).toEqual(features);
-    expect(featuresFromText("Plain line")[0]).toEqual({ title: "Plain line", detail: "", priority: "should" });
+    expect(featuresFromText("Plain line")[0]).toEqual(newFeature("Plain line", "", "should"));
   });
 
   it("parses stored JSON defensively", () => {
@@ -86,8 +87,45 @@ describe("feature text round-trip", () => {
     expect(parseStoredRequirements("{not json")).toBeNull();
     expect(parseStoredRequirements(JSON.stringify({ nope: true }))).toBeNull();
     const req = extractRequirementsHeuristic(NOTES);
-    expect(parseStoredRequirements(JSON.stringify(req))).toEqual(req);
+    expect(parseStoredRequirements(JSON.stringify(req))).toEqual({ ...req, features: withIds(req.features) });
     expect(requirementsToMarkdown(req)).toMatch(/## Must have/i);
+  });
+});
+
+describe("a requirement's id and write-up", () => {
+  const stored = (features: object[]) => parseStoredRequirements(JSON.stringify({ ...emptyRequirements(), features }))!.features;
+  const written = { ...newFeature("Crew schedule", "Today's jobs", "must"), id: "crew", description: "All of it.", done: ["It loads"], files: ["f1"] };
+
+  it("gives older requirements the same ids every time", () => {
+    const old = [{ title: "Crew schedule", detail: "", priority: "must" }, { title: "Crew schedule!", detail: "", priority: "could" }, { title: "日本", detail: "", priority: "could" }];
+    expect(stored(old).map((f) => f.id)).toEqual(["crew-schedule", "crew-schedule-2", "requirement"]);
+    expect(stored(old)).toEqual(stored(old));
+    expect(stored(old)[0]).toMatchObject({ description: "", done: [], files: [] });
+  });
+
+  it("stays with it when the list is rewritten", () => {
+    const next = keepDetails([newFeature("Photos", "", "must"), newFeature("crew schedule", "New line", "should")], [written]);
+    expect(next[0]).toMatchObject({ id: "photos", description: "", files: [] });
+    expect(next[1]).toEqual({ ...written, title: "crew schedule", detail: "New line", priority: "should" });
+  });
+
+  it("follows one renamed line, and nothing less certain", () => {
+    const other = { ...newFeature("Photos", "", "must"), id: "photos" };
+    const renamed = [newFeature("Daily schedule", "", "must"), newFeature("Photos", "", "must")];
+    expect(keepDetails(renamed, [written, other], true)[0]).toMatchObject({ id: "crew", description: "All of it.", title: "Daily schedule" });
+    expect(keepDetails(renamed, [written, other])[0]).toMatchObject({ id: "daily-schedule", description: "" });
+    expect(keepDetails([newFeature("A", "", "must"), newFeature("B", "", "must")], [written, other], true).map((f) => f.files)).toEqual([[], []]);
+    expect(keepDetails([newFeature("Daily schedule", "", "must")], [written, other], true)[0].files).toEqual([]);
+  });
+
+  it("keeps what's written by hand when Claude writes the brief again", () => {
+    const next = keepDetails([{ ...newFeature("Crew schedule", "", "must"), description: "Shorter.", done: [] }], [written]);
+    expect(next[0]).toMatchObject({ description: "All of it.", done: ["It loads"], files: ["f1"] });
+  });
+
+  it("gives the plan the whole write-up", () => {
+    const text = requirementsToMarkdown({ ...emptyRequirements(), features: [written] });
+    expect(text).toContain("Crew schedule — Today's jobs\n  All of it.\n  Finished when: It loads");
   });
 });
 

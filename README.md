@@ -15,12 +15,12 @@ The public side is the portfolio, services and published case studies. To start 
 
 **Inside each project.** The client also has the project's requirements and notes, mockups, messages, and the product with its tutorials. You run all of it from the project's tabs in admin:
 
-- **Notes & requirements.** Everything is private until you share it. Sharing the brief gives the client a copy with goals, users, features by priority and integrations; constraints and risks are never shown to them. Later edits stay private until you share again. Open questions can be answered in the portal, and each note has its own share button.
-- **Messages.** One conversation per project between the client's people and the team. New ones show in **Admin → Inbox** and on the dashboard, and the client sees a count in the menu.
+- **Notes & requirements.** Everything is private until you share it. Sharing the brief gives the client a copy with goals, users, features by priority and integrations; constraints and risks are never shown to them. Later edits stay private until you share again. Each requirement has its own page for a full write-up, how you'll both know it's finished, and attachments; it keeps those, and its comments, when you rename it or rewrite the list. Open questions can be answered in the portal, and each note has its own files and share button.
+- **Messages and comments.** One conversation per project between the client's people and the team. The client can also comment on a requirement, a note or a mockup; those show there and in the conversation, with a link back to what each is about. New ones show in **Admin → Inbox** and on the dashboard, and the client sees a count in the menu.
 - **Mockups.** Upload images or PDFs (up to 12 files, 8 MB each) or add a design link. The client approves or asks for changes. Uploading new files to a mockup makes a new version to review. Large images are made smaller in the browser before they upload.
 - **Product & tutorials.** Links to a preview or the live product, and tutorials made of a video (YouTube, Loom or Vimeo), numbered steps, screenshots or a PDF.
 
-Anything can be saved as a draft first, and you can stop sharing it at any time. Files are kept in D1, in pieces, and only that client's people and the admin can open them. When Resend is connected, sharing something or sending a message can email the client.
+Anything can be saved as a draft first, and you can stop sharing it at any time. **Attachments.** Requirements, notes, messages and comments take images, PDFs, Office documents, text, CSV and short videos (12 at a time, 8 MB each, and 100 MB per project from the client). Files are checked by their contents, everything but images and PDFs only downloads, and only that client's people and the admin can open them. They're kept in D1, in pieces. When Resend is connected, sharing something or sending a message can email the client.
 
 **No passwords.** People sign in with a 6-digit code or a one-time link that we email them (15 minutes, five tries per code, five emails an hour per address). Signing up works the same way: nothing is created until the email is confirmed, and sign-ups that never confirm wait under **Admin → Clients** so you can add them yourself. A confirmed sign-up whose email matches a client you added in admin (with nobody in the portal yet) joins that client, so their invoices and plans are already there. Email sign-in needs Resend (below). Until it's set up, sign-up makes the account straight away and signs that browser in for 30 days, and you make sign-in links in admin to send by hand.
 
@@ -31,7 +31,7 @@ Every Claude feature has a non-AI fallback, so the site runs without an Anthropi
 ## Stack
 
 - [Cloudflare Workers](https://developers.cloudflare.com/workers/) with static assets, and [D1](https://developers.cloudflare.com/d1/) (SQLite) for data
-- [Hono](https://hono.dev/) with server-rendered JSX, plus a little plain JavaScript in `public/js/admin.js`
+- [Hono](https://hono.dev/) with server-rendered JSX, plus a little plain JavaScript in `public/js` (`files.js` handles attachments for both the portal and admin)
 - Anthropic TypeScript SDK with structured outputs (`src/lib/ai.ts`)
 - Stripe over plain `fetch` (`src/lib/stripe.ts`), with no SDK
 - Resend for notification emails (`src/lib/email.ts`)

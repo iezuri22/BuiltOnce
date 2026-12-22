@@ -11,6 +11,7 @@ import {
   featuresFromText,
   featuresToText,
   isProjectType,
+  keepDetails,
   parseStoredRequirements,
   type ProjectType,
   type Requirements,
@@ -59,9 +60,10 @@ import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, ran
 import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
 import { type RequestRow, projectRequests } from "../../lib/portal";
-import { listItems, markTeamSeen, projectMessages, shareRequirements } from "../../lib/workspace";
+import { type StoredFile, type TopicCount, findTopic, listItems, markTeamSeen, projectFiles, projectMessages, readUploads, saveFiles, saveRequirements, shareRequirements, topicCounts } from "../../lib/workspace";
+import { AttachField } from "../../views/files";
 import { RequestTable } from "./requests";
-import { type Audience, MessagesTab, MockupsTab, NotifyField, ProductTab, workspaceAdminRoutes } from "./workspace";
+import { type Audience, MessagesTab, MockupsTab, NoteFiles, NotifyField, ProductTab, RequirementList, workspaceAdminRoutes } from "./workspace";
 import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 import { proposalPage } from "../portal";
 
@@ -370,8 +372,10 @@ projectRoutes.get("/:id", async (c) => {
   const planTotal = phases.reduce((sum, x) => sum + x.price_cents, 0);
 
   let body: any;
-  if (tab === "requirements") body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} />;
-  else if (tab === "messages") body = <MessagesTab p={p} messages={messages} seen={p.team_seen_message} audience={audience} />;
+  if (tab === "requirements") {
+    const [counts, noteFiles] = await Promise.all([topicCounts(db, p.id, "client", p.team_seen_message), projectFiles(db, p.id, "note")]);
+    body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} counts={counts} noteFiles={noteFiles} />;
+  } else if (tab === "messages") body = <MessagesTab p={p} messages={messages} seen={p.team_seen_message} audience={audience} topic={await findTopic(db, p, c.req.query("topic"))} />;
   else if (tab === "mockups") body = <MockupsTab p={p} items={items} audience={audience} />;
   else if (tab === "product") body = <ProductTab p={p} items={items} audience={audience} />;
   else if (tab === "plan") body = <PlanTab p={p} phases={phases} rate={rate} ai={ai} hasReq={Boolean(req)} invoices={invoices} />;
@@ -615,12 +619,28 @@ function BriefSharing({ p, audience }: { p: ProjectWithClient; audience: Audienc
   );
 }
 
-function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient; notes: Note[]; req: Requirements | null; ai: boolean; audience: Audience }) {
+function RequirementsTab({
+  p,
+  notes,
+  req,
+  ai,
+  audience,
+  counts,
+  noteFiles,
+}: {
+  p: ProjectWithClient;
+  notes: Note[];
+  req: Requirements | null;
+  ai: boolean;
+  audience: Audience;
+  counts: Map<string, TopicCount>;
+  noteFiles: StoredFile[];
+}) {
   const r = req ?? emptyRequirements();
   return (
     <div class="grid-2 grid-wide-right">
       <section class="stack">
-        <form method="post" action={`/admin/projects/${p.id}/notes`} class="card stack">
+        <form method="post" action={`/admin/projects/${p.id}/notes`} enctype="multipart/form-data" class="card stack" data-busy="Saving…">
           <h2>Add notes</h2>
           <div class="row">
             <label>
@@ -641,6 +661,7 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
             Notes or transcript
             <textarea name="body" rows={10} required placeholder="Paste anything: bullet notes, a call transcript, an email thread." />
           </label>
+          <AttachField />
           <label class="check">
             <input type="checkbox" name="share" value="1" /> Let the client read this note
           </label>
@@ -652,12 +673,14 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
           <h2>Notes ({notes.length})</h2>
           {notes.length ? (
             notes.map((n) => (
-              <details class="note" open={notes.length <= 2}>
+              <details class="note" id={`note-${n.id}`} open={notes.length <= 2}>
                 <summary>
                   <Badge status={n.kind} label={n.kind} /> {n.title || "Untitled"} {n.shared_at && <Badge status="active" label="Shared" />}{" "}
+                  {(counts.get(`note:${n.id}`)?.fresh ?? 0) > 0 && <Badge status="open" label="New comment" />}{" "}
                   <span class="muted small">{formatDate(n.created_at)}</span>
                 </summary>
                 <div class="note-body">{n.body.trim()}</div>
+                <NoteFiles p={p} noteId={n.id} files={noteFiles.filter((f) => f.note_id === n.id)} />
                 <div class="note-actions">
                   {n.kind === "intake" ? (
                     <span class="muted small">The client wrote this and can always see it.</span>
@@ -668,6 +691,11 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
                         {n.shared_at ? "Stop sharing" : "Share with client"}
                       </button>
                     </form>
+                  )}
+                  {n.shared_at && n.kind !== "intake" && (
+                    <a class="small" href={`/admin/projects/${p.id}?tab=messages&topic=note:${n.id}#write`}>
+                      Comment
+                    </a>
                   )}
                   <form method="post" action={`/admin/projects/${p.id}/notes/${n.id}/delete`} data-confirm="Delete this note?">
                     <button class="linklike danger" type="submit">
@@ -694,6 +722,7 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
           )}
         </div>
         {req && <BriefSharing p={p} audience={audience} />}
+        <RequirementList p={p} req={req} counts={counts} />
         <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…">
           {ai ? (
             <button class="btn" name="mode" value="ai" type="submit" disabled={!notes.length}>
@@ -705,7 +734,7 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
           <button class={ai ? "btn btn-ghost" : "btn"} name="mode" value="basic" type="submit" disabled={!notes.length}>
             Quick extract
           </button>
-          {req && <span class="muted small">Replaces the brief below.</span>}
+          {req && <span class="muted small">Replaces the brief. Requirements that keep their name keep their write-up and files.</span>}
         </form>
         <form method="post" action={`/admin/projects/${p.id}/requirements`} class="stack">
           <label>
@@ -716,8 +745,8 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
           </label>
           <ListEdit name="goals" label="Goals" items={r.goals} />
           <label>
-            Features
-            <span class="hint">One per line: “must: Title — detail”. Use must / should / could.</span>
+            Quick list
+            <span class="hint">One requirement per line: “must: Title — detail”. Use must / should / could. Removing a line deletes its write-up and files.</span>
             <textarea name="features" rows={9}>
               {featuresToText(r.features)}
             </textarea>
@@ -756,13 +785,18 @@ function RequirementsTab({ p, notes, req, ai, audience }: { p: ProjectWithClient
 projectRoutes.post("/:id/notes", async (c) => {
   const p = await loadProject(c);
   if (!p) return c.notFound();
-  const form = (await c.req.parseBody()) as Form;
+  const parsed = await c.req.parseBody({ all: true });
+  const form = parsed as Form;
   const body = str(form, "body", 200000);
   if (!body) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, "The note was empty.");
+  const uploads = await readUploads(parsed.files, { documents: true });
+  if (!Array.isArray(uploads)) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, uploads.text);
+  const noteId = randomId();
   const kind = ["meeting", "call", "email", "note"].includes(str(form, "kind")) ? str(form, "kind") : "note";
   await c.env.DB.prepare("INSERT INTO notes (id, project_id, kind, title, body, shared_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(randomId(), p.id, kind, str(form, "title", 200) || null, body, form.share === "1" ? nowIso() : null)
+    .bind(noteId, p.id, kind, str(form, "title", 200) || null, body, form.share === "1" ? nowIso() : null)
     .run();
+  await saveFiles(c.env.DB, p.id, { note: noteId }, uploads);
   if (p.status === "inquiry") await c.env.DB.prepare("UPDATE projects SET status = 'discovery' WHERE id = ?").bind(p.id).run();
   await touchProject(c.env.DB, p.id);
   await logActivity(c.env.DB, p.id, "note", `Notes added${str(form, "title") ? `: ${str(form, "title", 100)}` : ""}`);
@@ -776,13 +810,6 @@ projectRoutes.post("/:id/notes/:noteId/delete", async (c) => {
   return back(c, `/admin/projects/${p.id}?tab=requirements`, "Note deleted.");
 });
 
-async function saveRequirements(db: D1Database, projectId: string, req: Requirements, source: string) {
-  await db
-    .prepare("UPDATE projects SET requirements_json = ?, requirements_source = ?, requirements_updated_at = ?, updated_at = ? WHERE id = ?")
-    .bind(JSON.stringify(req), source, nowIso(), nowIso(), projectId)
-    .run();
-}
-
 projectRoutes.post("/:id/requirements/extract", async (c) => {
   const p = await loadProject(c);
   if (!p) return c.notFound();
@@ -792,20 +819,22 @@ projectRoutes.post("/:id/requirements/extract", async (c) => {
   if (!notes.length) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, "Add some notes first.");
   const combined = notes.map((n) => `### ${n.title || n.kind} (${formatDate(n.created_at)})\n${n.body}`).join("\n\n");
   const url = `/admin/projects/${p.id}?tab=requirements`;
+  const before = parseStoredRequirements(p.requirements_json)?.features ?? [];
+  const save = (req: Requirements, source: string) => saveRequirements(c.env.DB, p.id, { ...req, features: keepDetails(req.features, before) }, source);
   if (str(form, "mode") === "ai" && aiConfigured(c.env)) {
     try {
       const req = await extractRequirementsAI(c.env, c.get("settings"), { projectName: p.name, clientName: p.client_name, notes: combined });
-      await saveRequirements(c.env.DB, p.id, req, "ai");
+      await save(req, "ai");
       await logActivity(c.env.DB, p.id, "requirements", "Requirements drafted with Claude");
       return back(c, url, `Claude drafted the brief: ${plural(req.features.length, "feature")}, ${plural(req.questions.length, "open question")}. Review and edit below.`);
     } catch (err) {
       const req = extractRequirementsHeuristic(combined);
-      await saveRequirements(c.env.DB, p.id, req, "heuristic");
+      await save(req, "heuristic");
       return back(c, url, undefined, `${err instanceof AIError ? err.message : "Claude was unavailable."} Used quick extract instead.`);
     }
   }
   const req = extractRequirementsHeuristic(combined);
-  await saveRequirements(c.env.DB, p.id, req, "heuristic");
+  await save(req, "heuristic");
   await logActivity(c.env.DB, p.id, "requirements", "Requirements extracted from notes");
   return back(c, url, `Extracted ${plural(req.features.length, "feature")} and ${plural(req.questions.length, "question")}. Clean it up below.`);
 });
@@ -819,14 +848,14 @@ projectRoutes.post("/:id/requirements", async (c) => {
     summary: str(form, "summary", 2000),
     goals: lines(str(form, "goals")),
     users: lines(str(form, "users")),
-    features: featuresFromText(str(form, "features")),
+    features: keepDetails(featuresFromText(str(form, "features")), parseStoredRequirements(p.requirements_json)?.features ?? [], true),
     integrations: lines(str(form, "integrations")),
     constraints: lines(str(form, "constraints")),
     risks: lines(str(form, "risks")),
     questions: lines(str(form, "questions")),
     suggested_type: isProjectType(type) ? type : "other",
   };
-  await saveRequirements(c.env.DB, p.id, req, "manual");
+  if (!(await saveRequirements(c.env.DB, p.id, req, "manual"))) return back(c, `/admin/projects/${p.id}?tab=requirements`, undefined, "The brief is too long to save. Attach some of it as a file instead.");
   const share = form.share === "1";
   if (share) await shareRequirements(c.env.DB, p.id, true);
   return back(c, `/admin/projects/${p.id}?tab=requirements`, share ? "Brief saved. The client sees this version now." : "Brief saved.");

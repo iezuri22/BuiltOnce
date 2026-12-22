@@ -5,7 +5,7 @@ import type { AppEnv } from "../env";
 import { type PortalUser, absoluteUrl, clientLabel, listClientUsers } from "../lib/accounts";
 import { notifyOwner } from "../lib/email";
 import { getClientProject, intakeNotes, projectName, readBrief } from "../lib/portal";
-import { type Priority, parseStoredRequirements } from "../lib/requirements";
+import { type Feature, PRIORITIES, type Priority, parseStoredRequirements } from "../lib/requirements";
 import type { Note, ProjectWithClient } from "../lib/types";
 import { linkify, lines, renderMarkdown } from "../lib/util";
 import {
@@ -13,21 +13,32 @@ import {
   type ProjectItem,
   type ProjectMessage,
   type ProjectWaiting,
+  type Topic,
+  type TopicCount,
+  UPLOAD_PROBLEMS,
+  type Upload,
   answerMockup,
+  clientRoom,
   conversations,
   fileResponse,
+  findTopic,
   getItem,
   isImage,
   lastSeen,
   listItems,
   markSeen,
+  projectFiles,
   projectMessages,
+  readUpTo,
+  readUploads,
   sendProjectMessage,
   sharedNotes,
   shortUrl,
+  topicCounts,
   videoEmbed,
   waitingByProject,
 } from "../lib/workspace";
+import { AttachField, Attachments } from "../views/files";
 import { AppLayout, Avatar, ErrorAlert, Icon, PageTop, Pill, ProjectPill, type Tone, When, shortDate } from "../views/portal-ui";
 
 /**
@@ -109,6 +120,7 @@ export function ProjectTop({ frame, tab, children }: { frame: ProjectFrame; tab:
 
 const OK: Record<string, string> = {
   answer: "Answer sent to the team.",
+  comment: "Comment sent to the team.",
   approved: "Approved. The team has been told.",
   changes: "Sent. We'll share a new version here.",
 };
@@ -123,10 +135,108 @@ function Page({ c, title, frame, tab, children }: { c: Context<AppEnv>; title: s
 }
 
 /** Tells the owner by email that a client wrote. Everything also shows in admin. */
-function tellOwner(c: Context<AppEnv>, frame: ProjectFrame, subject: string, body: string) {
+function tellOwner(c: Context<AppEnv>, frame: ProjectFrame, subject: string, body: string, files = 0) {
+  const words = [body, files > 0 && `${files === 1 ? "1 file" : `${files} files`} attached.`].filter(Boolean).join("\n\n");
   c.executionCtx.waitUntil(
-    notifyOwner(c.env, `${subject}: ${frame.project.name}`, `${frame.user.name} (${frame.org}) wrote:\n\n${body}\n\nReply: ${absoluteUrl(c, `/admin/projects/${frame.project.id}?tab=messages`)}`),
+    notifyOwner(c.env, `${subject}: ${frame.project.name}`, `${frame.user.name} (${frame.org}) wrote:\n\n${words}\n\nReply: ${absoluteUrl(c, `/admin/projects/${frame.project.id}?tab=messages`)}`),
   );
+}
+
+/* ---------------- Comments and attachments ---------------- */
+
+const WRITE_ERRORS: Record<string, string> = { empty: "Write a few words or attach a file before sending.", ...UPLOAD_PROBLEMS };
+const writeError = (c: Context<AppEnv>) => WRITE_ERRORS[c.req.query("err") ?? ""];
+
+/** The words and files someone sent, or the code for what's wrong with them. */
+async function readWriting(c: Context<AppEnv>, projectId: string): Promise<{ form: Record<string, unknown>; body: string; uploads: Upload[] } | { form: Record<string, unknown>; error: string }> {
+  const form = (await c.req.parseBody({ all: true })) as Record<string, unknown>;
+  const body = typeof form.body === "string" ? form.body.trim() : "";
+  const uploads = await readUploads(form.files, { documents: true });
+  if (!Array.isArray(uploads)) return { form, error: uploads.code };
+  if (!body && !uploads.length) return { form, error: "empty" };
+  if (!(await clientRoom(c.env.DB, projectId, uploads))) return { form, error: "full" };
+  return { form, body, uploads };
+}
+
+/** Adds something to an address that may already have a query or a place on the page. */
+function withQuery(path: string, query: Record<string, string>): string {
+  const u = new URL(path, "http://x");
+  for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
+  return u.pathname + u.search + u.hash;
+}
+
+/** A thread about one thing, with a box to add to it. */
+function Comments({ frame, topic, messages, placeholder, error }: { frame: ProjectFrame; topic: string; messages: ProjectMessage[]; placeholder: string; error?: string }) {
+  return (
+    <div class="talk">
+      {messages.length > 0 && (
+        <ol class="comments">
+          {messages.map((m) => (
+            <li>
+              <Avatar name={m.author_name} team={m.author === "team"} />
+              <div>
+                <p>
+                  <strong>{m.user_id === frame.user.id ? "You" : m.author_name}</strong> <When at={m.created_at} />
+                </p>
+                {m.body && <p class="prewrap">{raw(linkify(m.body))}</p>}
+                <Attachments files={m.files} base="/portal/files" />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <form method="post" action={`/portal/projects/${frame.project.id}/comments`} enctype="multipart/form-data" class="write">
+        <ErrorAlert error={error} />
+        <input type="hidden" name="topic" value={topic} />
+        <label>
+          <span class="sr-only">Comment</span>
+          <textarea name="body" rows={2} maxlength={10000} required placeholder={placeholder} data-send />
+        </label>
+        <div class="write-go">
+          <AttachField />
+          <button class="btn btn-small" type="submit">
+            Comment
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+workspaceRoutes.post("/:id/comments", async (c) => {
+  const frame = await loadFrame(c);
+  if (!frame) return c.notFound();
+  const { project, user } = frame;
+  const w = await readWriting(c, project.id);
+  const topic = await findTopic(c.env.DB, project, w.form.topic);
+  if (!topic) return c.notFound();
+  const page = `/portal/projects/${project.id}${topic.path}`;
+  if ("error" in w) return c.redirect(withQuery(page, { err: w.error, on: topic.key }), 303);
+  await sendProjectMessage(c.env.DB, { projectId: project.id, author: "client", userId: user.id, authorName: user.name, about: topic.label, topic: topic.key, body: w.body, uploads: w.uploads });
+  tellOwner(c, frame, `Comment on ${topic.label}`, w.body, w.uploads.length);
+  return c.redirect(withQuery(page, { ok: "comment" }), 303);
+});
+
+/** From the conversation to the page a message is about. */
+workspaceRoutes.get("/:id/about", async (c) => {
+  const frame = await loadFrame(c);
+  if (!frame) return c.notFound();
+  const topic = await findTopic(c.env.DB, frame.project, c.req.query("topic"));
+  return c.redirect(`/portal/projects/${frame.project.id}${topic?.path ?? "/messages"}`, 303);
+});
+
+/** Opening a page reads the comments on it. Gives back what this person had read before. */
+async function readTopics(c: Context<AppEnv>, frame: ProjectFrame, topics: string[]): Promise<number> {
+  const db = c.env.DB;
+  const seen = await lastSeen(db, frame.user.id, frame.project.id);
+  if (frame.waiting?.messages) {
+    const now = await readUpTo(db, frame.project.id, "team", seen, topics);
+    if (now > seen) {
+      await markSeen(db, frame.user.id, frame.project.id, now);
+      frame.waiting = (await waitingByProject(db, frame.user)).find((w) => w.project_id === frame.project.id);
+    }
+  }
+  return seen;
 }
 
 /* ---------------- Requirements and notes ---------------- */
@@ -181,19 +291,63 @@ function SpecRow({ label, items }: { label: string; items: string[] }) {
 /** Messages keep what they're about cut to 200 characters. */
 const aboutKey = (text: string) => text.slice(0, 200);
 
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** A requirement in the list: its name and one line, with what's inside. */
+function RequirementRow({ frame, f, n, count }: { frame: ProjectFrame; f: Feature; n: number; count: TopicCount | undefined }) {
+  return (
+    <li>
+      <a href={`/portal/projects/${frame.project.id}/requirements/${f.id}`} class="reqm">
+        <i aria-hidden="true">{n}</i>
+        <span class="reqm-text">
+          <strong>{f.title}</strong>
+          {f.detail && <span>{f.detail}</span>}
+        </span>
+        <span class="reqm-has">
+          {f.files.length > 0 && (
+            <span title={many(f.files.length, "file")}>
+              <Icon name="attach" />
+              {f.files.length}
+              <span class="sr-only">{f.files.length === 1 ? "file" : "files"}</span>
+            </span>
+          )}
+          {count && (
+            <span title={many(count.n, "comment")}>
+              <Icon name="messages" />
+              {count.n}
+              <span class="sr-only">{count.n === 1 ? "comment" : "comments"}</span>
+            </span>
+          )}
+          {count && count.fresh > 0 && <Pill tone="action">New</Pill>}
+        </span>
+        <Icon name="next" />
+      </a>
+    </li>
+  );
+}
+
 workspaceRoutes.get("/:id/requirements", async (c) => {
   const frame = await loadFrame(c);
   if (!frame) return c.notFound();
   const { project } = frame;
   const db = c.env.DB;
-  const [notes, messages, intake] = await Promise.all([
+  const here = ["requirements", "question", "note:*"];
+  const seen = await readTopics(c, frame, here);
+  const [notes, messages, intake, counts, noteFiles] = await Promise.all([
     sharedNotes(db, project.id),
-    projectMessages(db, project.id),
+    projectMessages(db, project.id, here),
     intakeNotes(db, project.id).all<Note>(),
+    topicCounts(db, project.id, "team", seen),
+    projectFiles(db, project.id, "note"),
   ]);
   const req = parseStoredRequirements(project.shared_requirements_json);
-  const answers = (q: string) => messages.filter((m) => m.author === "client" && m.about === aboutKey(q));
-  const err = c.req.query("err") === "empty" ? "Write a few words before sending." : undefined;
+  const on = (topic: string) => messages.filter((m) => m.topic === topic);
+  const answers = (q: string) => messages.filter((m) => m.topic === "question" && m.author === "client" && m.about === aboutKey(q));
+  const err = writeError(c);
+  const errOn = c.req.query("on") ?? "";
+  // The note someone just wrote on, or came to read, is the one that's open.
+  const openNote = errOn.startsWith("note:") ? errOn.slice(5) : (c.req.query("note") ?? notes[0]?.id);
+  const ordered = req ? PRIORITIES.flatMap((level) => req.features.filter((f) => f.priority === level)) : [];
   return c.html(
     <Page c={c} title="Requirements and notes" frame={frame} tab="/requirements">
       <div class="app-grid">
@@ -208,22 +362,6 @@ workspaceRoutes.get("/:id/requirements", async (c) => {
                 {req.summary && <p class="spec-lead">{req.summary}</p>}
                 <SpecRow label="Goals" items={req.goals} />
                 <SpecRow label="Who uses it" items={req.users} />
-                {(["must", "should", "could"] as const).map((level) => {
-                  const features = req.features.filter((f) => f.priority === level);
-                  return features.length ? (
-                    <div class="spec-row">
-                      <h3>{PRIORITY_NAMES[level]}</h3>
-                      <ul class="spec-features">
-                        {features.map((f) => (
-                          <li>
-                            <strong>{f.title}</strong>
-                            {f.detail && <span>{f.detail}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null;
-                })}
                 <SpecRow label="Connects to" items={req.integrations} />
               </>
             ) : (
@@ -231,10 +369,32 @@ workspaceRoutes.get("/:id/requirements", async (c) => {
             )}
           </section>
 
+          {ordered.length > 0 && (
+            <section class="app-card app-flush" id="features">
+              <div class="card-head">
+                <h2>What we're building</h2>
+                <span class="card-note">Open any item for its details, files and comments</span>
+              </div>
+              {PRIORITIES.map((level) => {
+                const features = ordered.filter((f) => f.priority === level);
+                return features.length ? (
+                  <>
+                    <h3 class="reqm-level">{PRIORITY_NAMES[level]}</h3>
+                    <ul class="reqm-list">
+                      {features.map((f) => (
+                        <RequirementRow frame={frame} f={f} n={ordered.indexOf(f) + 1} count={counts.get(`req:${f.id}`)} />
+                      ))}
+                    </ul>
+                  </>
+                ) : null;
+              })}
+            </section>
+          )}
+
           {req && req.questions.length > 0 && (
             <section class="app-card app-flush" id="questions">
               <h2>Questions for you</h2>
-              <ErrorAlert error={err} />
+              <ErrorAlert error={errOn === "question" ? err : undefined} />
               <ol class="ask-list">
                 {req.questions.map((q, i) => {
                   const said = answers(q);
@@ -246,19 +406,25 @@ workspaceRoutes.get("/:id/requirements", async (c) => {
                           {said.length ? <Pill tone="done">Answered</Pill> : <Pill tone="action">Answer</Pill>}
                         </summary>
                         {said.map((m) => (
-                          <p class="ask-said prewrap">
-                            <strong>{m.author_name}</strong> {m.body}
-                          </p>
+                          <div class="ask-said">
+                            <p class="prewrap">
+                              <strong>{m.author_name}</strong> {m.body}
+                            </p>
+                            <Attachments files={m.files} base="/portal/files" />
+                          </div>
                         ))}
-                        <form method="post" action={`/portal/projects/${project.id}/questions`}>
+                        <form method="post" action={`/portal/projects/${project.id}/questions`} enctype="multipart/form-data" class="write">
                           <input type="hidden" name="q" value={q} />
                           <label>
                             <span class="sr-only">Your answer</span>
-                            <textarea name="body" rows={2} required placeholder={said.length ? "Add to your answer" : "Your answer"} />
+                            <textarea name="body" rows={2} maxlength={10000} required placeholder={said.length ? "Add to your answer" : "Your answer"} />
                           </label>
-                          <button class="btn btn-small" type="submit">
-                            Send answer
-                          </button>
+                          <div class="write-go">
+                            <AttachField />
+                            <button class="btn btn-small" type="submit">
+                              Send answer
+                            </button>
+                          </div>
                         </form>
                       </details>
                     </li>
@@ -272,36 +438,162 @@ workspaceRoutes.get("/:id/requirements", async (c) => {
             <h2>Notes</h2>
             {notes.length ? (
               <ul class="note-list">
-                {notes.map((n, i) => (
-                  <li>
-                    <details class="note" open={i === 0}>
-                      <summary>
-                        <span class="note-kind">{NOTE_KINDS[n.kind] ?? "Note"}</span>
-                        <strong>{n.title || `${NOTE_KINDS[n.kind] ?? "Note"} notes`}</strong>
-                        <time datetime={n.created_at}>{shortDate(n.created_at)}</time>
-                      </summary>
-                      <div class="note-text">{raw(renderMarkdown(n.body, { breaks: true }))}</div>
-                    </details>
-                  </li>
-                ))}
+                {notes.map((n) => {
+                  const topic = `note:${n.id}`;
+                  const count = counts.get(topic);
+                  const files = noteFiles.filter((f) => f.note_id === n.id);
+                  return (
+                    <li>
+                      <details class="note" id={`note-${n.id}`} open={n.id === openNote}>
+                        <summary>
+                          <span class="note-kind">{NOTE_KINDS[n.kind] ?? "Note"}</span>
+                          <strong>{n.title || `${NOTE_KINDS[n.kind] ?? "Note"} notes`}</strong>
+                          <span class="reqm-has">
+                            {files.length > 0 && (
+                              <span title={many(files.length, "file")}>
+                                <Icon name="attach" />
+                                {files.length}
+                              </span>
+                            )}
+                            {count && (
+                              <span title={many(count.n, "comment")}>
+                                <Icon name="messages" />
+                                {count.n}
+                              </span>
+                            )}
+                            {count && count.fresh > 0 && <Pill tone="action">New</Pill>}
+                          </span>
+                          <time datetime={n.created_at}>{shortDate(n.created_at)}</time>
+                        </summary>
+                        <div class="note-inside">
+                          <div class="rich">{raw(renderMarkdown(n.body, { breaks: true }))}</div>
+                          <Attachments files={files} base="/portal/files" />
+                          <Comments frame={frame} topic={topic} messages={on(topic)} placeholder="Comment on this note" error={errOn === topic ? err : undefined} />
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p class="card-none">Notes from our calls and meetings will be kept here.</p>
             )}
           </section>
+
+          {req && (
+            <section class="app-card" id="comments">
+              <h2>Comments</h2>
+              <Comments frame={frame} topic="requirements" messages={on("requirements")} placeholder="Tell us what's missing or what should change" error={errOn === "requirements" ? err : undefined} />
+            </section>
+          )}
         </div>
         <aside class="app-side">
           {(intake.results ?? []).map((n) => (
             <AskedFor note={n} />
           ))}
-          <section class="app-card">
-            <h2>Something missing?</h2>
-            <p class="card-none">Tell us and we'll update the requirements.</p>
-            <p class="card-go">
-              <a class="btn btn-ghost btn-small" href={`/portal/projects/${project.id}/messages`}>
-                Send a message
+          {!req && (
+            <section class="app-card">
+              <h2>Something to add?</h2>
+              <p class="card-none">Send files, examples or anything we should know.</p>
+              <p class="card-go">
+                <a class="btn btn-ghost btn-small" href={`/portal/projects/${project.id}/messages`}>
+                  Send a message
+                </a>
+              </p>
+            </section>
+          )}
+        </aside>
+      </div>
+    </Page>,
+  );
+});
+
+/** One requirement in full: the write-up, how we'll know it's finished, files, and comments. */
+workspaceRoutes.get("/:id/requirements/:reqId", async (c) => {
+  const frame = await loadFrame(c);
+  if (!frame) return c.notFound();
+  const { project } = frame;
+  const db = c.env.DB;
+  const req = parseStoredRequirements(project.shared_requirements_json);
+  const ordered = req ? PRIORITIES.flatMap((level) => req.features.filter((f) => f.priority === level)) : [];
+  const at = ordered.findIndex((f) => f.id === c.req.param("reqId"));
+  const f = ordered[at];
+  if (!f) return c.notFound();
+  const topic = `req:${f.id}`;
+  await readTopics(c, frame, [topic]);
+  const [messages, files] = await Promise.all([projectMessages(db, project.id, [topic]), projectFiles(db, project.id, "requirement")]);
+  const attached = f.files.map((id) => files.find((x) => x.id === id)).filter((x) => x !== undefined);
+  const base = `/portal/projects/${project.id}/requirements`;
+  const [before, after] = [ordered[at - 1], ordered[at + 1]];
+  return c.html(
+    <Page c={c} title={f.title} frame={frame} tab="/requirements">
+      <div class="app-grid">
+        <div class="app-col">
+          <article class="app-card reqd">
+            <p class="reqd-top">
+              <a href={base}>
+                <Icon name="back" />
+                All requirements
               </a>
+              <span>
+                {at + 1} of {ordered.length}
+              </span>
             </p>
+            <h2>{f.title}</h2>
+            <Pill tone={f.priority === "must" ? "action" : f.priority === "should" ? "info" : "quiet"}>{PRIORITY_NAMES[f.priority]}</Pill>
+            {f.detail && <p class="spec-lead">{f.detail}</p>}
+            {f.description && <div class="rich">{raw(renderMarkdown(f.description, { breaks: true }))}</div>}
+            {f.done.length > 0 && (
+              <section>
+                <h3>Finished when</h3>
+                <ul class="ticks">
+                  {f.done.map((x) => (
+                    <li>{x}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {attached.length > 0 && (
+              <section>
+                <h3>Attachments</h3>
+                <Attachments files={attached} base="/portal/files" />
+              </section>
+            )}
+            {!f.description && !f.done.length && !attached.length && <p class="card-none">The full write-up will be added here as we plan the work.</p>}
+          </article>
+          <section class="app-card" id="comments">
+            <h2>Comments</h2>
+            <Comments frame={frame} topic={topic} messages={messages} placeholder="Ask a question, add detail or attach an example" error={writeError(c)} />
+          </section>
+          <nav class="reqd-turn" aria-label="Requirements">
+            {before ? (
+              <a href={`${base}/${before.id}`}>
+                <Icon name="back" />
+                <span>{before.title}</span>
+              </a>
+            ) : (
+              <span />
+            )}
+            {after && (
+              <a href={`${base}/${after.id}`}>
+                <span>{after.title}</span>
+                <Icon name="next" />
+              </a>
+            )}
+          </nav>
+        </div>
+        <aside class="app-side">
+          <section class="app-card">
+            <h2>Requirements</h2>
+            <ol class="lesson-nav">
+              {ordered.map((x) => (
+                <li>
+                  <a href={`${base}/${x.id}`} aria-current={x === f ? "page" : undefined}>
+                    {x.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
           </section>
         </aside>
       </div>
@@ -313,13 +605,13 @@ workspaceRoutes.post("/:id/questions", async (c) => {
   const frame = await loadFrame(c);
   if (!frame) return c.notFound();
   const { project, user } = frame;
-  const form = await c.req.parseBody();
-  const body = String(form.body ?? "").trim();
-  const question = parseStoredRequirements(project.shared_requirements_json)?.questions.find((q) => q === form.q);
+  const w = await readWriting(c, project.id);
+  const question = parseStoredRequirements(project.shared_requirements_json)?.questions.find((q) => q === w.form.q);
+  if (!question) return c.notFound();
   const page = `/portal/projects/${project.id}/requirements`;
-  if (!question || !body) return c.redirect(`${page}?err=empty#questions`, 303);
-  await sendProjectMessage(c.env.DB, { projectId: project.id, author: "client", userId: user.id, authorName: user.name, about: aboutKey(question), body });
-  tellOwner(c, frame, "Question answered", `${question}\n\n${body}`);
+  if ("error" in w) return c.redirect(`${page}?err=${w.error}&on=question#questions`, 303);
+  await sendProjectMessage(c.env.DB, { projectId: project.id, author: "client", userId: user.id, authorName: user.name, about: aboutKey(question), topic: "question", body: w.body, uploads: w.uploads });
+  tellOwner(c, frame, "Question answered", `${question}\n\n${w.body}`, w.uploads.length);
   return c.redirect(`${page}?ok=answer#questions`, 303);
 });
 
@@ -404,23 +696,31 @@ workspaceRoutes.get("/:id/mockups/:itemId", async (c) => {
   const item = frame && (await loadItem(c, frame, "mockup"));
   if (!frame || !item) return c.notFound();
   const { project } = frame;
-  const comments = (await projectMessages(c.env.DB, project.id)).filter((m) => m.about === aboutKey(item.title));
-  const err = { empty: "Tell us what to change.", old: "There's a newer version. Have a look before you answer." }[c.req.query("err") ?? ""];
+  const topic = `item:${item.id}`;
+  await readTopics(c, frame, [topic]);
+  const comments = await projectMessages(c.env.DB, project.id, [topic]);
+  const err = { words: "Tell us what to change.", old: "There's a newer version. Have a look before you answer." }[c.req.query("err") ?? ""];
   return c.html(
     <Page c={c} title={item.title} frame={frame} tab="/mockups">
       <div class="app-grid mock-view">
-        <section class="app-card screens">
-          <Screens item={item} />
-          {item.url && !item.files.length && (
-            <div class="screens-link">
-              <Icon name="link" />
-              <p>{shortUrl(item.url)}</p>
-              <a class="btn" href={item.url} target="_blank" rel="noopener">
-                Open the design
-              </a>
-            </div>
-          )}
-        </section>
+        <div class="app-col">
+          <section class="app-card screens">
+            <Screens item={item} />
+            {item.url && !item.files.length && (
+              <div class="screens-link">
+                <Icon name="link" />
+                <p>{shortUrl(item.url)}</p>
+                <a class="btn" href={item.url} target="_blank" rel="noopener">
+                  Open the design
+                </a>
+              </div>
+            )}
+          </section>
+          <section class="app-card" id="comments">
+            <h2>Comments</h2>
+            <Comments frame={frame} topic={topic} messages={comments} placeholder="Ask a question or attach an example" error={writeError(c)} />
+          </section>
+        </div>
         <aside class="app-side">
           <section class="app-card review" id="review">
             <MockupPill item={item} />
@@ -441,7 +741,7 @@ workspaceRoutes.get("/:id/mockups/:itemId", async (c) => {
                 <ErrorAlert error={err} />
                 <input type="hidden" name="version" value={String(item.version)} />
                 <label>
-                  Comments
+                  Feedback
                   <textarea name="body" rows={4} placeholder="Optional if you approve" />
                 </label>
                 <div class="review-go">
@@ -462,27 +762,6 @@ workspaceRoutes.get("/:id/mockups/:itemId", async (c) => {
               </p>
             )}
           </section>
-          {comments.length > 0 && (
-            <section class="app-card">
-              <h2>Comments</h2>
-              <ol class="comments">
-                {comments.map((m) => (
-                  <li>
-                    <Avatar name={m.author_name} team={m.author === "team"} />
-                    <div>
-                      <p>
-                        <strong>{m.author_name}</strong> <When at={m.created_at} />
-                      </p>
-                      <p class="prewrap">{raw(linkify(m.body))}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <a class="go" href={`/portal/projects/${project.id}/messages?about=${item.id}`}>
-                Reply in messages
-              </a>
-            </section>
-          )}
         </aside>
       </div>
     </Page>,
@@ -497,7 +776,7 @@ workspaceRoutes.post("/:id/mockups/:itemId", async (c) => {
   const words = String(form.body ?? "").trim();
   const approve = form.answer === "approve";
   const page = `/portal/projects/${frame.project.id}/mockups/${item.id}`;
-  if (!approve && !words) return c.redirect(`${page}?err=empty#review`, 303);
+  if (!approve && !words) return c.redirect(`${page}?err=words#review`, 303);
   const done = await answerMockup(c.env.DB, item, frame.user, { approve, version: Number(form.version), words });
   if (!done) return c.redirect(`${page}?err=old#review`, 303);
   tellOwner(c, frame, approve ? "Mockup approved" : "Mockup changes", `${item.title}: ${approve ? "approved" : "changes requested"}${words ? `\n\n${words}` : ""}`);
@@ -516,8 +795,11 @@ function Bubble({ m, mine, follows }: { m: ProjectMessage; mine: boolean; follow
           <strong>{mine ? "You" : m.author_name}</strong> <When at={m.created_at} />
         </p>
         <div class="said-body">
-          {m.about && <p class="said-about">{m.about}</p>}
-          <p class="prewrap">{raw(linkify(m.body))}</p>
+          {m.about && (
+            <p class="said-about">{m.topic ? <a href={`/portal/projects/${m.project_id}/about?topic=${encodeURIComponent(m.topic)}`}>{m.about}</a> : m.about}</p>
+          )}
+          {m.body && <p class="prewrap">{raw(linkify(m.body))}</p>}
+          <Attachments files={m.files} base="/portal/files" />
         </div>
       </div>
     </li>
@@ -535,8 +817,8 @@ workspaceRoutes.get("/:id/messages", async (c) => {
   const last = messages.at(-1);
   if (last && last.id > seen) await markSeen(db, user.id, project.id, last.id);
   const firstNew = messages.find((m) => m.author === "team" && m.id > seen);
-  const about = c.req.query("about") ? await getItem(db, project.id, c.req.query("about")!) : null;
-  const err = c.req.query("err") === "empty" ? "Write a few words before sending." : undefined;
+  const about: Topic | null = await findTopic(db, project, c.req.query("topic"));
+  const err = writeError(c);
   return c.html(
     <Page c={c} title="Messages" frame={frame} tab="/messages">
       <div class="app-grid">
@@ -570,21 +852,24 @@ workspaceRoutes.get("/:id/messages", async (c) => {
               </div>
             )}
           </div>
-          <form method="post" action={`/portal/projects/${project.id}/messages`} class="chat-write">
+          <form method="post" action={`/portal/projects/${project.id}/messages`} enctype="multipart/form-data" class="chat-write write">
             <ErrorAlert error={err} />
-            {about?.shared_at && (
+            {about && (
               <p class="chat-about">
-                About <strong>{about.title}</strong>
-                <input type="hidden" name="about" value={about.id} />
+                About <strong>{about.label}</strong>
+                <input type="hidden" name="topic" value={about.key} />
               </p>
             )}
             <label>
               <span class="sr-only">Message</span>
-              <textarea name="body" rows={2} required placeholder="Write a message" data-send />
+              <textarea name="body" rows={2} maxlength={10000} required placeholder="Write a message" data-send />
             </label>
-            <button class="btn" type="submit">
-              Send
-            </button>
+            <div class="write-go">
+              <AttachField />
+              <button class="btn btn-small" type="submit">
+                Send
+              </button>
+            </div>
           </form>
         </section>
         <aside class="app-side">
@@ -608,13 +893,12 @@ workspaceRoutes.post("/:id/messages", async (c) => {
   const frame = await loadFrame(c);
   if (!frame) return c.notFound();
   const { project, user } = frame;
-  const form = await c.req.parseBody();
-  const body = String(form.body ?? "").trim();
   const page = `/portal/projects/${project.id}/messages`;
-  if (!body) return c.redirect(`${page}?err=empty`, 303);
-  const about = typeof form.about === "string" && form.about ? await getItem(c.env.DB, project.id, form.about) : null;
-  await sendProjectMessage(c.env.DB, { projectId: project.id, author: "client", userId: user.id, authorName: user.name, about: about?.shared_at ? about.title : null, body });
-  tellOwner(c, frame, "New message", body);
+  const w = await readWriting(c, project.id);
+  if ("error" in w) return c.redirect(`${page}?err=${w.error}`, 303);
+  const about = await findTopic(c.env.DB, project, w.form.topic);
+  await sendProjectMessage(c.env.DB, { projectId: project.id, author: "client", userId: user.id, authorName: user.name, about: about?.label, topic: about?.key, body: w.body, uploads: w.uploads });
+  tellOwner(c, frame, "New message", w.body, w.uploads.length);
   return c.redirect(page, 303);
 });
 
@@ -812,7 +1096,7 @@ workspaceRoutes.get("/:id/tutorials/:itemId", async (c) => {
             <h2>Stuck on something?</h2>
             <p class="card-none">Ask the team and we'll walk you through it.</p>
             <p class="card-go">
-              <a class="btn btn-ghost btn-small" href={`/portal/projects/${project.id}/messages?about=${item.id}`}>
+              <a class="btn btn-ghost btn-small" href={`/portal/projects/${project.id}/messages?topic=item:${item.id}`}>
                 Ask a question
               </a>
             </p>

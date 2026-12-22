@@ -60,7 +60,7 @@ describe("what the form sends", () => {
 
   it("puts ticked answers first in the requirements", () => {
     const req = extractRequirementsHeuristic("Staff must log in to see the schedule.", ["Online orders", "Reservations"]);
-    expect(req.features.slice(0, 2)).toEqual([
+    expect(req.features.slice(0, 2)).toMatchObject([
       { title: "Online orders", detail: "", priority: "must" },
       { title: "Reservations", detail: "", priority: "must" },
     ]);

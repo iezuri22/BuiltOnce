@@ -1630,25 +1630,262 @@ details[open] > summary .gantt-dates::after {
   gap: 5px;
 }
 
-.spec-features {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 24px;
-}
-
-.spec-features li {
-  display: grid;
-  align-content: start;
-  gap: 1px;
-}
-
-.spec-features strong {
+/* The list of requirements: each opens its own page. */
+.reqm-level {
+  padding: 9px 22px;
+  border-top: 1px solid var(--rule);
+  background: #f6f8fc;
+  color: #45526f;
+  font-size: 0.88rem;
   font-weight: 600;
 }
 
-.spec-features span {
+.reqm {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px 14px 22px;
+  border-top: 1px solid var(--rule);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.reqm:hover {
+  background: #f8fafc;
+}
+
+.reqm:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.reqm > i {
+  align-self: start;
+  padding-top: 1px;
+  color: var(--faint);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.reqm-text strong {
+  display: block;
+  font-weight: 600;
+}
+
+.reqm-text > span {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
+}
+
+.reqm > .icon {
+  width: 18px;
+  height: 18px;
+  color: #9aa7c1;
+}
+
+.reqm-has {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reqm-has > span:not(.pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reqm-has .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* One requirement in full */
+.reqd {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.reqd > * {
+  margin: 0 !important;
+  max-width: 100%;
+}
+
+.reqd-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.reqd-top a,
+.reqd-turn a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.reqd-top a:hover,
+.reqd-turn a:hover {
+  text-decoration: underline;
+}
+
+.reqd-top .icon,
+.reqd-turn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.reqd > h2 {
+  font-size: 1.62rem;
+  line-height: 1.2;
+  letter-spacing: -0.016em;
+}
+
+.reqd > h2 + .pill {
+  margin-top: -6px !important;
+}
+
+.reqd > section {
+  width: 100%;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.reqd h3 {
+  margin-bottom: 10px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.reqd-turn {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-size: 0.94rem;
+}
+
+.reqd-turn a {
+  min-width: 0;
+}
+
+.reqd-turn a:last-child {
+  text-align: right;
+}
+
+.ticks {
+  display: grid;
+  gap: 9px;
+}
+
+.ticks li {
+  position: relative;
+  padding-left: 28px;
+}
+
+.ticks li::before {
+  content: "";
+  position: absolute;
+  top: 0.22em;
+  left: 0;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid #9fb0d6;
+  border-radius: 5px;
+}
+
+/* Longer writing: requirements and notes. */
+.rich {
+  max-width: 68ch;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.rich > * + * {
+  margin-top: 11px !important;
+}
+
+.rich :is(h2, h3, h4) {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.rich > * + :is(h2, h3, h4) {
+  margin-top: 20px !important;
+}
+
+.rich :is(h2, h3, h4) + * {
+  margin-top: 5px !important;
+}
+
+.rich li {
+  position: relative;
+  padding-left: 22px;
+}
+
+.rich li + li {
+  margin-top: 5px;
+}
+
+.rich ul > li::before {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  left: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9fb0d6;
+}
+
+.rich ol {
+  counter-reset: rich;
+}
+
+.rich ol > li {
+  counter-increment: rich;
+}
+
+.rich ol > li::before {
+  content: counter(rich) ".";
+  position: absolute;
+  left: 0;
+  color: var(--muted);
+}
+
+/* Writing to the team: the words, then the files and the button under them. */
+.write {
+  display: grid;
+  gap: 8px;
+}
+
+.write textarea {
+  min-height: 0;
+  resize: vertical;
+}
+
+.write-go {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 14px;
+}
+
+.write-go .btn {
+  min-width: 96px;
 }
 
 .ask-list > li,
@@ -1685,15 +1922,7 @@ details[open] > summary .gantt-dates::after {
 }
 
 .ask > form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px;
   padding: 0 22px 18px;
-}
-
-.ask textarea {
-  min-height: 0;
 }
 
 .ask-said {
@@ -1702,6 +1931,10 @@ details[open] > summary .gantt-dates::after {
   border-radius: 8px;
   background: #f1f5fb;
   color: var(--text-2);
+}
+
+.ask-said .attached {
+  margin-top: 8px;
 }
 
 .ask-said strong {
@@ -1714,7 +1947,7 @@ details[open] > summary .gantt-dates::after {
 }
 
 .note > summary {
-  grid-template-columns: 74px minmax(0, 1fr) auto;
+  grid-template-columns: 74px minmax(0, 1fr) auto auto;
 }
 
 .note-kind,
@@ -1727,41 +1960,15 @@ details[open] > summary .gantt-dates::after {
   font-weight: 600;
 }
 
-.note-text {
-  max-width: 68ch;
-  padding: 0 22px 20px 110px;
-  color: var(--text-2);
+.note-inside {
+  display: grid;
+  gap: 18px;
+  padding: 2px 22px 22px 110px;
 }
 
-.note-text > * + * {
-  margin-top: 10px !important;
-}
-
-.note-text :is(h2, h3, h4) {
-  margin: 0;
-  color: var(--text);
-  font-size: 1rem;
-  font-weight: 650;
-}
-
-.note-text li {
-  position: relative;
-  padding-left: 18px;
-}
-
-.note-text li + li {
-  margin-top: 4px;
-}
-
-.note-text li::before {
-  content: "";
-  position: absolute;
-  top: 0.62em;
-  left: 2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #9fb0d6;
+.note-inside > .talk {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
 }
 
 /* Mockups */
@@ -1968,11 +2175,20 @@ details[open] > summary .gantt-dates::after {
 
 .comments {
   display: grid;
-  gap: 16px;
-  margin-bottom: 16px !important;
+  gap: 18px;
+  margin-bottom: 20px !important;
 }
 
-.comments li {
+.comments .attached,
+.said-body .attached {
+  margin-top: 9px;
+}
+
+.said-body > .attached:first-child {
+  margin-top: 2px;
+}
+
+.comments > li {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   gap: 11px;
@@ -2073,6 +2289,16 @@ details[open] > summary .gantt-dates::after {
   grid-column: 2;
 }
 
+.said-about a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.said-about a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
 .said-about {
   margin-bottom: 5px !important;
   padding-left: 9px;
@@ -2124,22 +2350,16 @@ details[open] > summary .gantt-dates::after {
 }
 
 .chat-write {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px 12px;
-  padding: 14px 16px;
+  padding: 14px 16px 12px;
   border-top: 1px solid var(--rule);
   background: #fafbfd;
 }
 
 .chat-write textarea {
-  min-height: 0;
   resize: none;
 }
 
 .chat-write > :is(.alert, .chat-about) {
-  grid-column: 1 / -1;
   margin: 0;
 }
 
@@ -3887,9 +4107,39 @@ body.auth {
     padding-inline: 16px;
   }
 
-  .spec-row,
-  .spec-features {
+  .spec-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reqm-level {
+    padding-inline: 16px;
+  }
+
+  .reqm {
+    grid-template-columns: minmax(0, 1fr) 18px;
+    gap: 6px 12px;
+    padding-inline: 16px 12px;
+  }
+
+  .reqm > i {
+    display: none;
+  }
+
+  .reqm > .icon {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .reqm-has {
+    grid-column: 1;
+  }
+
+  .reqm-has:empty {
+    display: none;
+  }
+
+  .reqd > h2 {
+    font-size: 1.42rem;
   }
 
   .ask > summary,
@@ -3898,13 +4148,7 @@ body.auth {
   }
 
   .ask > form {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
     padding-inline: 16px;
-  }
-
-  .ask > form label {
-    width: 100%;
   }
 
   .ask-said,
@@ -3921,7 +4165,12 @@ body.auth {
     grid-column: 1 / -1;
   }
 
-  .note-text {
+  .note > summary .reqm-has {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .note-inside {
     padding: 0 16px 18px;
   }
 

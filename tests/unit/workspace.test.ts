@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { linkify, renderMarkdown } from "../../src/lib/util";
-import { readUploads, shortUrl, sniffType, videoEmbed, webUrl } from "../../src/lib/workspace";
+import { documentType, opensInBrowser, readUploads, shortUrl, sniffType, videoEmbed, webUrl } from "../../src/lib/workspace";
 
 describe("links the team adds", () => {
   it("tidies web addresses", () => {
@@ -50,10 +50,39 @@ describe("uploads", () => {
   });
 
   it("says what's wrong", async () => {
-    expect(await readUploads(new File(["<html>"], "x.png", { type: "image/png" }))).toBe("x.png isn't an image or a PDF.");
-    expect(await readUploads(new File([new Uint8Array(8 * 1024 * 1024 + 1)], "big.png"))).toMatch(/over 8 MB/);
-    expect(await readUploads(Array.from({ length: 13 }, () => new File([png], "x.png")))).toMatch(/up to 12/);
+    expect(await readUploads(new File(["<html>"], "x.png", { type: "image/png" }))).toEqual({ code: "type", text: "x.png isn't an image or a PDF." });
+    expect(await readUploads(new File([new Uint8Array(8 * 1024 * 1024 + 1)], "big.png"))).toMatchObject({ code: "size", text: expect.stringMatching(/over 8 MB/) });
+    expect(await readUploads(Array.from({ length: 13 }, () => new File([png], "x.png")))).toMatchObject({ code: "many" });
     expect(await readUploads(undefined)).toEqual([]);
+  });
+});
+
+describe("documents people attach", () => {
+  const zip = [0x50, 0x4b, 0x03, 0x04];
+  const file = (sig: number[], rest = "") => new Uint8Array([...sig, ...new TextEncoder().encode(rest)]);
+
+  it("needs both the right contents and the right ending", () => {
+    expect(documentType(file(zip), "Hours.XLSX")).toMatch(/spreadsheetml\.sheet$/);
+    expect(documentType(file(zip), "hours.zip")).toBeNull();
+    expect(documentType(file([], "MZ program"), "hours.xlsx")).toBeNull();
+    expect(documentType(file([0xd0, 0xcf, 0x11, 0xe0]), "letter.doc")).toBe("application/msword");
+    expect(documentType(file([0, 0, 0, 24], "ftypheic"), "IMG_1.HEIC")).toBe("image/heic");
+    expect(documentType(file([0, 0, 0, 24], "ftypqt  "), "walkthrough.mov")).toBe("video/quicktime");
+    expect(documentType(file([], "a,b\n1,2"), "jobs.csv")).toBe("text/csv");
+    expect(documentType(file([0]), "notes.txt")).toBeNull();
+    for (const name of ["page.html", "logo.svg", "run.js", "x.constructor", "noending"]) expect(documentType(file([], "<script>"), name)).toBeNull();
+  });
+
+  it("opens pictures and PDFs in the browser, and downloads the rest", () => {
+    expect(["image/png", "application/pdf"].every((type) => opensInBrowser({ type }))).toBe(true);
+    expect(["image/heic", "image/svg+xml", "text/html", "text/plain", "video/mp4"].some((type) => opensInBrowser({ type }))).toBe(false);
+  });
+
+  it("are only taken where they're allowed", async () => {
+    const doc = new File([file(zip)], "Plan.docx");
+    expect(await readUploads(doc, { documents: true })).toMatchObject([{ name: "Plan.docx" }]);
+    expect(await readUploads(doc)).toMatchObject({ code: "type" });
+    expect(await readUploads(new File(["<html>"], "x.html"), { documents: true })).toMatchObject({ code: "type" });
   });
 });
 
@@ -67,5 +96,11 @@ describe("words from people", () => {
   it("keeps each line of a note on its own line", () => {
     expect(renderMarkdown("One\nTwo\n\n- a <i>\n- b", { breaks: true })).toBe("<p>One<br>Two</p>\n<ul><li>a &lt;i&gt;</li><li>b</li></ul>");
     expect(renderMarkdown("One\nTwo")).toBe("<p>One Two</p>");
+  });
+
+  it("numbers steps and links addresses in a write-up", () => {
+    expect(renderMarkdown("- a\n1. b\n2) c\n- d")).toBe("<ul><li>a</li></ul>\n<ol><li>b</li><li>c</li></ol>\n<ul><li>d</li></ul>");
+    expect(renderMarkdown("See https://example.com/a. [Here](https://b.co)")).toBe('<p>See <a href="https://example.com/a" target="_blank" rel="noopener">https://example.com/a</a>. <a href="https://b.co">Here</a></p>');
+    expect(renderMarkdown('https://x.com/"onclick="alert(1)')).not.toContain('"onclick');
   });
 });

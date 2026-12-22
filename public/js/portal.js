@@ -42,6 +42,17 @@
     if (!isNaN(d)) el.textContent = d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   });
 
+  // A link to a note opens it.
+  function openLinked() {
+    var target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.tagName === "DETAILS" && !target.open) {
+      target.open = true;
+      target.scrollIntoView();
+    }
+  }
+  window.addEventListener("hashchange", openLinked);
+  openLinked();
+
   // "New request" opens the form it leads to and puts the cursor in it.
   function openNew() {
     var form = location.hash === "#new" && document.getElementById("new");

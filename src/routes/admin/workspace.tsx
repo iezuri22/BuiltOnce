@@ -5,8 +5,9 @@ import type { AppEnv } from "../../env";
 import { type ClientUser, absoluteUrl, listClientUsers } from "../../lib/accounts";
 import { emailConfigured, sendEmail } from "../../lib/email";
 import { getProject, logActivity, touchProject } from "../../lib/services";
+import { type Feature, PRIORITIES, type Priority, type Requirements, emptyRequirements, newFeature, parseStoredRequirements, withIds } from "../../lib/requirements";
 import type { ProjectWithClient } from "../../lib/types";
-import { formatDate, linkify } from "../../lib/util";
+import { formatDate, lines, linkify } from "../../lib/util";
 import {
   type ItemKind,
   type ItemInput,
@@ -15,12 +16,23 @@ import {
   MOCKUP_STATUSES,
   type ProjectItem,
   type ProjectMessage,
+  type StoredFile,
+  type Topic,
+  type TopicCount,
   addItem,
+  deleteFile,
   deleteItem,
+  findTopic,
   getItem,
   isImage,
+  markTeamSeen,
   moveItemUp,
+  projectFiles,
+  projectMessages,
+  readUpTo,
   readUploads,
+  saveFiles,
+  saveRequirements,
   sendProjectMessage,
   shareItem,
   shareNote,
@@ -30,7 +42,8 @@ import {
   videoEmbed,
   webUrl,
 } from "../../lib/workspace";
-import { Badge, Empty, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, Empty, back } from "../../views/admin-layout";
+import { AttachField, Attachments } from "../../views/files";
 
 /**
  * What the team shares with a client inside a project: messages, mockups, links to the product, tutorials, and which
@@ -78,42 +91,72 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC"
 
 /* ---------------- Messages ---------------- */
 
-export function MessagesTab({ p, messages, seen, audience }: { p: ProjectWithClient; messages: ProjectMessage[]; seen: number; audience: Audience }) {
+/** Where in admin to find what a message is about. */
+function topicPage(projectId: string, topic: string): string {
+  const base = `/admin/projects/${projectId}`;
+  const [kind, id = ""] = topic.split(/:(.*)/s);
+  if (kind === "req") return `${base}/requirement/${id}`;
+  if (kind === "note") return `${base}?tab=requirements#note-${id}`;
+  if (kind === "item") return `${base}?tab=mockups#item-${id}`;
+  return `${base}?tab=requirements`;
+}
+
+/** Messages in order. In the whole conversation, each says what it's about and can be answered there. */
+function Thread({ p, messages, seen, whole = false }: { p: ProjectWithClient; messages: ProjectMessage[]; seen: number; whole?: boolean }) {
+  return (
+    <ol class="thread">
+      {messages.map((m) => (
+        <li class={`thread-msg from-${m.author}`}>
+          <div class="thread-meta">
+            <strong>{m.author_name}</strong>
+            <span class="muted small">
+              {m.author === "team" ? "Team" : "Client"} · {when(m.created_at)}
+            </span>
+            {m.author === "client" && m.id > seen && <Badge status="open" label="New" />}
+          </div>
+          {whole && m.about && <p class="thread-about">{m.topic ? <a href={topicPage(p.id, m.topic)}>{m.about}</a> : m.about}</p>}
+          {m.body && <p class="thread-body">{raw(linkify(m.body))}</p>}
+          <Attachments files={m.files} base="/admin/files" />
+          {whole && m.topic && m.topic !== "question" && m.author === "client" && (
+            <p class="thread-reply">
+              <a href={`/admin/projects/${p.id}?tab=messages&topic=${encodeURIComponent(m.topic)}#write`}>Reply about this</a>
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Writes to the client: in the conversation, or on the thing it's about. */
+function WriteForm({ p, topic, audience, title, button }: { p: ProjectWithClient; topic?: Topic | null; audience: Audience; title: string; button: string }) {
+  return (
+    <form method="post" action={`/admin/projects/${p.id}/messages`} enctype="multipart/form-data" class="card stack" id="write" data-busy="Sending…">
+      <h2>{title}</h2>
+      {topic && <input type="hidden" name="topic" value={topic.key} />}
+      <label>
+        {topic ? "Comment" : "Message"}
+        <textarea name="body" rows={topic ? 4 : 7} maxlength={10000} required />
+      </label>
+      <AttachField />
+      <NotifyField {...audience} />
+      <div class="inline-actions">
+        <button class="btn" type="submit">
+          {button}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function MessagesTab({ p, messages, seen, audience, topic }: { p: ProjectWithClient; messages: ProjectMessage[]; seen: number; audience: Audience; topic: Topic | null }) {
   return (
     <div class="grid-wide-left">
       <section class="card">
         <h2>Conversation</h2>
-        {messages.length ? (
-          <ol class="thread">
-            {messages.map((m) => (
-              <li class={`thread-msg from-${m.author}`}>
-                <div class="thread-meta">
-                  <strong>{m.author_name}</strong>
-                  <span class="muted small">
-                    {m.author === "team" ? "Team" : "Client"} · {when(m.created_at)}
-                  </span>
-                  {m.author === "client" && m.id > seen && <Badge status="open" label="New" />}
-                </div>
-                {m.about && <p class="thread-about">{m.about}</p>}
-                <p class="thread-body">{raw(linkify(m.body))}</p>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty>No messages yet. Write the first one and the client sees it in their portal.</Empty>
-        )}
+        {messages.length ? <Thread p={p} messages={messages} seen={seen} whole /> : <Empty>No messages yet. Write the first one and the client sees it in their portal.</Empty>}
       </section>
-      <form method="post" action={`/admin/projects/${p.id}/messages`} class="card stack" id="write">
-        <h2>Send a message</h2>
-        <label>
-          Message
-          <textarea name="body" rows={7} required />
-        </label>
-        <NotifyField {...audience} />
-        <button class="btn" type="submit">
-          Send message
-        </button>
-      </form>
+      <WriteForm p={p} topic={topic} audience={audience} title={topic ? `About ${topic.label}` : "Send a message"} button="Send message" />
     </div>
   );
 }
@@ -121,14 +164,266 @@ export function MessagesTab({ p, messages, seen, audience }: { p: ProjectWithCli
 workspaceAdminRoutes.post("/:id/messages", async (c) => {
   const p = await getProject(c.env.DB, c.req.param("id"));
   if (!p) return c.notFound();
-  const form = await c.req.parseBody();
-  const url = `/admin/projects/${p.id}?tab=messages`;
-  const body = String(form.body ?? "").trim();
-  if (!body) return back(c, url, undefined, "Write a message first.");
-  await sendProjectMessage(c.env.DB, { projectId: p.id, author: "team", authorName: `${c.get("settings").business_name} team`, body });
-  await logActivity(c.env.DB, p.id, "message", "Message sent to the client");
-  const n = form.notify ? await emailClient(c, p, `New message about ${p.name}`, body, `/portal/projects/${p.id}/messages`) : 0;
-  return back(c, url, `Message sent.${told(n) || " The client sees it in their portal."}`);
+  const form = await c.req.parseBody({ all: true });
+  const topic = await findTopic(c.env.DB, p, form.topic);
+  // A comment on a requirement goes back to it. Everything else is in the conversation.
+  const url = topic?.key.startsWith("req:") ? topicPage(p.id, topic.key) : `/admin/projects/${p.id}?tab=messages`;
+  const body = typeof form.body === "string" ? form.body.trim() : "";
+  const uploads = await readUploads(form.files, { documents: true });
+  if (!Array.isArray(uploads)) return back(c, url, undefined, uploads.text);
+  if (form.topic && !topic) return back(c, url, undefined, "The client can't see that yet. Share it first.");
+  if (!body && !uploads.length) return back(c, url, undefined, "Write a message or attach a file first.");
+  await sendProjectMessage(c.env.DB, { projectId: p.id, author: "team", authorName: `${c.get("settings").business_name} team`, about: topic?.label, topic: topic?.key, body, uploads });
+  await logActivity(c.env.DB, p.id, "message", topic ? `Comment sent on ${topic.label}` : "Message sent to the client");
+  const words = [body, uploads.length > 0 && `${uploads.length === 1 ? "1 file" : `${uploads.length} files`} attached.`].filter(Boolean).join("\n\n");
+  const n = form.notify ? await emailClient(c, p, topic ? `${topic.label}: new comment` : `New message about ${p.name}`, words, `/portal/projects/${p.id}${topic?.path ?? "/messages"}`) : 0;
+  return back(c, url, `${topic ? "Comment" : "Message"} sent.${told(n) || " The client sees it in their portal."}`);
+});
+
+/* ---------------- One requirement ---------------- */
+
+const LEVELS: Record<Priority, string> = { must: "Must have", should: "Should have", could: "Later" };
+
+/** The list of requirements, each with what's been added to it. */
+export function RequirementList({ p, req, counts }: { p: ProjectWithClient; req: Requirements | null; counts: Map<string, TopicCount> }) {
+  return (
+    <div class="reqs">
+      <div class="card-head">
+        <h3>Requirements</h3>
+        <a class="btn btn-ghost btn-small" href={`/admin/projects/${p.id}/requirement/new`}>
+          Add a requirement
+        </a>
+      </div>
+      {req && req.features.length > 0 ? (
+        <ul>
+          {PRIORITIES.flatMap((level) => req.features.filter((f) => f.priority === level)).map((f) => {
+            const count = counts.get(`req:${f.id}`);
+            const has = [
+              f.description || f.done.length ? "write-up" : "no write-up yet",
+              f.files.length > 0 && `${f.files.length} file${f.files.length === 1 ? "" : "s"}`,
+              count && `${count.n} comment${count.n === 1 ? "" : "s"}`,
+            ].filter(Boolean);
+            return (
+              <li>
+                <a href={`/admin/projects/${p.id}/requirement/${f.id}`}>{f.title}</a>
+                {count && count.fresh > 0 && <Badge status="open" label={`${count.fresh} new`} />}
+                <span class="muted small">
+                  {LEVELS[f.priority]} · {has.join(" · ")}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="muted small">Add one here, or extract them from your notes. Each has its own page for details, files and comments.</p>
+      )}
+    </div>
+  );
+}
+
+const blank = (): Feature => newFeature("", "", "must");
+
+workspaceAdminRoutes.get("/:id/requirement/:reqId", async (c) => {
+  const db = c.env.DB;
+  const p = await getProject(db, c.req.param("id"));
+  if (!p) return c.notFound();
+  const isNew = c.req.param("reqId") === "new";
+  const f = isNew ? blank() : parseStoredRequirements(p.requirements_json)?.features.find((x) => x.id === c.req.param("reqId"));
+  if (!f) return c.notFound();
+  const key = `req:${f.id}`;
+  const [topic, users, files, messages] = await Promise.all([
+    findTopic(db, p, key),
+    listClientUsers(db, p.client_id),
+    projectFiles(db, p.id, "requirement"),
+    isNew ? [] : projectMessages(db, p.id, [key]),
+  ]);
+  const seen = p.team_seen_message;
+  if (messages.some((m) => m.author === "client" && m.id > seen)) await markTeamSeen(db, p.id, await readUpTo(db, p.id, "client", seen, [key]));
+  const audience: Audience = { users, clientId: p.client_id, canEmail: emailConfigured(c.env) };
+  const attached = f.files.map((id) => files.find((x) => x.id === id)).filter((x) => x !== undefined);
+  const shared = parseStoredRequirements(p.shared_requirements_json)?.features.find((x) => x.id === f.id);
+  return c.html(
+    <AdminLayout c={c} title={isNew ? "Add a requirement" : f.title}>
+      <p class="crumb">
+        <a href={`/admin/projects/${p.id}?tab=requirements`}>← {p.name}: notes and requirements</a>
+      </p>
+      <div class="grid-wide-left">
+        <form method="post" action={`/admin/projects/${p.id}/requirement/${isNew ? "new" : f.id}`} enctype="multipart/form-data" class="card stack" data-busy="Saving…">
+          <div class="card-head">
+            <h2>Write-up</h2>
+            {!isNew && (
+              <span class="muted small">{!shared ? "The client can't see this yet" : JSON.stringify(shared) === JSON.stringify(f) ? "Shared with the client" : "Changed since you shared it"}</span>
+            )}
+          </div>
+          <div class="row">
+            <label>
+              Title
+              <input name="title" maxlength={80} required value={f.title} placeholder="Crew schedule" />
+            </label>
+            <label>
+              Priority
+              <select name="priority">
+                {PRIORITIES.map((x) => (
+                  <option value={x} selected={x === f.priority}>
+                    {LEVELS[x]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            In one line <span class="opt">optional</span>
+            <input name="detail" maxlength={300} value={f.detail} placeholder="What it does, for the list" />
+          </label>
+          <label>
+            Details <span class="opt">optional</span>
+            <span class="hint">As long as it needs to be. Start a line with # for a heading or - for a bullet, and put **stars** around bold words.</span>
+            <textarea name="description" rows={14} maxlength={20000} placeholder="Who uses it, what they see and do, rules and exceptions">
+              {f.description}
+            </textarea>
+          </label>
+          <label>
+            Finished when <span class="opt">optional</span>
+            <span class="hint">One check per line.</span>
+            <textarea name="done" rows={4} maxlength={5000}>
+              {f.done.join("\n")}
+            </textarea>
+          </label>
+          <div>
+            <p class="label">
+              Attachments <span class="opt">optional</span>
+            </p>
+            {attached.length > 0 && (
+              <ul class="kept">
+                {attached.map((x) => (
+                  <li>
+                    <Attachments files={[x]} base="/admin/files" />
+                    <label class="check">
+                      <input type="checkbox" name="remove" value={x.id} /> Remove
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <AttachField />
+          </div>
+          <div class="inline-actions">
+            <button class="btn" type="submit" name="share" value="1">
+              Save and share
+            </button>
+            <button class="btn btn-ghost" type="submit" name="share" value="">
+              Save
+            </button>
+            <span class="muted small">Sharing sends the client the whole brief as it is now.</span>
+          </div>
+        </form>
+        {!isNew && (
+          <div class="stack">
+            <section class="card" id="comments">
+              <h2>Comments</h2>
+              {messages.length ? <Thread p={p} messages={messages} seen={seen} /> : <Empty>{topic ? "No comments yet." : "Share the brief and the client can comment here."}</Empty>}
+            </section>
+            {topic && <WriteForm p={p} topic={topic} audience={audience} title="Add a comment" button="Send comment" />}
+            <form method="post" action={`/admin/projects/${p.id}/requirement/${f.id}/delete`} data-confirm={`Delete "${f.title}" with its write-up and files? This can't be undone.`}>
+              <button class="linklike danger" type="submit">
+                Delete this requirement
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </AdminLayout>,
+  );
+});
+
+workspaceAdminRoutes.post("/:id/requirement/:reqId", async (c) => {
+  const db = c.env.DB;
+  const p = await getProject(db, c.req.param("id"));
+  if (!p) return c.notFound();
+  const reqId = c.req.param("reqId");
+  const req = parseStoredRequirements(p.requirements_json) ?? emptyRequirements();
+  const was = reqId === "new" ? blank() : req.features.find((f) => f.id === reqId);
+  if (!was) return c.notFound();
+  const form = await c.req.parseBody({ all: true });
+  const text = (key: string, max: number) => (typeof form[key] === "string" ? (form[key] as string).trim().slice(0, max) : "");
+  const page = `/admin/projects/${p.id}/requirement/${reqId}`;
+  // One line each, without the dash that separates them in the brief's quick list.
+  const line = (key: string, max: number) => text(key, max).replace(/\s+/g, " ");
+  const title = line("title", 80).replace(/\s+[—–-]{1,2}\s+/g, ": ");
+  if (!title) return back(c, page, undefined, "Add a title.");
+  const uploads = await readUploads(form.files, { documents: true });
+  if (!Array.isArray(uploads)) return back(c, page, undefined, uploads.text);
+  const priority = PRIORITIES.find((x) => x === form.priority) ?? "should";
+  const removed = new Set([form.remove ?? []].flat());
+  const next: Feature = { ...was, title, priority, detail: line("detail", 300), description: text("description", 20000), done: lines(text("done", 5000)), files: was.files.filter((id) => !removed.has(id)) };
+  req.features = withIds(reqId === "new" ? [...req.features, next] : req.features.map((f) => (f === was ? next : f)));
+  const id = reqId === "new" ? req.features.at(-1)!.id : reqId;
+  const added = await saveFiles(db, p.id, { requirement: id }, uploads);
+  req.features = req.features.map((f) => (f.id === id ? { ...f, files: [...f.files, ...added] } : f));
+  if (!(await saveRequirements(db, p.id, req, "manual"))) return back(c, page, undefined, "The brief is too long to save. Attach some of it as a file instead.");
+  const share = form.share === "1";
+  if (share) await shareRequirements(db, p.id, true);
+  await logActivity(db, p.id, "requirements", `Requirement ${reqId === "new" ? "added" : "updated"}: ${title}`);
+  return back(c, `/admin/projects/${p.id}/requirement/${id}`, share ? "Saved. The client sees this version now." : "Saved. The client sees it once you share the brief.");
+});
+
+workspaceAdminRoutes.post("/:id/requirement/:reqId/delete", async (c) => {
+  const p = await getProject(c.env.DB, c.req.param("id"));
+  const req = p && parseStoredRequirements(p.requirements_json);
+  const f = req?.features.find((x) => x.id === c.req.param("reqId"));
+  if (!p || !req || !f) return c.notFound();
+  await saveRequirements(c.env.DB, p.id, { ...req, features: req.features.filter((x) => x !== f) }, "manual");
+  await logActivity(c.env.DB, p.id, "requirements", `Requirement deleted: ${f.title}`);
+  return back(c, `/admin/projects/${p.id}?tab=requirements`, `${f.title} deleted.${p.requirements_shared_at ? " Share the brief again so the client's copy matches." : ""}`);
+});
+
+/* ---------------- Files on notes ---------------- */
+
+/** A note's files, with a way to add and remove them. */
+export function NoteFiles({ p, noteId, files }: { p: ProjectWithClient; noteId: string; files: StoredFile[] }) {
+  const action = `/admin/projects/${p.id}/notes/${noteId}/files`;
+  return (
+    <div class="note-files">
+      {files.length > 0 && (
+        <ul class="kept">
+          {files.map((f) => (
+            <li>
+              <Attachments files={[f]} base="/admin/files" />
+              <form method="post" action={`${action}/${f.id}/delete`} data-confirm={`Remove ${f.name}?`}>
+                <button class="linklike danger" type="submit">
+                  Remove
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form method="post" action={action} enctype="multipart/form-data" class="inline-actions" data-busy="Saving…">
+        <AttachField label="Choose files" />
+        <button class="btn btn-ghost btn-small" type="submit">
+          Attach
+        </button>
+      </form>
+    </div>
+  );
+}
+
+workspaceAdminRoutes.post("/:id/notes/:noteId/files", async (c) => {
+  const db = c.env.DB;
+  const p = await getProject(db, c.req.param("id"));
+  const note = p && (await db.prepare("SELECT id FROM notes WHERE id = ? AND project_id = ?").bind(c.req.param("noteId"), p.id).first<{ id: string }>());
+  if (!p || !note) return c.notFound();
+  const url = `/admin/projects/${p.id}?tab=requirements#note-${note.id}`;
+  const uploads = await readUploads((await c.req.parseBody({ all: true })).files, { documents: true });
+  if (!Array.isArray(uploads)) return back(c, url, undefined, uploads.text);
+  if (!uploads.length) return back(c, url, undefined, "Choose a file first.");
+  await saveFiles(db, p.id, { note: note.id }, uploads);
+  return back(c, url, uploads.length === 1 ? "File attached." : `${uploads.length} files attached.`);
+});
+
+workspaceAdminRoutes.post("/:id/notes/:noteId/files/:fileId/delete", async (c) => {
+  await deleteFile(c.env.DB, c.req.param("id"), c.req.param("fileId"));
+  return back(c, `/admin/projects/${c.req.param("id")}?tab=requirements#note-${c.req.param("noteId")}`, "File removed.");
 });
 
 /* ---------------- Mockups, links and tutorials ---------------- */
@@ -232,7 +527,7 @@ function ItemCard({ p, item, first, audience }: { p: ProjectWithClient; item: Pr
   const action = `/admin/projects/${p.id}/items/${item.id}`;
   const images = item.files.filter(isImage);
   return (
-    <li class="item">
+    <li class="item" id={`item-${item.id}`}>
       <div class="item-head">
         {images[0] ? (
           <a class="item-thumb" href={`/admin/files/${images[0].id}`} target="_blank" rel="noopener">
@@ -353,7 +648,7 @@ async function readItem(form: Record<string, unknown>, kind: ItemKind, existing?
   if (text("url", 2000) && !url) return "That web address doesn't look right.";
   if (kind === "link" && !url) return "Add the web address.";
   const uploads = await readUploads(kind === "link" ? undefined : form.files);
-  if (typeof uploads === "string") return uploads;
+  if (!Array.isArray(uploads)) return uploads.text;
   const body = text("body", 10000) || null;
   const hasFiles = uploads.length > 0 || Boolean(existing?.files.length);
   if (kind === "mockup" && !hasFiles && !url) return "Add an image, a PDF or a design link.";

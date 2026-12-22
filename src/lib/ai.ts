@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Env } from "../env";
 import { PlanDraftSchema, type PhaseDraft, type PlanDraft } from "./planning";
-import { PROJECT_TYPES, RequirementsSchema, requirementsToMarkdown, type ProjectType, type Requirements } from "./requirements";
+import { PROJECT_TYPES, RequirementsDraftSchema, RequirementsSchema, requirementsToMarkdown, type ProjectType, type Requirements } from "./requirements";
 import type { Settings } from "./settings";
 
 /**
@@ -70,9 +70,9 @@ export async function extractRequirementsAI(
 
 You turn raw meeting notes, call transcripts and intake answers into a clear requirements brief that ${settings.owner_name} will use to plan and quote the project.
 
-Only include what the notes state or clearly imply. When something important for scoping or pricing is missing or ambiguous, add it to "questions" instead of assuming. Write feature titles the client would recognize, and keep every item short. Use the client's own terms for their business.`;
+Only include what the notes state or clearly imply. When something important for scoping or pricing is missing or ambiguous, add it to "questions" instead of assuming. Write feature titles the client would recognize, and keep every item short, except each feature's description: put everything the notes say about that feature there. Use the client's own terms for their business.`;
   const user = `Project: ${input.projectName}\nClient: ${input.clientName}\n\n<notes>\n${input.notes}\n</notes>`;
-  return structured(env, RequirementsSchema, system, user);
+  return RequirementsSchema.parse(await structured(env, RequirementsDraftSchema, system, user));
 }
 
 export async function draftPlanAI(

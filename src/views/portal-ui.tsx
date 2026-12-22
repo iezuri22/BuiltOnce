@@ -27,6 +27,9 @@ const ICONS = {
   invoice: "M3.5 6h17v12h-17zM3.5 10h17M7 14.5h3",
   care: "M20 11a8 8 0 0 0-14.4-4L4 9M4 4.5v4.5h4.5M4 13a8 8 0 0 0 14.4 4L20 15M20 19.5v-4.5h-4.5",
   reply: "M10 8V4.5L3.5 11l6.5 6.5V14c5 0 8 1.5 10.5 5-.5-6-4-10.5-10.5-11z",
+  attach: "M20 11.4l-8.3 8.3a5.2 5.2 0 0 1-7.4-7.4L12.9 3.7a3.5 3.5 0 0 1 4.9 4.9l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7",
+  next: "M9 5.5l6.5 6.5L9 18.5",
+  back: "M15 5.5L8.5 12l6.5 6.5",
   check: "M5 12.5l4.5 4.5L19 7.5",
   plus: "M12 5v14M5 12h14",
   print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
@@ -142,7 +145,7 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
     <>
       {raw("<!DOCTYPE html>")}
       <html lang="en">
-        <Head meta={{ title, description: `${s.business_name} client portal`, path, siteUrl: c.env.SITE_URL, settings: s, noindex: true, css: PORTAL_CSS }} />
+        <Head meta={{ title, description: `${s.business_name} client portal`, path, siteUrl: c.env.SITE_URL, settings: s, noindex: true, css: [PORTAL_CSS, "/css/files.css"] }} />
         <body class="app">
           <a class="skip" href="#main">
             Skip to content
@@ -210,6 +213,7 @@ export async function AppLayout({ c, title, ok, children }: { c: Context<AppEnv>
               <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
             </footer>
           </div>
+          <script src="/js/files.js" defer />
           <script src="/js/portal.js" defer />
         </body>
       </html>

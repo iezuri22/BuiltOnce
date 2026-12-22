@@ -120,22 +120,25 @@ export function renderMarkdown(md: string, opts: { breaks?: boolean } = {}): str
     escapeHtml(s)
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2">$1</a>');
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)|https?:\/\/(?:(?!&(?:quot|lt|gt|#39);)[^\s<>)*])+(?<![.,;:!?])/g, (url, text?: string, href?: string) =>
+        text ? `<a href="${href}">${text}</a>` : `<a href="${url}" target="_blank" rel="noopener">${url}</a>`,
+      );
   const out: string[] = [];
   let list: string[] | null = null;
+  let tag = "ul";
   let para: string[] = [];
   const flushPara = () => {
     if (para.length) out.push(`<p>${opts.breaks ? para.map(inline).join("<br>") : inline(para.join(" "))}</p>`);
     para = [];
   };
   const flushList = () => {
-    if (list) out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join("")}</ul>`);
+    if (list) out.push(`<${tag}>${list.map((li) => `<li>${inline(li)}</li>`).join("")}</${tag}>`);
     list = null;
   };
   for (const raw of md.split(/\r?\n/)) {
     const line = raw.trimEnd();
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
-    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const bullet = /^\s*(?:[-*•]|(\d{1,2})[.)])\s+(.*)$/.exec(line);
     if (heading) {
       flushPara();
       flushList();
@@ -143,7 +146,10 @@ export function renderMarkdown(md: string, opts: { breaks?: boolean } = {}): str
       out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
     } else if (bullet) {
       flushPara();
-      (list ??= []).push(bullet[1]);
+      const kind = bullet[1] ? "ol" : "ul";
+      if (kind !== tag) flushList();
+      tag = kind;
+      (list ??= []).push(bullet[2]);
     } else if (line.trim() === "") {
       flushPara();
       flushList();

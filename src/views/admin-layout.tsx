@@ -35,6 +35,8 @@ export function AdminLayout({ c, title, children, actions }: { c: Context<AppEnv
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
           <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..800;1,400..800&display=swap" />
           <link rel="stylesheet" href="/css/admin.css" />
+          <link rel="stylesheet" href="/css/files.css" />
+          <script src="/js/files.js" defer />
           <script src="/js/admin.js" defer />
         </head>
         <body>

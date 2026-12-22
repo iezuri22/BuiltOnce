@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complexityFactor, draftPlanFromTemplate, nextMonday, priceFor, roundHalf, scheduleTimeline } from "../../src/lib/planning";
-import { emptyRequirements } from "../../src/lib/requirements";
+import { emptyRequirements, newFeature } from "../../src/lib/requirements";
 
 describe("pricing", () => {
   it("rounds hours × rate to the nearest $50", () => {
@@ -20,14 +20,14 @@ describe("complexity", () => {
   it("is 1 for small scopes and capped at 2.5", () => {
     expect(complexityFactor(null)).toBe(1);
     const big = emptyRequirements();
-    big.features = Array.from({ length: 60 }, (_, i) => ({ title: `F${i}`, detail: "", priority: "must" as const }));
+    big.features = Array.from({ length: 60 }, (_, i) => newFeature(`F${i}`, "", "must"));
     big.integrations = Array.from({ length: 10 }, (_, i) => `I${i}`);
     expect(complexityFactor(big)).toBe(2.5);
   });
 
   it("scales build phases and folds must-haves into deliverables", () => {
     const req = emptyRequirements();
-    req.features = Array.from({ length: 9 }, (_, i) => ({ title: `Must ${i}`, detail: "", priority: "must" as const }));
+    req.features = Array.from({ length: 9 }, (_, i) => newFeature(`Must ${i}`, "", "must"));
     const base = draftPlanFromTemplate("web_app", null);
     const scaled = draftPlanFromTemplate("web_app", req);
     const baseBuild = base.find((p) => /build/i.test(p.name))!;

@@ -1508,6 +1508,7 @@ textarea.mono {
 .note summary {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 12px 16px;
   color: var(--text);
@@ -2541,6 +2542,101 @@ pre.note-body {
 
 .sharing .inline-actions {
   gap: 10px 18px;
+}
+
+.thread-about a {
+  color: inherit;
+}
+
+.thread-msg .attached {
+  margin-top: 10px;
+}
+
+.thread-reply {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+/* The brief's requirements, each with its own page */
+.reqs {
+  display: grid;
+  gap: 10px;
+}
+
+.reqs h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.reqs ul {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  list-style: none;
+}
+
+.reqs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 14px;
+}
+
+.reqs li + li {
+  border-top: 1px solid var(--line);
+}
+
+.reqs li a {
+  font-weight: 600;
+}
+
+.reqs li > .muted {
+  margin-left: auto;
+}
+
+/* Files already attached, each with a way to remove it */
+.kept {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.kept > li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  justify-items: start;
+}
+
+.kept .check,
+.kept .linklike {
+  font-size: 13px;
+}
+
+.note-files {
+  padding: 0 16px 14px;
+}
+
+.note-files .attach,
+.stack > .attach {
+  margin-left: -6px;
+}
+
+.crumb {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+
+p.label {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: 13px;
 }
 
 .thread-about {

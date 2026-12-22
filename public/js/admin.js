@@ -97,61 +97,6 @@
     });
   });
 
-  /* ---------- Uploads: make large pictures smaller before they're sent ---------- */
-
-  function shrink(file) {
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || !window.createImageBitmap || file.size < 400 * 1024) return Promise.resolve(file);
-    return createImageBitmap(file)
-      .then(function (img) {
-        var scale = Math.min(1, 2200 / img.width, 12000 / img.height);
-        var canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        var ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        return new Promise(function (done) {
-          canvas.toBlob(
-            function (blob) {
-              done(blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file);
-            },
-            "image/jpeg",
-            0.88,
-          );
-        });
-      })
-      .catch(function () {
-        return file;
-      });
-  }
-
-  document.querySelectorAll("input[type=file][data-shrink]").forEach(function (input) {
-    var hint = input.parentElement.querySelector(".hint");
-    input.addEventListener("change", function () {
-      var buttons = input.form.querySelectorAll("button[type=submit]");
-      var files = [].slice.call(input.files);
-      if (!files.length) return;
-      buttons.forEach(function (b) {
-        b.disabled = true;
-      });
-      Promise.all(files.map(shrink)).then(function (out) {
-        var box = new DataTransfer();
-        out.forEach(function (f) {
-          box.items.add(f);
-        });
-        input.files = box.files;
-        var bytes = out.reduce(function (n, f) {
-          return n + f.size;
-        }, 0);
-        if (hint) hint.textContent = out.length + (out.length === 1 ? " file, " : " files, ") + (bytes > 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.ceil(bytes / 1024) + " KB");
-        buttons.forEach(function (b) {
-          b.disabled = false;
-        });
-      });
-    });
-  });
-
   /* ---------- Phase editor ---------- */
 
   var dirty = false;

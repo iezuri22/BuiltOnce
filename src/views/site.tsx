@@ -13,8 +13,8 @@ export interface SiteMeta {
   type?: "website" | "article";
   /** A client is signed in to the portal: the header offers their portal instead of Sign in. */
   signedIn?: boolean;
-  /** A stylesheet the page needs on top of site.css. */
-  css?: string;
+  /** Stylesheets the page needs on top of site.css. */
+  css?: string | string[];
 }
 
 const FONT_URL = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..800;1,400..800&display=swap";
@@ -55,7 +55,9 @@ export function Head({ meta }: { meta: SiteMeta }) {
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
       <link rel="stylesheet" href={FONT_URL} />
       <link rel="stylesheet" href="/css/site.css" />
-      {meta.css && <link rel="stylesheet" href={meta.css} />}
+      {[meta.css ?? []].flat().map((href) => (
+        <link rel="stylesheet" href={href} />
+      ))}
       <script type="application/ld+json">{raw(JSON.stringify(jsonLd).replace(/</g, "\\u003c"))}</script>
     </head>
   );

@@ -72,10 +72,10 @@ const REQUIREMENTS = {
   goals: ["Cut phone calls to the office by half", "Let families book visits any time"],
   users: ["families", "office staff", "caregivers"],
   features: [
-    { title: "Online booking form", detail: "Families request a visit and pick a time window.", priority: "must" },
-    { title: "Staff schedule", detail: "Staff log in to see and confirm visits.", priority: "must" },
-    { title: "Text reminders", detail: "Twilio text the day before each visit.", priority: "should" },
-    { title: "Client invoice portal", detail: "Families see and pay invoices.", priority: "could" },
+    { title: "Online booking form", detail: "Families request a visit and pick a time window.", priority: "must", description: "Families pick a day, then a time window.\n- Works on a phone", done: ["The office sees each request"] },
+    { title: "Staff schedule", detail: "Staff log in to see and confirm visits.", priority: "must", description: "", done: [] },
+    { title: "Text reminders", detail: "Twilio text the day before each visit.", priority: "should", description: "", done: [] },
+    { title: "Client invoice portal", detail: "Families see and pay invoices.", priority: "could", description: "", done: [] },
   ],
   integrations: ["Twilio", "Google Calendar"],
   constraints: ["Budget around $8,000", "Launch by March"],
@@ -924,7 +924,7 @@ try {
   check((await pub.locator(".screen img").first().evaluate((i) => i.decode().then(() => i.naturalWidth))) === 2200, "after being made smaller in the browser");
   await pub.click("button:has-text('Ask for changes')");
   check(await pub.locator(".alert-error", { hasText: "Tell us what to change" }).isVisible(), "asking for changes needs a few words");
-  await pub.fill("textarea[name=body]", "Please show evening visits too.");
+  await pub.fill("#review textarea[name=body]", "Please show evening visits too.");
   await pub.click("button:has-text('Ask for changes')");
   await pub.waitForURL(/ok=changes/);
   check(await pub.locator(".pill", { hasText: "Changes requested" }).isVisible(), "the client asks for changes");
@@ -1021,6 +1021,121 @@ try {
   check((await dana(currentFile)).status === 200, "the client can still open the approved mockup");
   await pub.goto(portalProjectUrl);
   check(await pub.locator(".history", { hasText: "Dana Whitfield approved a mockup" }).isVisible(), "the project's history has it all");
+
+  /* ---------- 8b3. A requirement in full: write-up, files and comments ---------- */
+  step("Requirements: write-ups, attachments and comments");
+  const smallPng = await pub.screenshot({ clip: { x: 0, y: 0, width: 60, height: 40 } });
+  const picture = { name: "sketch.png", mimeType: "image/png", buffer: smallPng };
+  const csv = { name: "visit types.csv", mimeType: "text/csv", buffer: Buffer.from("type,minutes\nmorning,60\n") };
+  await admin.goto(tabUrl("requirements"));
+  await admin.click(".reqs a:has-text('Online booking form')");
+  await admin.waitForURL(/\/requirement\/online-booking-form$/);
+  const writeUp = admin.locator("form", { has: admin.locator("textarea[name=description]") });
+  await writeUp.locator("textarea[name=description]").fill("Families choose a day.\n\n## What they see\n- Open times\n- The price\n\n<img src=x onerror=alert(1)>");
+  await writeUp.locator("textarea[name=done]").fill("A visit can be booked in under a minute\nThe office gets an email");
+  await writeUp.locator("input[type=file]").setInputFiles(picture);
+  await writeUp.locator(".attach-list li").first().waitFor();
+  await writeUp.locator("input[type=file]").setInputFiles(csv);
+  await writeUp.locator(".attach-list li").nth(1).waitFor();
+  await writeUp.locator("input[type=file]").setInputFiles({ ...csv, name: "wrong.csv" });
+  await writeUp.locator(".attach-list li").nth(2).waitFor();
+  await writeUp.locator(".attach-list li", { hasText: "wrong.csv" }).locator("button").click();
+  check((await writeUp.locator(".attach-list span").allInnerTexts()).join() === "sketch.png,visit types.csv", "files add up as they're chosen, and one can be taken out");
+  await writeUp.locator("button[value='']").click();
+  await admin.locator(".flash-ok").waitFor();
+  check((await writeUp.locator(".kept > li").count()) === 2 && (await admin.getByText("Changed since you shared it").isVisible()), "admin writes a requirement up and attaches files");
+  await shot(admin, "08b3-admin-requirement");
+  const reqPath = `/portal/projects/${projectId}/requirements/online-booking-form`;
+  const [sketchId, csvId] = await writeUp.locator(".kept a").evaluateAll((links) => links.map((a) => a.getAttribute("href").split("/").at(-1)));
+  check(!/Families choose a day/.test(await (await dana(reqPath)).text()) && (await dana(`/portal/files/${sketchId}`)).status === 404, "neither shows to the client until it's shared");
+  await writeUp.locator("button[value='1']").click();
+  await admin.locator(".flash-ok", { hasText: "sees this version now" }).waitFor();
+
+  await pub.goto(portalProjectUrl + "/requirements");
+  check((await pub.locator(".reqm").count()) === 4, "every requirement is listed");
+  await pub.click(".reqm:has-text('Online booking form')");
+  await pub.waitForURL(/\/requirements\/online-booking-form$/);
+  check((await pub.locator(".rich h3").innerText()) === "What they see" && (await pub.locator(".rich li").count()) === 2 && (await pub.locator(".ticks li").count()) === 2, "the client reads the whole write-up");
+  check((await pub.locator(".rich img").count()) === 0 && (await pub.locator(".rich").innerText()).includes("<img src=x"), "and code in it stays words");
+  const sketch = await dana(`/portal/files/${sketchId}`);
+  const sheet = await dana(`/portal/files/${csvId}`);
+  check(sketch.headers.get("content-type") === "image/png" && /^inline/.test(sketch.headers.get("content-disposition")), "pictures open");
+  check(/^attachment; filename="visit types.csv"/.test(sheet.headers.get("content-disposition")) && (await sheet.text()).startsWith("type,minutes"), "other files download");
+  check((await fetch(`${BASE}/portal/files/${sketchId}`, { redirect: "manual" })).status === 303, "signed out, neither opens");
+
+  const comment = pub.locator("#comments");
+  await comment.locator("input[type=file]").setInputFiles({ name: "page.txt.html", mimeType: "text/html", buffer: Buffer.from("<script>alert(1)</script>") });
+  await comment.locator(".attach-list li").waitFor();
+  await comment.locator("button[type=submit]").click();
+  await pub.waitForURL(/err=type/);
+  check(await comment.locator(".alert-error", { hasText: "can't be attached" }).isVisible(), "a web page can't be attached");
+  await comment.locator("textarea").fill("Can they pick a caregiver too?");
+  await comment.locator("input[type=file]").setInputFiles(picture);
+  await comment.locator(".attach-list li").waitFor();
+  await comment.locator("button[type=submit]").click();
+  await pub.waitForURL(/ok=comment/);
+  await comment.locator("input[type=file]").setInputFiles(csv);
+  await comment.locator(".attach-list li").waitFor();
+  await comment.locator("button[type=submit]").click();
+  await comment.locator(".attached-files").waitFor();
+  check((await comment.locator(".comments > li").count()) === 2 && (await comment.locator(".attached-images img").count()) === 1, "the client comments with a picture, and with a file alone");
+  await shot(pub, "08b3-requirement");
+  const strayTopic = async (topic) => {
+    const body = new FormData();
+    body.set("topic", topic);
+    body.set("body", "Hello");
+    return (await fetch(`${BASE}/portal/projects/${projectId}/comments`, { method: "POST", headers: { cookie: `bo_client=${portalCookie.value}`, origin: BASE }, body, redirect: "manual" })).status;
+  };
+  check((await strayTopic("req:nope")) === 404 && (await strayTopic(`item:${draftId}`)) === 404 && (await strayTopic("")) === 404, "only what's shared can be commented on");
+
+  await admin.goto(BASE + "/admin/requests");
+  check(await admin.locator("a", { hasText: "Sent a file" }).isVisible(), "the inbox shows the comment, even with no words");
+  await admin.goto(tabUrl("requirements"));
+  check(await admin.locator(".reqs li", { hasText: "Online booking form" }).getByText("2 new").isVisible(), "so does the list of requirements");
+  await admin.click(".reqs a:has-text('Online booking form')");
+  check((await admin.locator("#comments .thread-msg").count()) === 2 && (await admin.locator("#comments .attached-images img").evaluate((i) => i.decode().then(() => i.naturalWidth))) === 60, "admin reads the thread with its files");
+  await admin.fill("#write textarea[name=body]", "Yes. We'll add that as a choice.");
+  await admin.click("#write button[type=submit]");
+  await admin.locator(".flash-ok", { hasText: "Comment sent" }).waitFor();
+  check(lastEmail("dana@example.com")?.text.includes(`${reqPath}#comments`), "the reply is emailed with a link to the requirement");
+  await admin.goto(tabUrl("messages"));
+  check((await admin.getByText("2 new").count()) === 0, "and what was read there is read everywhere");
+  await admin.fill("#write textarea[name=body]", "Separately, are you free on Friday?");
+  await admin.click("#write button[type=submit]");
+  await admin.locator(".flash-ok", { hasText: "Message sent" }).waitFor();
+
+  await pub.goto(portalProjectUrl + "/requirements");
+  check(/\b2\b/.test(await menu("Messages")) && (await pub.locator(".reqm", { hasText: "Online booking form" }).getByText("New").isVisible()), "the client sees which requirement has a new comment");
+  await pub.click(".reqm:has-text('Online booking form')");
+  await pub.waitForURL(/\/requirements\/online-booking-form$/);
+  check((await comment.locator(".comments > li").count()) === 3 && /\b1\b/.test(await menu("Messages")), "opening it reads that comment, and leaves the other message waiting");
+  await pub.goto(portalProjectUrl + "/messages");
+  await pub.locator(".said-team", { hasText: "add that as a choice" }).locator(".said-about a").click();
+  await pub.waitForURL(/\/requirements\/online-booking-form#comments$/);
+  check(true, "the conversation links back to what each comment is about");
+
+  await admin.goto(tabUrl("requirements"));
+  const list = admin.locator("textarea[name=features]");
+  await list.fill((await list.inputValue()).replace("must: Online booking form", "must: Booking a visit"));
+  await admin.click("button:has-text('Save and share')");
+  await admin.locator(".flash-ok").waitFor();
+  await pub.goto(BASE + reqPath);
+  check((await pub.locator(".reqd > h2").innerText()) === "Booking a visit" && (await comment.locator(".comments > li").count()) === 3 && (await pub.locator(".attached-files").count()) === 2, "a renamed requirement keeps its write-up, files and comments");
+
+  await admin.goto(tabUrl("requirements"));
+  if (!(await callNote.evaluate((d) => d.open))) await callNote.locator("summary").click();
+  await callNote.locator("input[type=file]").setInputFiles(picture);
+  await callNote.locator(".attach-list li").waitFor();
+  await callNote.locator("button:has-text('Attach')").click();
+  await admin.locator(".flash-ok", { hasText: "File attached" }).waitFor();
+  await pub.goto(portalProjectUrl + "/requirements");
+  const noteCard = pub.locator("details.note", { hasText: "Discovery call" });
+  check(await noteCard.locator(".attached-images img").isVisible(), "a note can have files");
+  await noteCard.locator("textarea").fill("That's right.");
+  await noteCard.locator("button[type=submit]").click();
+  await pub.waitForURL(/ok=comment/);
+  check(await noteCard.locator(".comments", { hasText: "That's right." }).isVisible(), "and comments");
+  await admin.goto(tabUrl("messages"));
 
   await pub.goto(BASE + "/portal/team");
   await pub.fill("form[action='/portal/team/invite'] input[name=name]", "Sam Ortiz");

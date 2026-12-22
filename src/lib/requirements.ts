@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { clampText, lines } from "./util";
+import { clampText, lines, slugify } from "./util";
 
 export const PROJECT_TYPES = {
   website: "Website",
@@ -39,27 +39,92 @@ export function typeNames(types: readonly ProjectType[]): string {
 export const PRIORITIES = ["must", "should", "could"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-export const RequirementsSchema = z.object({
+/** What Claude writes for each feature. */
+const featureFields = {
+  title: z.string().describe("Short feature name, 2-8 words."),
+  detail: z.string().describe("One sentence on what it does. Empty string if nothing more is known."),
+  priority: z.enum(PRIORITIES),
+};
+
+const briefFields = {
   summary: z.string().describe("One or two plain sentences: what the client wants built and why."),
   goals: z.array(z.string()).describe("Business outcomes the client wants."),
   users: z.array(z.string()).describe("Who will use it (roles), e.g. 'office staff', 'patients'."),
-  features: z
-    .array(
-      z.object({
-        title: z.string().describe("Short feature name, 2-8 words."),
-        detail: z.string().describe("One sentence on what it does. Empty string if nothing more is known."),
-        priority: z.enum(PRIORITIES),
-      }),
-    )
-    .describe("Features. 'must' = stated as required, 'should' = wanted, 'could' = nice to have / later."),
   integrations: z.array(z.string()).describe("Other systems it must connect to (e.g. Stripe, Google Calendar)."),
   constraints: z.array(z.string()).describe("Budget, deadline, compliance, platform or technology constraints."),
   risks: z.array(z.string()).describe("Risks or concerns raised or clearly implied."),
   questions: z.array(z.string()).describe("Open questions to ask the client before quoting."),
   suggested_type: z.enum(Object.keys(PROJECT_TYPES) as [ProjectType, ...ProjectType[]]),
+};
+
+const FEATURES = "Features. 'must' = stated as required, 'should' = wanted, 'could' = nice to have / later.";
+
+/** The shape Claude fills in. */
+export const RequirementsDraftSchema = z.object({
+  ...briefFields,
+  features: z
+    .array(
+      z.object({
+        ...featureFields,
+        description: z
+          .string()
+          .describe("Everything the notes say about this feature beyond the one-sentence detail: what each person sees and does, what's shown, rules and exceptions. Short plain sentences, with '- ' bullets for lists. Empty string if the notes say nothing more."),
+        done: z.array(z.string()).describe("How the client will know it's finished: short checks the notes state or clearly imply. Empty if there are none."),
+      }),
+    )
+    .describe(FEATURES),
+});
+
+/** The shape that's kept. Each feature has a lasting id, so its write-up, files and comments stay with it when it's renamed. */
+export const RequirementsSchema = z.object({
+  ...briefFields,
+  features: z.array(
+    z.object({
+      ...featureFields,
+      id: z.string().default(""),
+      description: z.string().default(""),
+      done: z.array(z.string()).default([]),
+      /** Ids of its attachments, in order. */
+      files: z.array(z.string()).default([]),
+    }),
+  ),
 });
 export type Requirements = z.infer<typeof RequirementsSchema>;
 export type Feature = Requirements["features"][number];
+
+export const newFeature = (title: string, detail: string, priority: Priority): Feature => ({ id: "", title, detail, priority, description: "", done: [], files: [] });
+
+/** Gives every feature an id made from its title. The same titles always get the same ids, so older requirements work too. */
+export function withIds(features: Feature[]): Feature[] {
+  const taken = new Set(features.map((f) => f.id).filter(Boolean));
+  return features.map((f) => {
+    if (f.id) return f;
+    const base = slugify(f.title).slice(0, 40).replace(/-$/, "") || "requirement";
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    taken.add(id);
+    return { ...f, id };
+  });
+}
+
+/**
+ * Keeps each feature's id, write-up and files when the list is rewritten. Matched by title. When the list was edited by
+ * hand (`edited`) and a single line changed its title, it's the same feature renamed.
+ */
+export function keepDetails(next: Feature[], before: Feature[], edited = false): Feature[] {
+  const key = (f: Feature) => f.title.trim().toLowerCase();
+  const left = new Set(before);
+  const claim = (f: Feature | undefined) => (f && left.delete(f) ? f : undefined);
+  const matched = next.map((f) => claim([...left].find((b) => key(b) === key(f))));
+  const at = matched.findIndex((m) => !m);
+  const renamed = edited && next.length === before.length && left.size === 1 && left.has(before[at]!) ? at : -1;
+  return withIds(
+    next.map((f, i) => {
+      const was = matched[i] ?? (i === renamed ? before[i] : undefined);
+      return was ? { ...f, id: was.id, description: was.description || f.description, done: was.done.length ? was.done : f.done, files: was.files } : f;
+    }),
+  );
+}
 
 export function emptyRequirements(): Requirements {
   return {
@@ -79,7 +144,7 @@ export function parseStoredRequirements(json: string | null | undefined): Requir
   if (!json) return null;
   try {
     const parsed = RequirementsSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : null;
+    return parsed.success ? { ...parsed.data, features: withIds(parsed.data.features) } : null;
   } catch {
     return null;
   }
@@ -192,7 +257,7 @@ export function extractRequirementsHeuristic(text: string, must: string[] = []):
   const constraints: string[] = [];
   const risks: string[] = [];
   const questions: string[] = [];
-  const features: Feature[] = must.map((title) => ({ title: clampText(title, 60), detail: "", priority: "must" }));
+  const features: Feature[] = must.map((title) => newFeature(clampText(title, 60), "", "must"));
 
   for (const s of sentences) {
     const labelled = /^([A-Za-z ]{2,30}):\s*(.+)$/.exec(s);
@@ -217,7 +282,7 @@ export function extractRequirementsHeuristic(text: string, must: string[] = []):
     }
     if (MUST.test(s) || SHOULD.test(s) || COULD.test(s) || FEATURE_HINT.test(s) || /feature|requirement|scope/.test(label)) {
       const priority: Priority = COULD.test(s) ? "could" : MUST.test(s) ? "must" : "should";
-      features.push({ title: featureTitle(value), detail: clampText(value, 240), priority });
+      features.push(newFeature(featureTitle(value), clampText(value, 240), priority));
     }
   }
 
@@ -274,14 +339,22 @@ export function featuresFromText(text: string): Feature[] {
     const priority = (m ? m[1].toLowerCase() : "should") as Priority;
     const rest = m ? m[2] : line;
     const [title, ...detail] = rest.split(/\s+[—–-]{1,2}\s+/);
-    return { title: clampText(title.trim(), 80), detail: detail.join(" — ").trim(), priority };
+    return newFeature(clampText(title.trim(), 80), detail.join(" — ").trim(), priority);
   });
 }
 
 export function requirementsToMarkdown(req: Requirements): string {
   const section = (title: string, items: string[]) =>
     items.length ? `## ${title}\n${items.map((i) => `- ${i}`).join("\n")}\n` : "";
-  const byPriority = (p: Priority) => req.features.filter((f) => f.priority === p).map((f) => f.title + (f.detail ? ` — ${f.detail}` : ""));
+  const byPriority = (p: Priority) => req.features.filter((f) => f.priority === p).map((f) =>
+      [
+        f.title + (f.detail ? ` — ${f.detail}` : ""),
+        f.description && clampText(f.description, 3000).replace(/^/gm, "  "),
+        f.done.length > 0 && `  Finished when: ${f.done.join("; ")}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
   return [
     req.summary,
     section("Goals", req.goals),

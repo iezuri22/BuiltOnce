@@ -1,11 +1,13 @@
 import { Buffer } from "node:buffer";
 import { logActivity, touchProject } from "./services";
-import type { Note } from "./types";
+import { type Requirements, parseStoredRequirements } from "./requirements";
+import type { Note, ProjectWithClient } from "./types";
 import { nowIso, randomId } from "./util";
 
 /**
  * A project's workspace: the notes and requirements shared with the client, mockups to approve, one running
- * conversation, links to the product, and tutorials. Everything starts private and is shared from admin.
+ * conversation, links to the product, and tutorials. Everything starts private and is shared from admin. Anyone on the
+ * project can comment on what's shared, and attach files.
  */
 
 export type ItemKind = "mockup" | "link" | "tutorial";
@@ -18,7 +20,12 @@ export type LinkStatus = keyof typeof LINK_STATUSES;
 
 export interface StoredFile {
   id: string;
-  item_id: string;
+  project_id: string;
+  /** What it's attached to: one of these is set. */
+  item_id: string | null;
+  note_id: string | null;
+  message_id: number | null;
+  requirement_id: string | null;
   name: string;
   type: string;
   size: number;
@@ -51,8 +58,10 @@ export interface ProjectMessage {
   user_id: string | null;
   author_name: string;
   about: string | null;
+  topic: string | null;
   body: string;
   created_at: string;
+  files: StoredFile[];
 }
 
 /* ---------------- Links ---------------- */
@@ -117,7 +126,10 @@ const MAX_TOTAL_BYTES = 40 * 1024 * 1024;
 /** base64 characters in a row: a multiple of 4, so each piece decodes by itself, and well under D1's 2 MB. */
 const CHUNK = 1_200_000;
 
-/** What a file really is, from its first bytes. Only images and PDFs are kept, whatever the browser says it sent. */
+/** What a client can attach to one project in all, so nobody can fill the database. */
+export const MAX_CLIENT_BYTES = 100 * 1024 * 1024;
+
+/** What a file really is, from its first bytes: an image or a PDF, whatever the browser says it sent. These open in the browser. */
 export function sniffType(bytes: Uint8Array): string | null {
   const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b);
   const text = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
@@ -129,7 +141,28 @@ export function sniffType(bytes: Uint8Array): string | null {
   return null;
 }
 
-export const isImage = (f: Pick<StoredFile, "type">) => f.type.startsWith("image/");
+const OFFICE = { docx: "wordprocessingml.document", xlsx: "spreadsheetml.sheet", pptx: "presentationml.presentation" } as const;
+const OLD_OFFICE = { doc: "application/msword", xls: "application/vnd.ms-excel", ppt: "application/vnd.ms-powerpoint" } as const;
+
+/** The other kinds people can attach: Office documents, text, spreadsheets, iPhone photos and short videos. These only download. */
+export function documentType(bytes: Uint8Array, name: string): string | null {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  if (starts(0x50, 0x4b, 0x03, 0x04) && Object.hasOwn(OFFICE, ext)) return `application/vnd.openxmlformats-officedocument.${OFFICE[ext as keyof typeof OFFICE]}`;
+  if (starts(0xd0, 0xcf, 0x11, 0xe0) && Object.hasOwn(OLD_OFFICE, ext)) return OLD_OFFICE[ext as keyof typeof OLD_OFFICE];
+  if (String.fromCharCode(...bytes.slice(4, 8)) === "ftyp") {
+    if (ext === "heic" || ext === "heif") return "image/heic";
+    if (ext === "mp4") return "video/mp4";
+    if (ext === "mov") return "video/quicktime";
+  }
+  if ((ext === "txt" || ext === "csv") && !bytes.includes(0)) return ext === "csv" ? "text/csv" : "text/plain";
+  return null;
+}
+
+/** Shows on the page and opens in the browser. Everything else downloads. */
+export const opensInBrowser = (f: Pick<StoredFile, "type">) => /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/.test(f.type);
+
+export const isImage = (f: Pick<StoredFile, "type">) => opensInBrowser(f) && f.type.startsWith("image/");
 
 export interface Upload {
   name: string;
@@ -137,42 +170,88 @@ export interface Upload {
   bytes: Uint8Array;
 }
 
-/** Checks what was uploaded. Gives back the files, or a sentence saying what's wrong. */
-export async function readUploads(input: unknown): Promise<Upload[] | string> {
+export const UPLOAD_PROBLEMS = {
+  many: `Attach up to ${MAX_FILES} files at a time.`,
+  total: "Those files are over 40 MB together. Send them in two goes.",
+  size: "Each file can be up to 8 MB.",
+  type: "That kind of file can't be attached. Send an image, PDF, Word, Excel, PowerPoint, text or CSV file, or a short video.",
+  full: "This project has reached its limit for attachments. Send a link to the file instead.",
+} as const;
+
+export interface UploadProblem {
+  code: keyof typeof UPLOAD_PROBLEMS;
+  /** Says which file, for the page that can show it. */
+  text: string;
+}
+
+/** Checks what was uploaded. Gives back the files, or what's wrong. Mockups and tutorials take images and PDFs; messages take documents too. */
+export async function readUploads(input: unknown, opts: { documents?: boolean } = {}): Promise<Upload[] | UploadProblem> {
   const files = [input ?? []].flat().filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length > MAX_FILES) return `Add up to ${MAX_FILES} files at a time.`;
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES) return "Those files are over 40 MB together. Add them as two mockups.";
+  if (files.length > MAX_FILES) return { code: "many", text: `Add up to ${MAX_FILES} files at a time.` };
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES) return { code: "total", text: UPLOAD_PROBLEMS.total };
   const out: Upload[] = [];
   for (const f of files) {
     const name = f.name.replace(/[^\w .()-]+/g, "").trim().slice(-120) || "file";
-    if (f.size > MAX_FILE_BYTES) return `${name} is over 8 MB. Export a smaller one.`;
+    if (f.size > MAX_FILE_BYTES) return { code: "size", text: `${name} is over 8 MB. Export a smaller one.` };
     const bytes = new Uint8Array(await f.arrayBuffer());
-    const type = sniffType(bytes);
-    if (!type) return `${name} isn't an image or a PDF.`;
+    const type = sniffType(bytes) ?? (opts.documents ? documentType(bytes, name) : null);
+    if (!type) return { code: "type", text: opts.documents ? `${name} can't be attached. Use an image, PDF, Word, Excel, PowerPoint, text or CSV file, or a short video.` : `${name} isn't an image or a PDF.` };
     out.push({ name, type, bytes });
   }
   return out;
 }
 
-/** Swaps an item's files for new ones. */
-async function saveFiles(db: D1Database, itemId: string, uploads: Upload[]) {
-  await db.prepare("DELETE FROM files WHERE item_id = ?").bind(itemId).run();
+type FileOwner = { item: string } | { note: string } | { message: number } | { requirement: string };
+
+/** Stores files and gives back their ids. */
+export async function saveFiles(db: D1Database, projectId: string, owner: FileOwner, uploads: Upload[]): Promise<string[]> {
+  const of = (key: string) => (owner as Record<string, string | number>)[key] ?? null;
+  const ids: string[] = [];
   for (const [n, f] of uploads.entries()) {
     const id = randomId(20);
     const data = Buffer.from(f.bytes).toString("base64");
-    await db.prepare("INSERT INTO files (id, item_id, name, type, size, position) VALUES (?, ?, ?, ?, ?, ?)").bind(id, itemId, f.name, f.type, f.bytes.length, n).run();
+    await db
+      .prepare("INSERT INTO files (id, project_id, item_id, note_id, message_id, requirement_id, name, type, size, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, projectId, of("item"), of("note"), of("message"), of("requirement"), f.name, f.type, f.bytes.length, n)
+      .run();
     for (let i = 0; i * CHUNK < data.length; i++) {
       await db.prepare("INSERT INTO file_chunks (file_id, position, data) VALUES (?, ?, ?)").bind(id, i, data.slice(i * CHUNK, (i + 1) * CHUNK)).run();
     }
+    ids.push(id);
   }
+  return ids;
 }
 
-/** A file's contents. For a client, only if it's theirs and it has been shared. */
+/** Whether a client's files fit in what a project can hold. */
+export async function clientRoom(db: D1Database, projectId: string, uploads: Upload[]): Promise<boolean> {
+  if (!uploads.length) return true;
+  const used = await db.prepare("SELECT COALESCE(SUM(f.size), 0) AS n FROM files f JOIN project_messages m ON m.id = f.message_id WHERE f.project_id = ? AND m.author = 'client'").bind(projectId).first<{ n: number }>();
+  return (used?.n ?? 0) + uploads.reduce((n, f) => n + f.bytes.length, 0) <= MAX_CLIENT_BYTES;
+}
+
+/** Every file in a project that's attached to one kind of thing. */
+export async function projectFiles(db: D1Database, projectId: string, kind: "item" | "note" | "message" | "requirement"): Promise<StoredFile[]> {
+  const { results } = await db.prepare(`SELECT * FROM files WHERE project_id = ? AND ${kind}_id IS NOT NULL ORDER BY created_at, position`).bind(projectId).all<StoredFile>();
+  return results ?? [];
+}
+
+export async function deleteFile(db: D1Database, projectId: string, fileId: string) {
+  await db.prepare("DELETE FROM files WHERE id = ? AND project_id = ?").bind(fileId, projectId).run();
+}
+
+/** Requirements list their files by id. True where the text names this one. */
+const NAMED_IN = (column: string) => `instr(COALESCE(p.${column}, ''), '"' || f.id || '"') > 0`;
+
+/** A file's contents. For a client, only if it's theirs and what it's attached to has been shared. */
 export async function fileResponse(db: D1Database, fileId: string, clientId?: string): Promise<Response | null> {
   const file = await db
     .prepare(
-      `SELECT f.* FROM files f JOIN project_items i ON i.id = f.item_id JOIN projects p ON p.id = i.project_id
-       WHERE f.id = ?1 AND (?2 IS NULL OR (p.client_id = ?2 AND i.shared_at IS NOT NULL))`,
+      `SELECT f.* FROM files f JOIN projects p ON p.id = f.project_id
+       LEFT JOIN project_items i ON i.id = f.item_id LEFT JOIN notes n ON n.id = f.note_id
+       WHERE f.id = ?1 AND (?2 IS NULL OR (p.client_id = ?2 AND (
+         f.message_id IS NOT NULL OR i.shared_at IS NOT NULL OR n.shared_at IS NOT NULL
+         OR (f.requirement_id IS NOT NULL AND ${NAMED_IN("shared_requirements_json")})
+       )))`,
     )
     .bind(fileId, clientId ?? null)
     .first<StoredFile>();
@@ -183,7 +262,7 @@ export async function fileResponse(db: D1Database, fileId: string, clientId?: st
     headers: {
       "Content-Type": file.type,
       "Content-Length": String(bytes.length),
-      "Content-Disposition": `inline; filename="${file.name.replace(/["\\]/g, "")}"`,
+      "Content-Disposition": `${opensInBrowser(file) ? "inline" : "attachment"}; filename="${file.name.replace(/["\\]/g, "")}"`,
       // A file never changes: a new version is a new file.
       "Cache-Control": "private, max-age=86400, immutable",
     },
@@ -194,11 +273,8 @@ export async function fileResponse(db: D1Database, fileId: string, clientId?: st
 
 async function withFiles(db: D1Database, items: Omit<ProjectItem, "files">[]): Promise<ProjectItem[]> {
   if (!items.length) return [];
-  const { results } = await db
-    .prepare("SELECT f.* FROM files f JOIN project_items i ON i.id = f.item_id WHERE i.project_id = ? ORDER BY f.item_id, f.position")
-    .bind(items[0]!.project_id)
-    .all<StoredFile>();
-  return items.map((i) => ({ ...i, files: (results ?? []).filter((f) => f.item_id === i.id) }));
+  const files = await projectFiles(db, items[0]!.project_id, "item");
+  return items.map((i) => ({ ...i, files: files.filter((f) => f.item_id === i.id) }));
 }
 
 /** A project's items. Mockups show the ones to review first; the rest keep the order they were added. */
@@ -236,7 +312,7 @@ export async function addItem(db: D1Database, projectId: string, kind: ItemKind,
     .bind(id, projectId, kind, input.title, input.body, input.url, kind === "mockup" ? "review" : input.status, (last?.n ?? 0) + 1)
     .run();
   // Shared last, so nobody opens it before its pictures are in.
-  await saveFiles(db, id, input.uploads);
+  await saveFiles(db, projectId, { item: id }, input.uploads);
   if (share) await shareItem(db, projectId, id, true);
   await touchProject(db, projectId);
   await logActivity(db, projectId, kind, `${KIND_WORDS[kind]} ${share ? "shared" : "saved as a draft"}: ${input.title}`);
@@ -246,7 +322,10 @@ export async function addItem(db: D1Database, projectId: string, kind: ItemKind,
 /** Saves changes. New pictures or a new design link on a mockup make a new version, which is up for review again. True if they did. */
 export async function updateItem(db: D1Database, item: ProjectItem, input: ItemInput): Promise<boolean> {
   const revised = item.kind === "mockup" && (input.uploads.length > 0 || (input.url ?? "") !== (item.url ?? ""));
-  if (input.uploads.length) await saveFiles(db, item.id, input.uploads);
+  if (input.uploads.length) {
+    await db.prepare("DELETE FROM files WHERE item_id = ?").bind(item.id).run();
+    await saveFiles(db, item.project_id, { item: item.id }, input.uploads);
+  }
   await db
     .prepare("UPDATE project_items SET title = ?, body = ?, url = ?, status = ?, version = ?, shared_at = ?, answered_by = ?, answered_at = ?, updated_at = ? WHERE id = ?")
     .bind(
@@ -301,7 +380,7 @@ export async function answerMockup(
     .run();
   if (!done.meta.changes) return false;
   const body = answer.approve ? ["Approved.", answer.words].filter(Boolean).join("\n\n") : answer.words;
-  await sendProjectMessage(db, { projectId: item.project_id, author: "client", userId: user.id, authorName: user.name, about: item.title, body });
+  await sendProjectMessage(db, { projectId: item.project_id, author: "client", userId: user.id, authorName: user.name, about: item.title, topic: `item:${item.id}`, body });
   await logActivity(db, item.project_id, "mockup", `${user.name} ${answer.approve ? "approved" : "asked for changes to"} the mockup: ${item.title}`);
   return true;
 }
@@ -317,34 +396,128 @@ export async function shareNote(db: D1Database, projectId: string, noteId: strin
   await db.prepare("UPDATE notes SET shared_at = ? WHERE id = ? AND project_id = ?").bind(share ? nowIso() : null, noteId, projectId).run();
 }
 
+/** Room for the working copy and the shared one in a single row (D1 holds 2 MB). */
+const MAX_BRIEF = 700_000;
+
+/** Saves the working copy of the requirements. False if they're too long to keep. */
+export async function saveRequirements(db: D1Database, projectId: string, req: Requirements, source: string): Promise<boolean> {
+  const json = JSON.stringify(req);
+  if (json.length > MAX_BRIEF) return false;
+  await db
+    .prepare("UPDATE projects SET requirements_json = ?, requirements_source = ?, requirements_updated_at = ?, updated_at = ? WHERE id = ?")
+    .bind(json, source, nowIso(), nowIso(), projectId)
+    .run();
+  await dropLooseFiles(db, projectId);
+  return true;
+}
+
+/** Deletes requirement files that neither copy of the requirements lists any more. */
+async function dropLooseFiles(db: D1Database, projectId: string) {
+  await db
+    .prepare(
+      `DELETE FROM files WHERE project_id = ? AND requirement_id IS NOT NULL AND id NOT IN (
+         SELECT f.id FROM files f JOIN projects p ON p.id = f.project_id WHERE f.requirement_id IS NOT NULL AND (${NAMED_IN("requirements_json")} OR ${NAMED_IN("shared_requirements_json")})
+       )`,
+    )
+    .bind(projectId)
+    .run();
+}
+
 /** Copies the working requirements to where the client sees them, or takes them away. */
 export async function shareRequirements(db: D1Database, projectId: string, share: boolean) {
   await (share
     ? db.prepare("UPDATE projects SET shared_requirements_json = requirements_json, requirements_shared_at = ? WHERE id = ?").bind(nowIso(), projectId)
     : db.prepare("UPDATE projects SET shared_requirements_json = NULL, requirements_shared_at = NULL WHERE id = ?").bind(projectId)
   ).run();
+  await dropLooseFiles(db, projectId);
 }
 
+/* ---------------- Topics: what a comment is about ---------------- */
+
+export interface Topic {
+  key: string;
+  /** Its name, for the conversation. */
+  label: string;
+  /** Its page, after /portal/projects/<id>. */
+  path: string;
+}
+
+/** What a comment can be about, if the client can see it. */
+export async function findTopic(db: D1Database, project: Pick<ProjectWithClient, "id" | "shared_requirements_json">, key: unknown): Promise<Topic | null> {
+  if (typeof key !== "string") return null;
+  const [kind, id = ""] = key.split(/:(.*)/s);
+  if (key === "requirements" || key === "question") {
+    return project.shared_requirements_json ? { key, label: "Requirements", path: `/requirements#${key === "question" ? "questions" : "comments"}` } : null;
+  }
+  if (kind === "req") {
+    const f = parseStoredRequirements(project.shared_requirements_json)?.features.find((x) => x.id === id);
+    return f ? { key, label: f.title, path: `/requirements/${f.id}#comments` } : null;
+  }
+  if (kind === "note") {
+    const n = await db.prepare("SELECT id, title FROM notes WHERE id = ? AND project_id = ? AND shared_at IS NOT NULL AND kind != 'intake'").bind(id, project.id).first<{ id: string; title: string | null }>();
+    return n ? { key, label: n.title || "Notes", path: `/requirements?note=${n.id}#note-${n.id}` } : null;
+  }
+  if (kind === "item") {
+    const i = await getItem(db, project.id, id);
+    return i?.shared_at ? { key, label: i.title, path: i.kind === "mockup" ? `/mockups/${i.id}#comments` : i.kind === "tutorial" ? `/tutorials/${i.id}` : "/product" } : null;
+  }
+  return null;
+}
 /* ---------------- Messages ---------------- */
 
 export async function sendProjectMessage(
   db: D1Database,
-  m: { projectId: string; author: "client" | "team"; userId?: string | null; authorName: string; about?: string | null; body: string },
+  m: { projectId: string; author: "client" | "team"; userId?: string | null; authorName: string; about?: string | null; topic?: string | null; body: string; uploads?: Upload[] },
 ) {
-  await db
-    .prepare("INSERT INTO project_messages (project_id, author, user_id, author_name, about, body) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(m.projectId, m.author, m.userId ?? null, m.authorName, m.about?.slice(0, 200) || null, m.body.slice(0, 10000))
-    .run();
+  const row = await db
+    .prepare("INSERT INTO project_messages (project_id, author, user_id, author_name, about, topic, body) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+    .bind(m.projectId, m.author, m.userId ?? null, m.authorName, m.about?.slice(0, 200) || null, m.topic ?? null, m.body.slice(0, 10000))
+    .first<{ id: number }>();
+  if (m.uploads?.length) await saveFiles(db, m.projectId, { message: row!.id }, m.uploads);
   await touchProject(db, m.projectId);
 }
 
-/** The conversation, oldest first: the latest 300 messages. */
-export async function projectMessages(db: D1Database, projectId: string): Promise<ProjectMessage[]> {
+/** The latest 300 messages, oldest first. All of them, or only those on the topics that match ("note:*" is every note). */
+export async function projectMessages(db: D1Database, projectId: string, topics: string[] = []): Promise<ProjectMessage[]> {
+  const only = topics.length ? `AND (${topics.map(() => "topic GLOB ?").join(" OR ")})` : "";
+  const [{ results }, files] = await Promise.all([
+    db
+      .prepare(`SELECT * FROM (SELECT * FROM project_messages WHERE project_id = ? ${only} ORDER BY id DESC LIMIT 300) ORDER BY id`)
+      .bind(projectId, ...topics)
+      .all<Omit<ProjectMessage, "files">>(),
+    projectFiles(db, projectId, "message"),
+  ]);
+  return (results ?? []).map((m) => ({ ...m, files: files.filter((f) => f.message_id === m.id) }));
+}
+
+export interface TopicCount {
+  n: number;
+  /** From the other side, and not opened yet. */
+  fresh: number;
+}
+
+/** How many comments each topic has, and how many are new to this reader. */
+export async function topicCounts(db: D1Database, projectId: string, from: "client" | "team", seen: number): Promise<Map<string, TopicCount>> {
   const { results } = await db
-    .prepare("SELECT * FROM (SELECT * FROM project_messages WHERE project_id = ? ORDER BY id DESC LIMIT 300) ORDER BY id")
-    .bind(projectId)
-    .all<ProjectMessage>();
-  return results ?? [];
+    .prepare("SELECT topic, COUNT(*) AS n, SUM(author = ?2 AND id > ?3) AS fresh FROM project_messages WHERE project_id = ?1 AND topic IS NOT NULL GROUP BY topic")
+    .bind(projectId, from, seen)
+    .all<TopicCount & { topic: string }>();
+  return new Map((results ?? []).map((r) => [r.topic, { n: r.n, fresh: r.fresh }]));
+}
+
+/**
+ * How far a reader has read after opening some topics. What's unread is everything past one message, so this stops
+ * short of the first new message about something else.
+ */
+export async function readUpTo(db: D1Database, projectId: string, from: "client" | "team", seen: number, topics: string[]): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT MAX(id) AS last, MIN(CASE WHEN author = ? AND id > ? AND (topic IS NULL OR NOT (${topics.map(() => "topic GLOB ?").join(" OR ")})) THEN id END) AS other
+       FROM project_messages WHERE project_id = ?`,
+    )
+    .bind(from, seen, ...topics, projectId)
+    .first<{ last: number | null; other: number | null }>();
+  return Math.max(seen, row?.other ? row.other - 1 : (row?.last ?? 0));
 }
 
 export async function markSeen(db: D1Database, userId: string, projectId: string, messageId: number) {
@@ -375,7 +548,7 @@ export async function waitingByProject(db: D1Database, user: { id: string; clien
       `SELECT * FROM (
          SELECT p.id AS project_id, p.name AS project_name, p.updated_at,
            (SELECT COUNT(*) FROM project_messages m WHERE m.project_id = p.id AND m.author = 'team' AND m.id > COALESCE(s.message_id, 0)) AS messages,
-           (SELECT substr(m.body, 1, 200) FROM project_messages m WHERE m.project_id = p.id AND m.author = 'team' ORDER BY m.id DESC LIMIT 1) AS last_message,
+           (SELECT CASE m.body WHEN '' THEN 'Sent a file' ELSE substr(m.body, 1, 200) END FROM project_messages m WHERE m.project_id = p.id AND m.author = 'team' ORDER BY m.id DESC LIMIT 1) AS last_message,
            (SELECT COUNT(*) FROM project_items i WHERE i.project_id = p.id AND i.kind = 'mockup' AND i.status = 'review' AND i.shared_at IS NOT NULL) AS mockups,
            (SELECT i.title FROM project_items i WHERE i.project_id = p.id AND i.kind = 'mockup' AND i.status = 'review' AND i.shared_at IS NOT NULL ORDER BY i.position LIMIT 1) AS mockup
          FROM projects p LEFT JOIN project_seen s ON s.project_id = p.id AND s.user_id = ?1
@@ -401,7 +574,7 @@ export interface Conversation {
 export async function conversations(db: D1Database, user: { id: string; client_id: string }): Promise<Conversation[]> {
   const { results } = await db
     .prepare(
-      `SELECT p.id AS project_id, p.name AS project_name, m.author AS last_author, m.author_name AS last_name, substr(m.body, 1, 200) AS last_body, m.created_at AS last_at,
+      `SELECT p.id AS project_id, p.name AS project_name, m.author AS last_author, m.author_name AS last_name, CASE m.body WHEN '' THEN 'Sent a file' ELSE substr(m.body, 1, 200) END AS last_body, m.created_at AS last_at,
          (SELECT COUNT(*) FROM project_messages x WHERE x.project_id = p.id AND x.author = 'team' AND x.id > COALESCE(s.message_id, 0)) AS unread
        FROM projects p
        LEFT JOIN project_messages m ON m.id = (SELECT MAX(x.id) FROM project_messages x WHERE x.project_id = p.id)
@@ -433,7 +606,7 @@ export interface TeamUnread {
 export async function teamUnread(db: D1Database): Promise<TeamUnread[]> {
   const { results } = await db
     .prepare(
-      `SELECT p.id AS project_id, p.name AS project_name, cl.name AS client_name, cl.company AS client_company, m.author_name, substr(m.body, 1, 200) AS body, m.created_at,
+      `SELECT p.id AS project_id, p.name AS project_name, cl.name AS client_name, cl.company AS client_company, m.author_name, CASE m.body WHEN '' THEN 'Sent a file' ELSE substr(m.body, 1, 200) END AS body, m.created_at,
          (SELECT COUNT(*) FROM project_messages x WHERE x.project_id = p.id AND x.author = 'client' AND x.id > p.team_seen_message) AS unread
        FROM projects p JOIN clients cl ON cl.id = p.client_id
        JOIN project_messages m ON m.id = (SELECT MAX(x.id) FROM project_messages x WHERE x.project_id = p.id AND x.author = 'client')
