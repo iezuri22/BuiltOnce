@@ -380,6 +380,12 @@ try {
   check((await pub.locator(".process li").count()) === 5 && (await pub.locator(".hero-card").count()) === 1, "process page shows the steps and an example proposal");
   check((await pub.locator(".hp-price").count()) === 0 && !/\$\d/.test(await pub.locator(".hero-card").innerText()), "example proposal shows no prices");
   check((await pub.locator(".site-nav a[aria-current=page]").innerText()) === "Process", "nav marks Process as the current page");
+  const proposalAt = async (n) => {
+    await pub.evaluate((k) => window.scrollTo({ top: document.querySelector(`.process li:nth-child(${k})`).getBoundingClientRect().top + window.scrollY - 300, behavior: "instant" }), n);
+    await pub.waitForFunction((k) => document.querySelector(`.process li:nth-child(${k})`).classList.contains("is-now"), n, { timeout: 5000 });
+    return (await pub.locator(".hero-card .chip").innerText()) + "|" + (await pub.locator(".hero-phases .paid.hp-status").count());
+  };
+  check((await proposalAt(2)) === "Planned|1" && (await proposalAt(5)) === "Complete|4", "the example project keeps up with the step being read");
   await pub.goto(BASE + "/");
   const activeSlide = () => pub.locator(".slide.is-active").getAttribute("id");
   const reach = (id) => pub.waitForFunction((want) => document.querySelector(".slide.is-active")?.id === want, id, { timeout: 5000 }).then(() => true, () => false);
@@ -444,6 +450,25 @@ try {
   await pub.goto(BASE + "/work");
   check((await pub.locator(".work-group-title").allInnerTexts()).join("|") === "For teams and businesses|For everyday life", "work puts business problems first");
   check((await pub.locator(".work-card .work-pain").count()) === (await pub.locator(".work-card").count()), "every work card names the problem it solved");
+  await pub.locator(".feature-tab").nth(2).click();
+  check(
+    (await pub.locator(".feature-panel.is-on").count()) === 1 && (await pub.locator("#feature-2.is-on a").getAttribute("href")) === "/work/war-room" && (await pub.locator(".feature-hold").innerText()).trim() === "Play",
+    "picking a featured project shows it and stops the rotation",
+  );
+  await pub.locator(".work-filter a", { hasText: "Mobile app" }).click();
+  check((await pub.locator(".work-card:visible").count()) === 4 && pub.url().endsWith("/work?type=Mobile%20app"), "the filter sorts projects in place");
+  await pub.goBack();
+  await pub.waitForFunction(() => !document.querySelector(".work-card[hidden]"), null, { timeout: 5000 });
+  check((await pub.locator(".work-card:visible").count()) === (await pub.locator(".work-card").count()), "Back brings every project back");
+  const filtered = await (await fetch(BASE + "/work?type=Website")).text();
+  check((filtered.match(/class="work-card"/g) ?? []).length - (filtered.match(/class="work-card"[^>]* hidden/g) ?? []).length === 2, "the filter works from its link too");
+  await pub.goto(BASE + "/insights");
+  await pub.locator("#calc-people").fill("16");
+  await pub.locator("#calc-hours").fill("5");
+  await pub.locator("#calc-rate").fill("30");
+  check(/\$124,800/.test(await pub.locator(".calc-total").innerText()) && /4,160\s*hours[\s\S]*520\s*working days[\s\S]*2\s*full-time jobs/.test(await pub.locator(".calc-facts").innerText()), "the calculator works out what a task costs in a year");
+  await pub.getByText("Do you really own your website?").click();
+  check((await pub.locator("h1").innerText()) === "Do you really own your website?" && (await pub.locator(".prose h3").count()) === 6, "a guide opens and reads as a page");
   // One question to a screen: the answers build the brief beside it.
   await pub.goto(BASE + "/start?type=web_app");
   check((await pickedType()) === "web_app" && (await question(pub)) === "details", "a service link opens on the second question, with the first answered");
@@ -971,7 +996,7 @@ try {
   await pub.getByText(CASE_STUDY.title).click();
   check(await pub.locator(".prose h3", { hasText: "The challenge" }).isVisible(), "case study page renders its markdown");
   const sitemap = await (await fetch(BASE + "/sitemap.xml")).text();
-  check(sitemap.includes("/insights/") && sitemap.includes("/work/vitaltouch-ops"), "sitemap lists work and insights");
+  check(sitemap.includes("/insights/what-to-automate-first") && sitemap.includes("/work/vitaltouch-ops"), "sitemap lists work and insights");
 
   step("Marketing: plays and pitched outreach");
   await admin.goto(BASE + "/admin/marketing?tab=plays");

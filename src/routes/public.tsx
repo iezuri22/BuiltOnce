@@ -3,6 +3,7 @@ import { raw } from "hono/html";
 import type { Context } from "hono";
 import { PORTFOLIO, PROOF, portfolioBySlug } from "../content/portfolio";
 import { PLAYS, PLAY_GROUPS, type Play } from "../content/efficiency";
+import { GUIDES, guideBySlug } from "../content/guides";
 import type { AppEnv } from "../env";
 import { emailTaken, normalizeEmail, sameOrigin, startClientSession } from "../lib/accounts";
 import { emailConfigured } from "../lib/email";
@@ -10,9 +11,12 @@ import { type SignupDetails, completeSignup, sendSignupConfirmation } from "../l
 import { isProjectType } from "../lib/requirements";
 import type { Content } from "../lib/types";
 import { clampText, formatDate, formatMoney, isEmail, nowIso, renderMarkdown } from "../lib/util";
+import { CostCalculator, PostCard, readingNote } from "../views/insights";
+import { CALC_JS, MOTION_JS, PROCESS_JS, WORK_JS } from "../views/motion";
 import { formValues } from "../views/project-form";
 import { StartQuiz, withGoals, type QuizChoice, type QuizStep } from "../views/start-quiz";
 import { SectionHead, SiteLayout, WorkCard, WorkMedia, type SiteMeta } from "../views/site";
+import { WorkFeature } from "../views/work-feature";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -110,53 +114,80 @@ function ProblemCard({ play: p }: { play: Play }) {
   );
 }
 
+/** Each step: what happens, and what the client has at the end of it. */
 const PROCESS = [
-  ["Discovery call", "We talk through what you need, then turn the conversation into a clear requirements brief you can review and correct."],
-  ["Plan & timeline", "You get phases, deliverables and dates on a timeline, so you know what happens when."],
-  ["Phased quote", "Every phase has a fixed price. You pay as each phase starts, never for work that hasn’t begun."],
-  ["Build & launch", "Your project team works in weekly cycles: progress updates, preview links you can click, and a launch you don’t have to babysit."],
-  ["Yours to keep", "You get a finished, tested product, with the code and every login handed over. Want us on call for changes and new features? Add an optional monthly plan."],
+  ["Discovery call", "We talk for 30 minutes about what you need and what gets in the way. Then we write it up for you to check.", "A written brief"],
+  ["Plan and timeline", "We split the project into phases, with dates and what will be ready at the end of each.", "Dates for every phase"],
+  ["Quote by phase", "Each phase has a fixed price. You pay for a phase when it starts.", "A fixed price"],
+  ["Build and launch", "You see progress every week and try the work as we build it. We test it and handle the launch.", "Weekly updates and a preview"],
+  ["Yours to keep", "The finished product is yours. If you want us on call for changes and new features, you can add a monthly plan.", "The code and every login"],
+];
+
+const PHASES = [
+  ["Discovery", "1 wk"],
+  ["Design", "2 wks"],
+  ["Build", "4 wks"],
+  ["Launch", "1 wk"],
+];
+
+type PhaseState = [status: string, cls: "" | "active" | "paid"];
+
+/** How the example proposal reads at each step of the process. PROCESS_JS moves through them. */
+const PROPOSAL_STATES: { chip: string; ok?: boolean; note: string; rows: PhaseState[] }[] = [
+  { chip: "Draft", note: "After the call you have a brief to check and correct.", rows: [["In progress", "active"], ["To plan", ""], ["To plan", ""], ["To plan", ""]] },
+  { chip: "Planned", note: "Every phase now has a length and a date.", rows: [["Done", "paid"], ["Scheduled", ""], ["Scheduled", ""], ["Scheduled", ""]] },
+  { chip: "Accepted", ok: true, note: "Every phase has a fixed price. You pay for each one when it starts.", rows: [["Done", "paid"], ["Starts next", "active"], ["Scheduled", ""], ["Scheduled", ""]] },
+  { chip: "In progress", note: "You can see what’s done and what’s being built.", rows: [["Done", "paid"], ["Done", "paid"], ["In progress", "active"], ["Scheduled", ""]] },
+  { chip: "Complete", ok: true, note: "Finished, launched and handed over to you.", rows: [["Done", "paid"], ["Done", "paid"], ["Done", "paid"], ["Done", "paid"]] },
 ];
 
 function ExampleProposal() {
-  const rows = [
-    ["Discovery", "1 wk", "Done", "paid"],
-    ["Design", "2 wks", "In progress", "active"],
-    ["Build", "4 wks", "Scheduled", ""],
-    ["Launch", "1 wk", "Scheduled", ""],
-  ];
+  // Without scripts it shows a project partway through.
+  const shown = PROPOSAL_STATES[3];
+  const widths = ["12%", "25%", "50%", "13%"];
   return (
-    <div class="hero-card" aria-label="Example of a phased proposal">
-      <div class="hero-card-head">
-        <span class="eyebrow">Example proposal</span>
-        <span class="chip chip-ok">Accepted</span>
+    <>
+      <div class="hero-card" aria-label="Example of a phased proposal" data-states={JSON.stringify(PROPOSAL_STATES)}>
+        <div class="hero-card-head">
+          <span class="eyebrow">Example project</span>
+          <span class="chip">{shown.chip}</span>
+        </div>
+        <p class="hero-card-title">Client portal and online booking</p>
+        <div class="hero-timeline" aria-hidden="true">
+          {shown.rows.map(([, cls], i) => (
+            <span style={`width:${widths[i]}`} class={cls === "paid" ? "done" : cls} />
+          ))}
+        </div>
+        <ul class="hero-phases">
+          {PHASES.map(([name, dur], i) => (
+            <li>
+              <span class={`dot ${shown.rows[i][1]}`} />
+              <span class="hp-name">{name}</span>
+              <span class="muted hp-dur">{dur}</span>
+              <span class={`hp-status ${shown.rows[i][1]}`}>{shown.rows[i][0]}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <p class="hero-card-title">Client portal &amp; online booking</p>
-      <div class="hero-timeline" aria-hidden="true">
-        <span style="width:12%" class="done" />
-        <span style="width:25%" class="active" />
-        <span style="width:50%" />
-        <span style="width:13%" />
-      </div>
-      <ul class="hero-phases">
-        {rows.map(([name, dur, status, cls]) => (
-          <li>
-            <span class={`dot ${cls}`} />
-            <span class="hp-name">{name}</span>
-            <span class="muted">{dur}</span>
-            <span class={`hp-status ${cls}`}>{status}</span>
-          </li>
-        ))}
-      </ul>
-      <div class="hero-card-foot">
-        <span>
-          Optional <strong>Care plan</strong> · monthly
-        </span>
-        <span class="muted">changes · new features · support</span>
-      </div>
-    </div>
+      <p class="plan-note">{shown.note}</p>
+    </>
   );
 }
+
+/** What a project takes from the client. */
+const NEEDS = [
+  ["A 30-minute call", "Tell us what you need and what slows you down."],
+  ["Quick answers", "We’ll ask when we need a decision or want you to try something."],
+  ["Your approval", "A phase begins once you’ve approved it."],
+];
+
+const QUESTIONS = [
+  ["What if we don’t know exactly what we need?", "Tell us what takes too long or keeps going wrong. We’ll suggest what to fix first and write the brief with you."],
+  ["How long does a project take?", "It depends on the size. A repair can take days and a full system takes weeks. You’ll have dates before work begins."],
+  ["Can you work with the software we already use?", "Usually. We can connect to it, move your records out of it, or replace it."],
+  ["Who owns it when it’s finished?", "You do, including the code, the logins and the information in it."],
+  ["What happens after launch?", "It’s yours to run. If you’d like us to handle changes and new features, you can add a monthly plan and cancel anytime."],
+];
 
 function TierCards({ showPrices, tiers }: { showPrices: boolean; tiers: AppEnv["Variables"]["settings"]["maintenance_tiers"] }) {
   return (
@@ -536,19 +567,28 @@ const STEP_GLYPHS = [
   "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10.9 12.1L20 3M16.5 6.5l2.5 2.5M13.8 9.2l2 2",
 ];
 
-/** Inner pages open on a shorter band of the same blue as the home hero. */
-function PageBand({ eyebrow, title, lead, aside, live }: { eyebrow: string; title: string; lead: string; aside?: any; live?: boolean }) {
+type Scene = "waves" | "skyline" | "order" | "bars";
+
+/** Inner pages open on a shorter band of the home page's navy, with a scene drawn in points behind it (MOTION_JS). */
+function PageBand({ eyebrow, title, lead, aside, foot, scene }: { eyebrow: string; title: string; lead: string; aside?: any; foot?: any; scene: Scene }) {
   return (
     <section class={aside ? "page-band has-aside" : "page-band"}>
-      {live && <canvas class="band-scene" aria-hidden="true" />}
-      <div class="wrap page-band-grid">
-        <div class="page-band-copy">
-          <p class="eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
-          <p class="lead">{lead}</p>
+      <div class="band-main">
+        <canvas class="band-scene" data-scene={scene} aria-hidden="true" />
+        <div class="wrap page-band-grid">
+          <div class="page-band-copy">
+            <p class="eyebrow">{eyebrow}</p>
+            <h1>{title}</h1>
+            <p class="lead">{lead}</p>
+          </div>
+          {aside}
         </div>
-        {aside}
       </div>
+      {foot && (
+        <div class="band-foot">
+          <div class="wrap">{foot}</div>
+        </div>
+      )}
     </section>
   );
 }
@@ -557,13 +597,13 @@ function AppStats({ class: cls }: { class: string }) {
   return (
     <ul class={cls}>
       <li>
-        <strong>{PORTFOLIO.length}</strong> apps built
+        <strong data-count>{PORTFOLIO.length}</strong> apps built
       </li>
       <li>
-        <strong>{PORTFOLIO.filter((p) => /daily use/i.test(p.status)).length}</strong> in daily use
+        <strong data-count>{PORTFOLIO.filter((p) => /daily use/i.test(p.status)).length}</strong> in daily use
       </li>
       <li>
-        <strong>{PORTFOLIO.filter((p) => /app store/i.test(p.status)).length}</strong> on the App Store
+        <strong data-count>{PORTFOLIO.filter((p) => /app store/i.test(p.status)).length}</strong> on the App Store
       </li>
     </ul>
   );
@@ -615,9 +655,10 @@ function ServiceCards() {
 }
 
 /** The closing call on every inner page. The email is in the footer just below it. */
-function CtaBand() {
+function CtaBand({ scene = "waves" }: { scene?: Scene }) {
   return (
     <section class="cta-band" id="talk">
+      <canvas class="band-scene" data-scene={scene} aria-hidden="true" />
       <div class="wrap cta-inner">
         <h2>What’s slowing you down?</h2>
         <p>Tell us in plain words. Notes, a sketch or a task that eats your week is enough. You’ll get a brief, a timeline and a quote within two business days.</p>
@@ -1190,64 +1231,75 @@ publicRoutes.get("/", (c) => {
 publicRoutes.get("/work", (c) => {
   const categories = [...new Set(PORTFOLIO.map((p) => p.category))];
   const picked = categories.find((cat) => cat === c.req.query("type"));
-  const items = picked ? PORTFOLIO.filter((p) => p.category === picked) : PORTFOLIO;
-  const groups = picked
-    ? [{ title: "", items }]
-    : [
-        { title: "For teams and businesses", items: items.filter((p) => !p.everyday) },
-        { title: "For everyday life", items: items.filter((p) => p.everyday) },
-      ].filter((g) => g.items.length > 0);
+  // The filter leaves cards out rather than dropping them, so it can sort them in place afterwards.
+  const left = (p: (typeof PORTFOLIO)[number]) => Boolean(picked) && p.category !== picked;
+  const groups = [
+    { title: "For teams and businesses", items: PORTFOLIO.filter((p) => !p.everyday) },
+    { title: "For everyday life", items: PORTFOLIO.filter((p) => p.everyday) },
+  ].filter((g) => g.items.length > 0);
   return c.html(
     <SiteLayout meta={meta(c, "Work", "Problems we’ve solved for businesses and teams: the problem, what we built, and the results.")}>
       <PageBand
+        scene="skyline"
         eyebrow="Work"
         title="Problems, solved"
-        lead="Every project started as something slowing a team, or a person, down. Here’s the problem and what we built for it."
-        aside={
-          <div class="band-apps">
+        lead="What was slowing each team down, and what we built to fix it."
+        foot={
+          <div class="band-apps" data-rise="0">
+            <AppStats class="band-stats" />
             <div class="band-icons" aria-hidden="true">
               {PORTFOLIO.filter((p) => p.icon)
-                .slice(0, 6)
+                .slice(0, 8)
                 .map((p) => (
-                  <img src={p.icon ?? ""} alt="" width="60" height="60" />
+                  <img src={p.icon ?? ""} alt="" width="48" height="48" />
                 ))}
             </div>
-            <AppStats class="band-stats" />
           </div>
         }
       />
-      <section class="section section-first">
+      {!picked && (
+        <section class="section section-first">
+          <div class="wrap">
+            <SectionHead eyebrow="Featured" title="Selected projects" intro="The problem each one started with, and what we built." />
+            <WorkFeature />
+          </div>
+        </section>
+      )}
+      <section class={picked ? "section section-first" : "section section-tint"} id="all">
         <div class="wrap">
+          <SectionHead eyebrow="Portfolio" title="All projects" />
           {categories.length > 1 && (
             <nav class="chips chip-filter work-filter" aria-label="Filter by type">
-              <a href="/work" class={picked ? "chip chip-quiet" : "chip"} aria-current={picked ? undefined : "page"}>
-                All
+              <a href="/work" class={picked ? "chip chip-quiet" : "chip"} data-type="" aria-current={picked ? undefined : "page"}>
+                All <small>{PORTFOLIO.length}</small>
               </a>
               {categories.map((cat) => (
                 <a
                   href={`/work?type=${encodeURIComponent(cat)}`}
                   class={picked === cat ? "chip" : "chip chip-quiet"}
+                  data-type={cat}
                   aria-current={picked === cat ? "page" : undefined}
                 >
-                  {cat}
+                  {cat} <small>{PORTFOLIO.filter((p) => p.category === cat).length}</small>
                 </a>
               ))}
             </nav>
           )}
           {groups.map((g) => (
-            <div class="work-group">
-              {g.title && <h2 class="work-group-title">{g.title}</h2>}
+            <div class="work-group" hidden={g.items.every(left)}>
+              <h3 class="work-group-title">{g.title}</h3>
               <div class="work-grid">
                 {g.items.map((item) => (
-                  <WorkCard item={item} headingLevel={g.title ? 3 : 2} />
+                  <WorkCard item={item} headingLevel={3} hidden={left(item)} />
                 ))}
               </div>
             </div>
           ))}
-          {PORTFOLIO.length === 0 && <p class="muted">Case studies are on their way.</p>}
         </div>
       </section>
       <CtaBand />
+      <script>{raw(WORK_JS)}</script>
+      <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
   );
 });
@@ -1260,25 +1312,30 @@ publicRoutes.get("/work/:slug", (c) => {
   return c.html(
     <SiteLayout meta={meta(c, item.name, clampText(`${item.tagline}. ${item.solution}`, 160), { type: "article" })}>
       <article>
-        <section class="page-head">
-          <div class="wrap">
-            <a href="/work" class="link-back">
-              ← All work
-            </a>
-            <p class="chips">
-              <span class="chip">{item.category}</span>
-              <span class="chip chip-quiet">{item.status}</span>
-              <span class="chip chip-quiet">{item.year}</span>
-            </p>
-            <p class="case-name">
-              {item.icon && <img class="case-icon" src={item.icon} alt="" />}
-              {item.name}
-            </p>
-            <h1 class="case-h1">{item.outcome}</h1>
-            <p class="lead muted">{item.tagline}</p>
+        <section class="page-band case-band">
+          <div class="band-main">
+            <canvas class="band-scene" data-scene="skyline" aria-hidden="true" />
+            <div class="wrap page-band-grid">
+              <div class="page-band-copy">
+                <a href="/work" class="link-back">
+                  ← All work
+                </a>
+                <p class="case-name">
+                  {item.icon && <img class="case-icon" src={item.icon} alt="" />}
+                  <span>
+                    {item.name}
+                    <small>
+                      {item.category} · {item.status} · {item.year}
+                    </small>
+                  </span>
+                </p>
+                <h1 class="case-h1">{item.outcome}</h1>
+                <p class="lead">{item.tagline}</p>
+              </div>
+            </div>
           </div>
         </section>
-        <section class="wrap case-art">
+        <section class="wrap case-art" data-rise="0">
           <WorkMedia item={item} eager />
         </section>
         {item.numbers && item.numbers.length > 0 && (
@@ -1288,7 +1345,7 @@ publicRoutes.get("/work/:slug", (c) => {
                 const m = n.match(/^([~$]?[\d,.]+\+?)[\s-]+(.+)$/);
                 return m ? (
                   <li class="stat">
-                    <strong>{m[1]}</strong>
+                    <strong data-count>{m[1]}</strong>
                     <span>{m[2]}</span>
                   </li>
                 ) : (
@@ -1369,6 +1426,7 @@ publicRoutes.get("/work/:slug", (c) => {
           </div>
         </section>
       )}
+      <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
   );
 });
@@ -1379,19 +1437,20 @@ publicRoutes.get("/process", (c) => {
   return c.html(
     <SiteLayout meta={meta(c, "Process", "How a project runs: a discovery call, a written brief, a plan with dates, a quote by phase, then build, launch and upkeep.")}>
       <PageBand
+        scene="order"
         eyebrow="Process"
         title="How it works"
-        lead="From first call to launch, you always know what’s next."
-        aside={
+        lead="Five steps from first call to launch. You’ll always know what’s next."
+        foot={
           <ul class="band-facts">
-            <li>
-              <strong>Your team</strong> dedicated to your project, start to finish
+            <li data-rise="0">
+              <strong>One team</strong> on your project from start to finish
             </li>
-            <li>
+            <li data-rise="1">
               <strong>2 days</strong> to your brief, plan and quote
             </li>
-            <li>
-              <strong>By phase</strong> fixed prices, paid as each one starts
+            <li data-rise="2">
+              <strong>Fixed prices</strong> paid as each phase starts
             </li>
           </ul>
         }
@@ -1399,7 +1458,7 @@ publicRoutes.get("/process", (c) => {
       <section class="section section-first">
         <div class="wrap plan-grid">
           <ol class="process">
-            {PROCESS.map(([title, body], i) => (
+            {PROCESS.map(([title, body, get], i) => (
               <li>
                 <span class="step-icon" aria-hidden="true">
                   <Glyph d={STEP_GLYPHS[i] ?? GLYPHS.process} />
@@ -1408,17 +1467,47 @@ publicRoutes.get("/process", (c) => {
                   <span class="step">Step {i + 1}</span>
                   <h2 class="h3">{title}</h2>
                   <p class="muted">{body}</p>
+                  <p class="step-get">
+                    <span>You get</span> {get}
+                  </p>
                 </div>
               </li>
             ))}
           </ol>
           <div class="plan-visual">
             <ExampleProposal />
-            <p class="plan-note">An example proposal: phases, dates and where things stand.</p>
           </div>
         </div>
       </section>
-      <CtaBand />
+      <section class="section section-tint">
+        <div class="wrap">
+          <SectionHead eyebrow="Your part" title="What we need from you" intro="We do the work around your schedule." />
+          <ol class="needs">
+            {NEEDS.map(([title, body]) => (
+              <li>
+                <h3>{title}</h3>
+                <p class="muted">{body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+      <section class="section">
+        <div class="wrap faq-grid">
+          <h2 data-rise="0">Common questions</h2>
+          <div class="faq">
+            {QUESTIONS.map(([question, answer], i) => (
+              <details name="faq" open={i === 0} data-rise={String(i)}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+      <CtaBand scene="skyline" />
+      <script>{raw(PROCESS_JS)}</script>
+      <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
   );
 });
@@ -1426,10 +1515,10 @@ publicRoutes.get("/process", (c) => {
 /* ---------------- Services ---------------- */
 
 /** What moves on Services. The group names stay pinned under the header, with the group on screen underlined; each
- *  part of the page rises in once as it's reached; the bill counts seats for the team size on its slider; and points
- *  drift behind the band. Without it everything simply shows. Reduced motion keeps the bar and the slider. */
+ *  part of the page rises in once as it's reached (MOTION_JS); and the bill counts seats for the team size on its slider.
+ *  Without it everything simply shows. Reduced motion keeps the bar and the slider. */
 const SERVICES_JS = `(function(){
-var root=document.documentElement,reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches,seen="IntersectionObserver" in window;
+var root=document.documentElement,reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function all(s,el){return [].slice.call((el||document).querySelectorAll(s));}
 /* The pinned bar. A group is the one on screen once its rule passes just under the bar. */
 (function(){
@@ -1460,37 +1549,7 @@ runBill=function(){var end=+input.value,t0=0;if(touched)return;
 function step(ts){if(touched)return;if(!t0)t0=ts;var p=Math.min(1,(ts-t0)/1500),n=Math.max(1,Math.round(end*(1-Math.pow(1-p,3))));input.value=n;show(n);if(p<1)requestAnimationFrame(step);}
 requestAnimationFrame(step);};
 })();
-/* Each part rises in once, in reading order. */
-if(!reduce&&seen){root.classList.add("motion");
-var io=new IntersectionObserver(function(list){list.forEach(function(e){if(!e.isIntersecting)return;io.unobserve(e.target);e.target.classList.add("is-in");if(e.target.classList.contains("own-rent"))runBill();});},{rootMargin:"0px 0px -8% 0px"});
-var add=function(el,d){if(!el)return;el.classList.add("rise");el.style.setProperty("--d",d);io.observe(el);};
-all(".section-head,.two-col > div,.own-size").forEach(function(el){add(el,0);});
-all(".problem-set").forEach(function(s){add(s.querySelector(".problem-set-head"),0);all(".problem",s).forEach(function(el,j){add(el,j+1);});});
-all(".svc").forEach(function(el,j){add(el,j%3);});
-all(".own > *").forEach(function(el,j){add(el,j*2);});
-all(".checks-big > li").forEach(function(el,j){add(el,j);});
-all(".tiers > *").forEach(function(el,j){add(el,j);});}
-/* The band: a field of points rolling away into the distance, which lifts under the pointer. */
-(function(){
-var cv=document.querySelector(".band-scene"),ctx=cv&&cv.getContext&&cv.getContext("2d");if(!ctx)return;
-var band=cv.parentNode,W=0,H=0,dpr=1,COLS=0,ROWS=18,raf=0,near=true,mx=-999,my=-999,lift=0,want=0,COL=["#96afff","#c8d6ff","#4fc4be"];
-function size(){W=band.offsetWidth;H=band.offsetHeight;dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);COLS=Math.round(Math.max(60,Math.min(170,W/8.5)));}
-function draw(t){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);lift+=(want-lift)*0.08;
-for(var r=ROWS-1;r>=0;r--){var z=r/(ROWS-1),p=1/(1+z*1.9),base=H*(1.02-(1-p)*0.98),s=1.1+1.6*p;
-for(var c=0;c<COLS;c++){var u=c/(COLS-1)-0.5,X=W/2+u*W*3*p;if(X<-4||X>W+4)continue;
-var Y=base+(Math.sin(u*11+z*3+t*0.0007)*20+Math.cos(z*8+u*5-t*0.0009)*13)*p;
-if(lift>0.01){var dx=X-mx,dy=Y-my,d=Math.sqrt(dx*dx+dy*dy);if(d<170){var q=1-d/170;Y-=q*q*34*lift;}}
-var k=(c*7+r*5)%13;ctx.globalAlpha=(0.22+0.68*p)*(0.38+0.62*Math.max(0,Math.min(1,X/W*2-0.55)));ctx.fillStyle=COL[k===0?2:k<4?1:0];ctx.fillRect(X-s/2,Y-s/2,s,s);}}
-ctx.globalAlpha=1;}
-function loop(t){raf=0;draw(t);go();}
-function go(){if(!raf&&near&&!reduce&&!document.hidden)raf=requestAnimationFrame(loop);}
-function refit(){size();draw(performance.now());}
-band.addEventListener("pointermove",function(e){if(e.pointerType==="touch")return;var b=band.getBoundingClientRect();mx=e.clientX-b.left;my=e.clientY-b.top;want=1;},{passive:true});
-band.addEventListener("pointerleave",function(){want=0;});
-window.addEventListener("resize",refit);document.addEventListener("visibilitychange",go);
-if(seen)new IntersectionObserver(function(l){near=l[l.length-1].isIntersecting;go();}).observe(band);
-refit();go();
-})();
+var rent=document.querySelector(".own-rent");if(rent)rent.addEventListener("risen",function(){runBill();});
 })();`;
 
 publicRoutes.get("/services", (c) => {
@@ -1500,15 +1559,12 @@ publicRoutes.get("/services", (c) => {
       meta={meta(c, "Services", "The problems we solve for agencies and small teams, from one-off fixes, websites and advertising to custom platforms, apps and automations.")}
     >
       <PageBand
-        live
+        scene="waves"
         eyebrow="Services"
         title="Better ways to run your business"
         lead="Find the problem that costs you the most time. We’ll solve it, from a full system to a single repair, and you’ll have the price before work begins."
         aside={
           <div class="band-card">
-            <span class="svc-icon">
-              <Glyph d={SERVICE_GLYPHS.process_audit ?? GLYPHS.services} />
-            </span>
             <h2 class="h3">Not sure what to fix first?</h2>
             <p>Walk us through a normal week. You’ll get a list of what to fix first, and how much time each one should give you back.</p>
             <a class="btn" href="/start?type=process_audit">
@@ -1595,6 +1651,7 @@ publicRoutes.get("/services", (c) => {
       </section>
       <CtaBand />
       <script>{raw(SERVICES_JS)}</script>
+      <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
   );
 });
@@ -1755,56 +1812,73 @@ publicRoutes.get("/insights", async (c) => {
   ).all<Content>();
   const posts = results ?? [];
   return c.html(
-    <SiteLayout meta={meta(c, "Insights", "Case studies and practical notes on websites, apps, dashboards and automation for small teams.")}>
-      <PageBand
-        eyebrow="Insights"
-        title="Case studies & notes"
-        lead="How projects came together, and what we’ve learned building software for small teams."
-      />
-      <section class="section section-first">
+    <SiteLayout meta={meta(c, "Insights", "Work out what repeated work costs your business, and read short guides on websites, software and automation.")}>
+      <PageBand scene="bars" eyebrow="Insights" title="Practical advice for owners" lead="Find out what repeated work is costing you, and what to do about it." />
+      <section class="section section-first" id="cost">
         <div class="wrap">
+          <SectionHead eyebrow="Calculator" title="What is repeated work costing you?" intro="Think of one task your team does by hand, and set the numbers." />
+          <CostCalculator />
+        </div>
+      </section>
+      <section class="section section-tint" id="guides">
+        <div class="wrap">
+          <SectionHead eyebrow="Reading" title={posts.length > 0 ? "Case studies and guides" : "Short guides"} intro="Each one takes a couple of minutes." />
           <div class="post-list">
-          {posts.map((p) => (
-            <a class="post" href={`/insights/${p.slug}`}>
-              <span class="chip">{p.kind === "case_study" ? "Case study" : "Article"}</span>
-              <h2 class="h3">{p.title}</h2>
-              <p class="muted">{excerpt(p.body, 180)}</p>
-              <span class="muted small">{formatDate(p.published_at, "long")}</span>
-            </a>
-          ))}
-          {posts.length === 0 && (
-            <p class="muted">
-              Nothing published yet. Meanwhile, <a href="/work">browse the work</a>.
-            </p>
-          )}
+            {posts.map((p) => (
+              <PostCard
+                href={`/insights/${p.slug}`}
+                kind={p.kind === "case_study" ? "Case study" : "Article"}
+                title={p.title}
+                summary={excerpt(p.body, 140)}
+                art={p.kind === "case_study" ? "bars" : "waves"}
+                note={formatDate(p.published_at, "long")}
+              />
+            ))}
+            {GUIDES.map((g) => (
+              <PostCard href={`/insights/${g.slug}`} kind="Guide" title={g.title} summary={g.summary} art={g.art} note={readingNote(g.body)} />
+            ))}
           </div>
         </div>
       </section>
+      <CtaBand scene="skyline" />
+      <script>{raw(CALC_JS)}</script>
+      <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
   );
 });
 
 publicRoutes.get("/insights/:slug", async (c) => {
-  const post = await c.env.DB.prepare("SELECT * FROM content WHERE slug = ? AND status = 'published'").bind(c.req.param("slug")).first<Content>();
-  if (!post) return c.notFound();
+  const slug = c.req.param("slug");
+  const post = await c.env.DB.prepare("SELECT * FROM content WHERE slug = ? AND status = 'published'").bind(slug).first<Content>();
+  const guide = post ? undefined : guideBySlug(slug);
+  const page = post
+    ? { title: post.title, body: post.body, kind: post.kind === "case_study" ? "Case study" : "Article", note: formatDate(post.published_at, "long"), lead: "" }
+    : guide && { title: guide.title, body: guide.body, kind: "Guide", note: readingNote(guide.body), lead: guide.summary };
+  if (!page) return c.notFound();
+  const more = GUIDES.filter((g) => g.slug !== slug).slice(0, 3);
   return c.html(
-    <SiteLayout meta={meta(c, post.title, excerpt(post.body, 160), { type: "article" })}>
-      <article class="section">
+    <SiteLayout meta={meta(c, page.title, page.lead || excerpt(page.body, 160), { type: "article" })}>
+      <article>
+        <PageBand scene="waves" eyebrow={`${page.kind} · ${page.note}`} title={page.title} lead={page.lead} />
         <div class="wrap narrow prose">
-          <a href="/insights" class="link-back">
-            ← Insights
-          </a>
-          <p class="eyebrow">{post.kind === "case_study" ? "Case study" : "Article"} · {formatDate(post.published_at, "long")}</p>
-          <h1>{post.title}</h1>
-          <div dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body) }} />
-          <div class="post-cta">
-            <p>Working on something similar?</p>
-            <a class="btn" href="/start">
-              Start a project
-            </a>
-          </div>
+          <div dangerouslySetInnerHTML={{ __html: renderMarkdown(page.body) }} />
+          <p class="post-back">
+            <a href="/insights#guides">← All guides</a>
+          </p>
         </div>
       </article>
+      <section class="section section-tint">
+        <div class="wrap">
+          <SectionHead eyebrow="Reading" title="More guides" />
+          <div class="post-list">
+            {more.map((g) => (
+              <PostCard href={`/insights/${g.slug}`} kind="Guide" title={g.title} summary={g.summary} art={g.art} note={readingNote(g.body)} />
+            ))}
+          </div>
+        </div>
+      </section>
+      <CtaBand scene="skyline" />
+      <script>{raw(MOTION_JS)}</script>
     </SiteLayout>,
   );
 });
@@ -1829,6 +1903,7 @@ publicRoutes.get("/sitemap.xml", async (c) => {
     "/insights",
     ...PORTFOLIO.map((p) => `/work/${p.slug}`),
     ...(results ?? []).map((r) => `/insights/${r.slug}`),
+    ...GUIDES.map((g) => `/insights/${g.slug}`),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `  <url><loc>${base}${u}</loc></url>`)

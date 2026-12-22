@@ -166,9 +166,12 @@ export function WorkMedia({ item, shot, eager = false }: { item: PortfolioItem; 
   const s = shot === undefined ? item.shots?.[0] : shot;
   const style = `--h:${item.hue}`;
   const loading = eager ? "eager" : "lazy";
+  // The app's own icon, enlarged and blurred, colours the tile behind the picture.
+  const wash = item.icon ? <img class="media-wash" src={item.icon} alt="" aria-hidden="true" loading={loading} decoding="async" /> : null;
   if (s && s.frame === "phone") {
     return (
       <div class="media media-phone" style={style}>
+        {wash}
         <img src={s.src} alt={s.alt} loading={loading} decoding="async" />
       </div>
     );
@@ -176,6 +179,7 @@ export function WorkMedia({ item, shot, eager = false }: { item: PortfolioItem; 
   if (s) {
     return (
       <div class="media media-browser" style={style}>
+        {wash}
         <div class="browser">
           <img src={s.src} alt={s.alt} loading={loading} decoding="async" />
         </div>
@@ -185,6 +189,7 @@ export function WorkMedia({ item, shot, eager = false }: { item: PortfolioItem; 
   if (item.icon) {
     return (
       <div class="media media-icon" style={style}>
+        {wash}
         <img src={item.icon} alt={`${item.name} app icon`} loading={loading} decoding="async" />
       </div>
     );
@@ -201,15 +206,18 @@ export function WorkCard({
   headingLevel = 3,
   shot,
   num,
+  hidden,
 }: {
   item: PortfolioItem;
   headingLevel?: 2 | 3;
   shot?: Shot | null;
   num?: number;
+  /** Left out by the filter on Work, but there for it to bring back. */
+  hidden?: boolean;
 }) {
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
-    <a class="work-card" href={`/work/${item.slug}`}>
+    <a class="work-card" href={`/work/${item.slug}`} data-type={item.category} hidden={hidden}>
       <WorkMedia item={item} shot={shot} />
       <div class="work-body">
         <p class="work-pain">
