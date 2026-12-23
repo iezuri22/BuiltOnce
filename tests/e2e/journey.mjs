@@ -1369,7 +1369,7 @@ try {
   check(meetingCall?.body.model === "claude-opus-5-5" && meetingCall?.body.fallbacks === "default", "with the same model and fallbacks as the brief");
   const row = (words) => admin.locator(".found").filter({ has: admin.locator(`input[value*="${words}"], strong:text("${words}"), a:text("${words}")`) });
   check(/The office tried the schedule and it works/.test(await admin.locator(".stand").innerText()), "the page opens with how the meeting compares");
-  check(/around \$8,000[^]*up to \$9,500/.test(await admin.locator("#check").evaluate((f) => [...f.querySelectorAll("tr")].map((r) => r.innerText + [...r.querySelectorAll("textarea")].map((t) => t.value)).join("\n"))), "what's different from before is set side by side");
+  check(/around \$8,000[^]*up to \$9,500/.test(await admin.locator("#check").evaluate((f) => [...f.querySelectorAll("li")].map((r) => r.innerText + [...r.querySelectorAll("textarea")].map((t) => t.value)).join("\n"))), "what's different from before is set side by side");
   check((await row("Staff schedule").count()) === 1 && /Dana Whitfield/.test(await row("Staff schedule").innerText()) && !(await row("Client invoice portal").locator("input[type=checkbox]").isChecked()), "updates carry their quote, and taking something out is left to a person");
   check(!/somebody else's words/.test(await admin.content()) && (await admin.locator(".found-change").count()) === 4, "a quote nobody said is dropped, and so is an update to something that isn't there");
   await shot(admin, "10b-meeting");

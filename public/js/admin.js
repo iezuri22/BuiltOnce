@@ -121,13 +121,37 @@
     });
   });
 
-  // How much is about to be added.
+  // Marks the part of the page you're on in the bar at the top.
+  var jump = document.querySelector(".jump");
+  if (jump) {
+    var links = [].slice.call(jump.querySelectorAll("a"));
+    var mark = function () {
+      var line = jump.getBoundingClientRect().bottom + 40;
+      var end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      var on = links[0];
+      links.forEach(function (a) {
+        var part = document.getElementById(a.hash.slice(1));
+        if (part && (end || part.getBoundingClientRect().top <= line)) on = a;
+      });
+      if (on.hasAttribute("aria-current")) return;
+      links.forEach(function (a) {
+        a.removeAttribute("aria-current");
+      });
+      on.setAttribute("aria-current", "true");
+      var box = on.parentNode;
+      box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+    };
+    window.addEventListener("scroll", mark, { passive: true });
+    mark();
+  }
+
+  // The page to check: rows say what their panel says, and the bar says how much is ticked.
   var check = document.getElementById("check");
-  var ticked = check && check.querySelector("[data-ticked]");
-  if (ticked) {
+  if (check) {
+    var ticked = check.querySelector("[data-ticked]");
     var count = function () {
       var n = function (group) {
-        return check.querySelectorAll('.col-pick input[name^="' + group + '"]:checked').length;
+        return check.querySelectorAll('.found-tick input[name^="' + group + '"]:checked').length;
       };
       var say = function (count, one, more) {
         return count ? [count + " " + (count === 1 ? one : more)] : [];
@@ -135,7 +159,68 @@
       var parts = say(n("c"), "update", "updates").concat(say(n("f"), "requirement", "requirements"), say(n("s"), "next step", "next steps"));
       ticked.textContent = parts.length ? parts.join(", ") + " ticked" : "Nothing ticked";
     };
+    var day = function (value, none) {
+      if (!value) return none;
+      var at = new Date(value + "T12:00:00");
+      var near = Math.abs(at - Date.now()) < 200 * 86400000;
+      return at.toLocaleDateString("en-US", near ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+    };
+    var words = function (field) {
+      if (field.type === "date") return day(field.value, "No date");
+      if (field.tagName !== "SELECT") return field.value.trim();
+      if (field.value === "moved") return day(check.elements[field.name.replace(/_to$/, "_due")].value, "Pick a date");
+      return field.options[field.selectedIndex].text;
+    };
+    // Into the group it belongs to now.
+    var move = function (row, group) {
+      var from = row.closest("[data-group]");
+      var to = from && from.parentNode.querySelector('[data-group="' + group + '"]');
+      if (!to || to === from) return;
+      to.querySelector("ul").append(row);
+      [from, to].forEach(function (band) {
+        var n = band.querySelectorAll("li").length;
+        band.querySelector(".count").textContent = n;
+        band.hidden = !n;
+      });
+    };
+    var show = function (field) {
+      var list = check.querySelector('[data-list="' + field.name + '"]');
+      if (list) {
+        var lines = field.value.split("\n").filter(function (x) {
+          return x.trim();
+        });
+        list.replaceChildren.apply(
+          list,
+          lines.map(function (x) {
+            var li = document.createElement("li");
+            li.textContent = x.trim();
+            return li;
+          }),
+        );
+        list.parentNode.querySelector(".count").textContent = lines.length;
+        return;
+      }
+      // A new date shows where the change does.
+      var from = /^c\d+_due$/.test(field.name) ? check.elements[field.name.replace(/_due$/, "_to")] || field : field;
+      var spot = check.querySelector('[data-from="' + from.name + '"]');
+      if (spot) spot.textContent = words(from);
+      var picked = field.tagName === "SELECT" && field.options[field.selectedIndex].dataset.group;
+      var row = picked && check.querySelector('[data-row="' + field.name.split("_")[0] + '"]');
+      if (!row) return;
+      if (/_to$/.test(field.name)) spot.className = "chip t-" + picked;
+      move(row, picked);
+    };
+    check.addEventListener("input", function (e) {
+      if (e.target.name && e.target.type !== "checkbox") show(e.target);
+    });
     check.addEventListener("change", count);
+    // The browser can put back what was typed before.
+    window.addEventListener("pageshow", function () {
+      check.querySelectorAll(".panel :is(input, select, textarea)").forEach(function (field) {
+        if (field.tagName === "SELECT" ? !field.options[field.selectedIndex].defaultSelected : field.value !== field.defaultValue) show(field);
+      });
+      count();
+    });
     count();
   }
 

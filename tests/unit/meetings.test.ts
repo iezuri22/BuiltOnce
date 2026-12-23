@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Change, type Item, type ProjectState, about, cameUp, changeBrief, checkChanges } from "../../src/lib/compare";
-import { type Found, FoundSchema, addToRequirements, checkFound, parseFound, readMeetingQuick } from "../../src/lib/meetings";
+import { type Found, FoundSchema, addToRequirements, afterMeeting, checkFound, parseFound, readMeetingQuick } from "../../src/lib/meetings";
 import { emptyRequirements, findIntegrations, newFeature } from "../../src/lib/requirements";
 import { pairShifts } from "../../src/views/meeting";
 import { findDate, findQuote, keepText, readTranscript } from "../../src/lib/transcript";
@@ -290,5 +290,60 @@ describe("showing what a meeting changed", () => {
     expect(of.get(changes[0]!)?.before).toBe("The project has to stay under $16,000");
     expect(of.has(changes[1]!)).toBe(false);
     expect(alone.map((s) => s.before)).toEqual(["Crews wanted Android"]);
+  });
+
+  describe("where the project is after it", () => {
+    const change = (kind: Change["kind"], title: string, to: string, due_on: string | null = null, sure = true): Change => ({ kind, id: title, title, was: "", to, due_on, note: "", quote: "", sure });
+    const phase = (name: string, status: string, start: string, end: string) => ({ name, status, start, end });
+    const standing = {
+      ...fresh().standing,
+      done: ["Site photos", "Design phase"],
+      schedule: { phases: [phase("Design", "done", "2026-12-01", "2026-12-14"), phase("Build", "in_progress", "2026-12-15", "2026-12-28"), phase("Launch", "planned", "2026-12-29", "2027-01-08")], at: 1, late: 0, end: "2027-01-08" },
+      risks: ["Old phones", "Payroll in February"],
+      open: [
+        { who: "client" as const, title: "Send the cost codes", due_on: "2026-12-18" },
+        { who: "client" as const, title: "Pick two foremen", due_on: "2026-12-21" },
+        { who: "team" as const, title: "Fix the photo order", due_on: null },
+      ],
+      questions: 3,
+    };
+    const found: Found = {
+      ...base,
+      changes: [change("task", "Send the cost codes", "done"), change("task", "Pick two foremen", "moved", "2026-12-28"), change("ours", "Fix the photo order", "done", null, false), change("question", "Who approves hours?", "answered"), change("risk", "Old phones", "closed")],
+      steps: [{ title: "Price the report", detail: "", owner: "team", due_on: "2026-12-23", quote: "", before: null }],
+      questions: ["Which report first?"],
+      risks: ["The build may slip"],
+    };
+
+    it("puts everything where it belongs now", () => {
+      const now = afterMeeting(standing, found, false);
+      expect(now.done.map((x) => x.title)).toEqual(["Send the cost codes", "Who approves hours?", "Old phones", "Site photos"]);
+      expect(now.open.map((x) => [x.title, x.due_on, x.was, x.isNew])).toEqual([
+        ["Price the report", "2026-12-23", null, true],
+        ["Pick two foremen", "2026-12-28", "2026-12-21", false],
+        ["Fix the photo order", null, null, false],
+      ]);
+      expect(now.questions).toBe(3);
+      expect(now.risks).toEqual([{ title: "The build may slip", isNew: true }, { title: "Payroll in February", isNew: false }]);
+    });
+
+    it("counts what was unsure once it's been added", () => {
+      expect(afterMeeting(standing, found, true).open.map((x) => x.title)).toEqual(["Price the report", "Pick two foremen"]);
+    });
+
+    it("moves the phases after one that moved, and the finish with them", () => {
+      const now = afterMeeting(standing, { ...found, changes: [change("phase", "Build", "moved", "2027-01-04")] }, false);
+      expect(now.phases.map((x) => [x.name, x.state, x.end, x.was])).toEqual([
+        ["Design", "done", "2026-12-14", null],
+        ["Build", "now", "2027-01-04", "2026-12-28"],
+        ["Launch", "next", "2027-01-15", "2027-01-08"],
+      ]);
+      expect([now.finish, now.moved, now.late]).toEqual(["2027-01-15", 7, 0]);
+    });
+
+    it("says how late the phase under way is", () => {
+      expect(afterMeeting({ ...standing, on: "2026-12-31" }, { ...found, changes: [] }, false).late).toBe(3);
+      expect(afterMeeting({ ...standing, on: "2026-12-31" }, { ...found, changes: [change("phase", "Build", "moved", "2027-01-04")] }, false).late).toBe(0);
+    });
   });
 });

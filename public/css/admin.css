@@ -1156,17 +1156,18 @@ details.sub-card > form {
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  margin-bottom: 30px;
+  gap: 12px;
+  margin-bottom: 26px;
 }
 
 .stat {
-  position: relative;
   display: grid;
-  align-content: start;
-  gap: 4px;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
+  gap: 0 12px;
   min-width: 0;
-  padding: 17px 20px 18px;
+  padding: 11px 16px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1182,30 +1183,32 @@ a.stat:hover {
 }
 
 .stat .tile {
-  position: absolute;
-  top: 14px;
-  right: 14px;
+  grid-row: 1 / span 2;
+  align-self: center;
 }
 
 .stat-label {
-  padding-right: 44px;
+  grid-column: 2 / -1;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
 .stat-value {
+  grid-column: 2;
   color: var(--text);
-  font-size: 29px;
+  font-size: 23px;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-sub {
+  min-width: 0;
   color: var(--muted);
   font-size: 13.5px;
+  line-height: 1.35;
 }
 
 .stat-lead {
@@ -1761,8 +1764,7 @@ a.stat-lead:hover {
   color: var(--accent);
 }
 
-.row-said,
-.open-more {
+.row-said {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1771,28 +1773,14 @@ a.stat-lead:hover {
   font-size: 13px;
 }
 
-.row-said .icon,
-.open-more .icon {
+.row-said .icon {
   width: 15px;
   height: 15px;
 }
 
-.row-said.is-new,
-.open-more {
+.row-said.is-new {
   color: var(--accent);
   font-weight: 600;
-}
-
-.open-more {
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.open-more:hover {
-  text-decoration: underline;
 }
 
 .row-detail {
@@ -2414,7 +2402,7 @@ form:has(.choice [value="team"]:checked) .if-client {
 }
 
 .stat .money-bar {
-  margin: 4px 0 7px;
+  margin: 0 0 4px;
 }
 
 .stat-lead .money-bar {
@@ -3643,6 +3631,11 @@ pre.note-body {
     overflow-x: auto;
     scrollbar-width: none;
   }
+
+  .stand-plan .stages {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
 }
 
 @media (max-width: 520px) {
@@ -3652,20 +3645,16 @@ pre.note-body {
   }
 
   .stat {
-    padding: 13px 14px 14px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px 14px 12px;
   }
 
   .stat .tile {
     display: none;
   }
 
-  .stat-label {
-    padding: 0;
-    font-size: 13px;
-  }
-
-  .stat-value {
-    font-size: 23px;
+  .stat > * {
+    grid-column: 1;
   }
 
   .chart .axis {
@@ -4030,104 +4019,295 @@ p.label {
   color: #1f9e90;
 }
 
-.stand-cols {
+.stand-plan {
+  padding: 16px 20px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.stand-plan h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.stand-plan .stages {
+  margin: 0;
+}
+
+.stand-plan .stages small {
+  white-space: normal;
+}
+
+.stand-plan .stages small span {
+  display: inline-block;
+}
+
+/* Groups side by side in one card, each under a heading in its own colour */
+.bands {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
-  background: var(--line);
-  font-size: 14px;
+  overflow: hidden;
 }
 
-.stand-cols > div {
-  padding: 18px 20px 20px;
+.bands + .bands {
+  margin-top: 14px;
+}
+
+.bands-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+}
+
+.bands-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stand > .bands {
+  overflow: visible;
+}
+
+/* The last one fills what's left of its row. */
+@media (min-width: 761px) {
+  .bands-3 > .band:last-of-type:nth-of-type(3n + 1) {
+    grid-column: span 3;
+  }
+
+  .bands-3 > .band:last-of-type:nth-of-type(3n + 2) {
+    grid-column: span 2;
+  }
+}
+
+.band {
+  min-width: 0;
   background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
-.stand-cols h3 {
+.band[hidden] {
+  display: none;
+}
+
+.band h3 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 12px;
-  font-size: 14.5px;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 20px;
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-size: 15px;
 }
 
-.stand-cols h3 .tile {
-  width: 28px;
-  height: 28px;
+.band h3 .icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
 }
 
-.stand-cols h3 .tile .icon {
-  width: 15px;
-  height: 15px;
+.band h3 .count {
+  background: var(--tone);
+  color: #fff;
 }
 
-.stand-cols ul {
-  display: grid;
-  gap: 10px;
+.band h3 small {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.band-edit {
+  margin: 0 -8px 0 auto;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: 600 13.5px/1.3 var(--sans);
+  cursor: pointer;
+}
+
+.band-edit:hover {
+  background: var(--tone);
+  color: #fff;
+}
+
+.bands ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.stand-cols li {
-  color: var(--text);
+.band li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px 11px;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+  font-weight: 550;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.stand-cols li.is-now {
-  font-weight: 650;
+.band > ul > li:first-child {
+  border-top: 0;
 }
 
-.stand-was {
+.band li small {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 8px;
+  gap: 1px 12px;
+  margin-top: 1px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 400;
 }
 
-.stand-was .chip {
+.band li .is-late {
+  font-weight: 650;
+}
+
+.band .owner {
+  gap: 6px;
+  color: inherit;
+  font-size: inherit;
+}
+
+.stand .band li .chip {
+  flex: none;
   padding: 1px 8px 2px;
   font-size: 12px;
 }
 
-.stand-was .was {
-  text-decoration: line-through;
-}
-
-.stand-cols p {
+.band > p {
   margin: 0;
+  padding: 12px 20px 14px;
+  font-size: 14.5px;
+  line-height: 1.55;
 }
 
-.stand-cols details ul {
-  margin-top: 10px;
+.band summary {
+  padding: 9px 20px 11px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+/* What's on the page, always in reach */
+.jump {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  margin: 0 -10px 16px;
+  padding: 10px;
+  background: var(--bg);
+}
+
+.jump > div {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgba(16, 30, 66, 0.08);
+  scrollbar-width: none;
+}
+
+.jump a {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.jump a:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.jump a[aria-current] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.jump .tile {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.jump .tile .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.jump a[aria-current] :is(.tile, .count) {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.jump ~ [id],
+.jump ~ :is(form, div) [id] {
+  scroll-margin-top: 80px;
 }
 
 .is-late {
   color: var(--err);
 }
 
-/* Rows to tick, read like a table until they're edited */
-.founds td {
-  vertical-align: top;
+/* One thing that was found: the tick, what it is, what happens to it, and a way in */
+.band li.found {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: start;
+  justify-content: stretch;
+  gap: 4px 16px;
+  padding-block: 13px;
+  transition: background 0.15s ease;
 }
 
-.table .col-pick {
-  width: 52px;
-  padding-right: 0;
+.band li.found-change {
+  grid-template-columns: 18px minmax(0, 1.05fr) 196px minmax(0, 1.15fr) 62px;
 }
 
-.col-pick label {
-  display: block;
-  margin: -13px -6px -13px -20px;
-  padding: 15px 6px 13px 20px;
+.band li.found.is-kept {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.band li.found-change.is-kept {
+  grid-template-columns: minmax(0, 1.05fr) 196px minmax(0, 1.15fr);
+}
+
+.band li.found:not(.is-kept):hover {
+  background: #f8fafd;
+}
+
+.found-tick {
+  margin: -13px -10px -13px -20px;
+  padding: 14px 10px 13px 20px;
   cursor: pointer;
 }
 
-.col-pick input {
+.found-tick input {
   display: block;
   width: 18px;
   height: 18px;
@@ -4135,16 +4315,163 @@ p.label {
   accent-color: #22703a;
 }
 
-.found:has(.col-pick input:not(:checked)) > td:not(.col-pick) {
+.found:has(.found-tick input:not(:checked)) > :not(.found-tick, .found-edit) {
   opacity: 0.45;
 }
 
-.found:has(.col-pick input:not(:checked)) {
-  --tone: #c5cedc;
+.found-main :is(strong, a:not(.found-before)) {
+  color: var(--text);
+  font-weight: 650;
 }
 
-.found:has(.col-pick input:not(:checked)) > td:focus-within {
-  opacity: 1;
+.found-main a:not(.found-before):hover {
+  color: var(--accent);
+}
+
+.found-main p,
+.found-note p {
+  margin: 1px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.found-note p {
+  margin: 0;
+}
+
+.found-main p:empty,
+.found-main small:empty,
+.found-note p:empty {
+  display: none;
+}
+
+.band li .found-main small {
+  align-items: center;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.band li .found-note small {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.found-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.found-move i,
+.shifts i {
+  color: var(--faint);
+  font-style: normal;
+}
+
+.found-due {
+  color: var(--text);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.found-edit {
+  grid-column: -2;
+  min-height: 30px;
+  margin-top: -4px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.found-before {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* Who said it. Opens the transcript there. */
+.quote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 13px/1.45 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.quote .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.quote:hover {
+  text-decoration: underline;
+}
+
+.said {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 3px solid #1f9e90;
+  border-radius: 0 var(--radius-tag) var(--radius-tag) 0;
+  background: #eef7f6;
+}
+
+.said blockquote {
+  margin: 0 0 6px;
+  line-height: 1.55;
+}
+
+.said blockquote::before {
+  content: "“";
+}
+
+.said blockquote::after {
+  content: "”";
+}
+
+/* A date only matters when it's moving, and a warning only when it applies. */
+.panel:has(option[value="moved"]):not(:has(option[value="moved"]:checked)) .only-moved,
+.panel:not(:has(option[value="dropped"]:checked)) .only-dropped,
+.panel:not(:has(option[value="in_progress"]:checked)) .only-started {
+  display: none;
+}
+
+/* What was said before, and what's said now */
+.shifts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 13px 20px;
+  color: var(--text-2);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.shifts li + li {
+  border-top: 1px solid var(--line);
+}
+
+.shifts small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shifts strong {
+  color: var(--text);
+  font-weight: 650;
 }
 
 .table .is-team {
@@ -4157,146 +4484,6 @@ p.label {
 
 .table tr:is(.is-team, .is-client) > td:first-child {
   box-shadow: inset 4px 0 0 var(--tone);
-}
-
-.found .col-main {
-  line-height: 1.45;
-}
-
-.found .col-main > strong {
-  display: block;
-  font-weight: 650;
-}
-
-.col-type {
-  width: 118px;
-  color: var(--text-2);
-  font-size: 13.5px;
-}
-
-.col-was {
-  width: 21%;
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.col-now {
-  width: 31%;
-}
-
-.col-set {
-  width: 172px;
-}
-
-.founds :is(select, input[type="date"]) {
-  width: auto;
-  min-height: 34px;
-  padding-block: 4px;
-  font-size: 13.5px;
-}
-
-.col-set :is(select, input[type="date"]) {
-  width: 100%;
-}
-
-.cell-edit:is(input, textarea) {
-  display: block;
-  width: calc(100% + 18px);
-  min-height: 0;
-  margin: 0 -9px;
-  padding: 2px 8px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.45;
-  resize: none;
-  field-sizing: content;
-}
-
-.cell-edit.cell-title {
-  color: var(--text);
-  font-size: 14.5px;
-  font-weight: 650;
-}
-
-.cell-edit:hover {
-  border-color: var(--line-2);
-  background: var(--surface);
-}
-
-.cell-edit:focus {
-  border-color: var(--accent);
-  background: var(--surface);
-}
-
-.col-now .cell-edit {
-  margin-top: 5px;
-}
-
-.cell-note {
-  margin: 5px 0 0;
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.cell-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 16px;
-}
-
-.found .item-edit {
-  margin-top: 6px;
-}
-
-.table td a.found-before {
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* Who said it, and where. Opens the transcript there. */
-.quote {
-  display: block;
-  max-width: 100%;
-  margin: 4px 0 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: 400 13px/1.45 var(--sans);
-  text-align: left;
-  cursor: pointer;
-}
-
-.quote > span {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.quote b {
-  margin-right: 3px;
-  color: var(--accent);
-  font-weight: 550;
-}
-
-.quote:hover {
-  color: var(--text);
-}
-
-.quote:hover b {
-  text-decoration: underline;
-}
-
-/* A date only matters when it's moving. */
-.found-change:not(:has(option[value="moved"]:checked)) input[type="date"] {
-  display: none;
 }
 
 .row-line {
@@ -4318,23 +4505,6 @@ p.label {
   font-size: 13.5px;
 }
 
-.shifts td {
-  width: 50%;
-  vertical-align: top;
-}
-
-.shifts td strong {
-  font-weight: 650;
-}
-
-.found-lists {
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-}
-
-.found-lists textarea {
-  field-sizing: content;
-}
-
 .recap-card {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
@@ -4346,20 +4516,6 @@ p.label {
   margin: 0;
   line-height: 1.6;
   white-space: pre-line;
-}
-
-.lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lines li {
-  padding: 12px 20px;
-}
-
-.lines li + li {
-  border-top: 1px solid var(--line);
 }
 
 /* Always in reach while the tables are checked */
@@ -4488,11 +4644,26 @@ p.label {
   grid-template-columns: 2fr 1fr 1fr;
 }
 
-@media (max-width: 1000px) {
-  .stand-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 900px) {
+  .jump {
+    top: 93px;
   }
 
+  .jump a {
+    padding: 0 12px;
+  }
+
+  .jump .tile {
+    display: none;
+  }
+
+  .jump ~ [id],
+  .jump ~ :is(form, div) [id] {
+    scroll-margin-top: 172px;
+  }
+}
+
+@media (max-width: 1000px) {
   .stand-lead ul {
     columns: 1;
   }
@@ -4502,57 +4673,32 @@ p.label {
   }
 }
 
-/* On a phone each row is a card: the tick, then the rest under it. */
+/* On a phone each row is a card: the tick and what it is, then the rest under it. */
 @media (max-width: 760px) {
-  .founds,
-  .founds tbody {
-    display: block;
+  .band li.found:not(.is-kept) {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
   }
 
-  .founds thead {
-    display: none;
-  }
-
-  .founds tr {
-    display: grid;
-    grid-template-columns: 46px minmax(0, 1fr);
-    gap: 6px 0;
-    padding: 14px 16px 14px 0;
-    border-top: 1px solid var(--line);
-    box-shadow: inset 4px 0 0 var(--tone);
-  }
-
-  .founds tr:first-child {
-    border-top: 0;
-  }
-
-  .founds td,
-  .table.founds td:is(:first-child, :last-child) {
-    grid-column: 2;
-    width: auto;
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .table.founds td.col-pick {
-    grid-row: 1 / span 5;
-    grid-column: 1;
-    padding-left: 18px;
-  }
-
-  .founds tr:not(:has(.col-pick)) {
+  .band li.found.is-kept {
     grid-template-columns: minmax(0, 1fr);
-    padding-left: 18px;
   }
 
-  .founds tr:not(:has(.col-pick)) td {
-    grid-column: 1;
+  .found:not(.is-kept) > :is(.found-move, .found-note, .found-due) {
+    grid-column: 2 / -1;
   }
 
-  .col-was::before {
-    content: "Before: ";
-    color: var(--muted);
+  .found:not(.is-kept) > .found-edit {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .shifts li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .shifts i {
+    display: none;
   }
 
   .check-bar {
@@ -4561,10 +4707,29 @@ p.label {
   }
 }
 
-@media (max-width: 520px) {
-  .stand-cols {
+@media (max-width: 760px) {
+  .bands-3,
+  .stand-plan .stages {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
   }
+
+  .stand-plan .stages > li,
+  .stand-plan .stages > li:is(:first-child, :last-child) {
+    margin: 0;
+    border-radius: 6px;
+    clip-path: none;
+  }
+
+  .stand-plan .stages > li > span {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+  }
+}
+
+@media (max-width: 520px) {
 
   .tier-edit .row {
     grid-template-columns: 1fr 1fr;

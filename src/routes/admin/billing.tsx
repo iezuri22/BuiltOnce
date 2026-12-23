@@ -152,8 +152,8 @@ billingRoutes.get("/", async (c) => {
         items={[
           { label: `Collected in ${year}`, value: formatMoney(collected), href: "/admin/billing?tab=payments", icon: "invoice", tone: "green" },
           { label: "Waiting to be paid", value: formatMoney(open), sub: overdue ? <span class="is-late">{formatMoney(overdue)} overdue</span> : "None overdue", href: "/admin/billing", icon: "billing", tone: overdue ? "red" : "blue" },
-          { label: "Scheduled", value: formatMoney(later), sub: "Billed as phases start", href: "/admin/billing", icon: "calendar", tone: "violet" },
-          { label: "Care plans each month", value: formatMoney(monthly), sub: monthly ? `${n} active, ${formatMoney(monthly * 12)} a year` : "None active", href: "/admin/billing?tab=maintenance", icon: "care", tone: "teal" },
+          { label: "Scheduled", value: formatMoney(later), sub: "Not billed yet", href: "/admin/billing", icon: "calendar", tone: "violet" },
+          { label: "Care plans each month", value: formatMoney(monthly), sub: monthly ? `${n} active` : "None active", href: "/admin/billing?tab=maintenance", icon: "care", tone: "teal" },
         ]}
       />
       {!stripeConfigured(c.env) && (

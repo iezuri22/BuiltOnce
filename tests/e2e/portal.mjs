@@ -451,6 +451,12 @@ try {
     await send(admin, form.getByRole("button", { name: "Find requirements and next steps" }));
   };
   const found = (words) => admin.locator(".found").filter({ has: admin.locator(`input[value*="${words}"], strong:text("${words}"), a:text("${words}")`) });
+  /** The side panel where a row is edited. */
+  const editor = async (row) => admin.locator(`#edit-${await row.getAttribute("data-row")}`);
+  const opens = async (row) => {
+    await row.getByRole("button", { name: /^Edit/ }).click();
+    return editor(row);
+  };
   const FIRST = `WEBVTT
 
 1
@@ -497,16 +503,31 @@ Dana Reed: We'd still like a birthday card for every child.
 Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting times yesterday.`;
   await paste("Second check-in", day(0), SECOND);
   const stands = await admin.locator(".stand").innerText();
-  check((await admin.locator("h2", { hasText: "Where the project stands" }).isVisible()) && /Done since/.test(stands) && /Schedule/.test(stands) && /Risks/.test(stands) && /Send the insurance list\s*Dana Reed\s*[A-Z][a-z]+ \d+\s*Done/.test(stands), "the next meeting opens with where the project stands");
-  check((await found("Send the insurance list").locator("select").inputValue()) === "done" && /I sent it on Monday/.test(await found("Send the insurance list").innerText()), "a late to-do they've done is ticked off, with the words that show it");
-  check((await found("Pick a day for training").locator("select").inputValue()) === "moved" && (await found("Pick a day for training").locator("input[type=date]").inputValue()) === day(9), "one with a new date moves");
-  check((await found("Text reminders").locator("select").inputValue()) === "ready", "a finished requirement is ready for them to try");
-  check((await found("Which days are you open?").locator("textarea").inputValue()) === "Monday to Friday, and every other Saturday.", "an open question has its answer");
-  check((await found("Send a price for the waiting times").locator("select").inputValue()) === "done", "what we said we'd do last time is ticked off too");
+  check((await admin.locator("h2", { hasText: "Where the project stands" }).isVisible()) && /Done[^]*Still to do[^]*Risks/.test(stands), "the next meeting opens with where the project stands");
+  const column = (name) => admin.locator(".stand .band", { has: admin.locator("h3", { hasText: name }) });
+  check(/Send the insurance list/.test(await column("Done").innerText()) && !/Send the insurance list/.test(await column("Still to do").innerText()), "what the meeting finished is under done, and off what's left");
+  check(/Pick a day for training\s*Dana Reed\s*Due [A-Z][a-z]+ \d+\s*was [A-Z][a-z]+ \d+/.test(await column("Still to do").innerText()), "what's left has its new date, with the old one beside it");
+  await admin.locator(".jump a", { hasText: "Updates" }).click();
+  await admin.waitForFunction(() => /Updates/.test(document.querySelector(".jump [aria-current]").textContent));
+  check((await admin.evaluate(() => Math.round(document.querySelector(".jump").getBoundingClientRect().top))) === 0 && (await admin.evaluate(() => document.getElementById("updates").getBoundingClientRect().top >= document.querySelector(".jump").getBoundingClientRect().bottom)), "the bar stays at the top and takes you to each part");
+  check((await (await editor(found("Send the insurance list"))).locator("select").inputValue()) === "done" && /I sent it on Monday/.test(await found("Send the insurance list").innerText()), "a late to-do they've done is ticked off, with the words that show it");
+  check((await (await editor(found("Pick a day for training"))).locator("select").inputValue()) === "moved" && (await (await editor(found("Pick a day for training"))).locator("input[type=date]").inputValue()) === day(9) && (await admin.locator("[data-group=blue]", { has: found("Pick a day for training") }).count()) === 1, "one with a new date moves");
+  check((await (await editor(found("Text reminders"))).locator("select").inputValue()) === "ready", "a finished requirement is ready for them to try");
+  check((await (await editor(found("Which days are you open?"))).locator("textarea").inputValue()) === "Monday to Friday, and every other Saturday.", "an open question has its answer");
+  check((await (await editor(found("Send a price for the waiting times"))).locator("select").inputValue()) === "done", "what we said we'd do last time is ticked off too");
   const leftOut = found("irthday card");
   check((await leftOut.getByText(/Left out on/).isVisible()) && !(await leftOut.locator("input[type=checkbox]").isChecked()), "something left out last time says so, and isn't ticked");
   await shot(admin, "11-meeting");
-  await found("Which days are you open?").locator("textarea").fill("Weekdays, and every other Saturday.");
+  const answer = await opens(found("Which days are you open?"));
+  await answer.locator("textarea").fill("Weekdays, and every other Saturday.");
+  await answer.getByRole("button", { name: "Apply" }).click();
+  check(!(await answer.isVisible()) && /Weekdays, and every other Saturday/.test(await found("Which days are you open?").innerText()), "each row is edited in a panel at the side, and says what the panel says");
+  const reminders = await opens(found("Text reminders"));
+  await reminders.locator("select").selectOption("done");
+  const nowDone = await admin.locator("[data-group=green]", { has: found("Text reminders") }).count();
+  await reminders.locator("select").selectOption("ready");
+  await reminders.getByRole("button", { name: "Apply" }).click();
+  check(nowDone === 1 && (await admin.locator("[data-group=teal]", { has: found("Text reminders") }).count()) === 1, "and sits under what happens to it, as soon as that's changed");
   await admin.locator("textarea[name=recap]").fill("The text reminders are ready to try.");
   await admin.locator("input[name=share_recap]").check();
   await send(admin, admin.getByRole("button", { name: "Add to the project" }));

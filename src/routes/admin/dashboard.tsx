@@ -304,7 +304,7 @@ dashboardRoutes.get("/", async (c) => {
             tone: od.n ? "red" : "blue",
           },
           { label: "Care plans each month", value: formatMoney(mr.v), sub: `${mr.n} active`, href: "/admin/billing?tab=maintenance", icon: "care", tone: "teal" },
-          { label: "Quotes out", value: formatMoney(q.v), sub: `${q.n} waiting for a yes`, href: "/admin/projects?status=proposal", icon: "proposal", tone: "violet" },
+          { label: "Quotes out", value: formatMoney(q.v), sub: `${q.n} waiting`, href: "/admin/projects?status=proposal", icon: "proposal", tone: "violet" },
         ]}
       />
 

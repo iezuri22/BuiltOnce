@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ChangeSchema, type ProjectState, SLIP, ShiftSchema, StandingSchema, alike, cameUp, changesQuick, checkChanges, words } from "./compare";
+import { type Change, ChangeSchema, type ProjectState, SLIP, ShiftSchema, type Standing, StandingSchema, alike, cameUp, changesQuick, checkChanges, words } from "./compare";
 import {
   type Feature,
   PRIORITIES,
@@ -13,7 +13,7 @@ import {
   withIds,
 } from "./requirements";
 import { NEXT_STEPS, type Transcript, type Turn, findDate, findQuote, isDay } from "./transcript";
-import { clampText, sayDates } from "./util";
+import { addDays, clampText, sayDates } from "./util";
 
 /** What a meeting adds to a project and changes on it: found in its transcript, checked by the team, then added. */
 
@@ -385,4 +385,72 @@ export function readMeetingQuick(ctx: MeetingContext): Found {
   found.features = found.features.slice(0, 20);
   found.changes = changesQuick(transcript, met, ctx.state.items, (t) => !t.speaker || isOurs(t.speaker));
   return checkFound(found, ctx);
+}
+
+/* ---------------- Where the project is once the meeting is taken in ---------------- */
+
+export interface After {
+  /** Each phase with its new end, and the old one when it moved. */
+  phases: { name: string; state: "done" | "now" | "next"; end: string; was: string | null }[];
+  finish: string | null;
+  /** Days the finish moved: more is later. */
+  moved: number;
+  /** Days the phase that's under way is past its end. */
+  late: number;
+  done: { title: string; how: string; side?: Owner }[];
+  open: { title: string; side: Owner; due_on: string | null; was: string | null; isNew: boolean }[];
+  questions: number;
+  risks: { title: string; isNew: boolean }[];
+}
+
+const daysApart = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+const HOW: Partial<Record<Change["kind"], string>> = { requirement: "Requirement", question: "Question answered", risk: "No longer a risk" };
+
+/** Everything in the place it belongs once this meeting counts: what it finished under done, what it closed off the risks. Before it's added, only what's ticked to begin with. */
+export function afterMeeting(s: Standing, found: Found, added: boolean): After {
+  const changes = found.changes.filter((x) => added || x.sure);
+  const of = (kind: Change["kind"], title: string) => changes.find((x) => x.kind === kind && x.title === title);
+  const steps = found.steps.filter((x) => added || !x.before?.left);
+
+  // A new end for one phase moves every phase after it.
+  let shift = 0;
+  const phases = (s.schedule?.phases ?? []).map((x) => {
+    const change = of("phase", x.name);
+    const status = change && change.to !== "moved" ? change.to : x.status;
+    let end = addDays(x.end, status === "done" ? 0 : shift);
+    if (change?.to === "moved" && change.due_on) {
+      shift += daysApart(end, change.due_on);
+      end = change.due_on;
+    }
+    return { name: x.name, state: status === "done" ? ("done" as const) : status === "in_progress" ? ("now" as const) : ("next" as const), end, was: end === x.end ? null : x.end };
+  });
+  const finish = phases.at(-1)?.end ?? null;
+  const current = phases.find((x) => x.state !== "done");
+
+  const finished = changes.filter((x) => (x.kind === "task" || x.kind === "ours" || x.kind === "requirement" ? x.to === "done" : x.to === "answered" || x.to === "closed"));
+  const done: After["done"] = finished.map((x) => ({ title: x.title, how: HOW[x.kind] ?? "", side: x.kind === "task" ? "client" : x.kind === "ours" ? "team" : undefined }));
+  // Phases have their own row above.
+  for (const title of s.done) if (!phases.some((x) => title === `${x.name} phase`) && !done.some((d) => alike(d.title, title))) done.push({ title, how: "" });
+
+  const open: After["open"] = [
+    ...s.open.flatMap((t) => {
+      const change = of(t.who === "team" ? "ours" : "task", t.title);
+      if (change?.to === "done") return [];
+      const due = change?.to === "moved" ? change.due_on : t.due_on;
+      return [{ title: t.title, side: t.who, due_on: due, was: due === t.due_on ? null : t.due_on, isNew: false }];
+    }),
+    ...steps.map((x) => ({ title: x.title, side: x.owner, due_on: x.due_on, was: null, isNew: true })),
+  ].sort((a, b) => (a.due_on ?? "9").localeCompare(b.due_on ?? "9"));
+
+  const kept = s.risks.filter((r) => !of("risk", r));
+  return {
+    phases,
+    finish,
+    moved: s.schedule && finish ? daysApart(s.schedule.end, finish) : 0,
+    late: current && current.end < s.on ? daysApart(current.end, s.on) : 0,
+    done,
+    open,
+    questions: Math.max(0, s.questions - changes.filter((x) => x.kind === "question").length) + found.questions.length,
+    risks: [...found.risks.filter((r) => !kept.some((k) => alike(k, r))).map((title) => ({ title, isNew: true })), ...kept.map((title) => ({ title, isNew: false }))],
+  };
 }
