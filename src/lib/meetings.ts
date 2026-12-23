@@ -33,6 +33,8 @@ export const FoundSchema = z.object({
   recap: z.string().default(""),
   /** What the client was told afterwards, once it's added. */
   followup: z.string().default(""),
+  /** The note it was posted to their portal as. */
+  posted: z.string().default(""),
   /** How it compares with where the project stood. Only the team sees it. */
   comparison: z.string().default(""),
   standing: StandingSchema.nullable().default(null),
@@ -463,6 +465,8 @@ export function afterMeeting(s: Standing, found: Found, added: boolean): After {
 
 /* ---------------- Telling the client ---------------- */
 
+const SAYS = { done: "Done", ready: "Ready for you to try", decided: "Decided", schedule: "Schedule", changing: "What's changing", theirs: "What we need from you" } as const;
+
 /**
  * What the client is told afterwards, from what's ticked: what's finished, decided and changing, and what they need to
  * do. Risks and limits are never in it, and our own list only when it's asked for.
@@ -478,25 +482,25 @@ export function followUp(found: Found, opts: { ours?: boolean } = {}): string {
   const theirs = now ? now.open.filter((x) => x.side === "client") : steps("client");
   const ours = opts.ours ? [...of("ours").filter((x) => x.to === "moved"), ...steps("team")] : [];
   const parts: [string, string[]][] = [
-    ["Done", [...of("task", ...(opts.ours ? (["ours"] as const) : []), "requirement").filter((x) => x.to === "done").map((x) => x.title), ...of("phase").filter((x) => x.to === "done").map((x) => `${x.title} phase`)]],
-    ["Ready for you to try", reqs("ready")],
-    ["Decided", of("question").map((x) => `${x.title.replace(/[\s:]+$/, "")} ${x.note}`.trim())],
+    [SAYS.done, [...of("task", ...(opts.ours ? (["ours"] as const) : []), "requirement").filter((x) => x.to === "done").map((x) => x.title), ...of("phase").filter((x) => x.to === "done").map((x) => `${x.title} phase`)]],
+    [SAYS.ready, reqs("ready")],
+    [SAYS.decided, of("question").map((x) => `${x.title.replace(/[\s:]+$/, "")} ${x.note}`.trim())],
     [
-      "Schedule",
+      SAYS.schedule,
       [
         ...of("phase").filter((x) => x.to === "in_progress").map((x) => `${x.title} has started`),
         ...(now?.phases ?? []).flatMap((x) => (x.was && x.state !== "done" ? [`${x.name} now finishes ${shortDate(x.end)} (was ${shortDate(x.was)})`] : [])),
       ],
     ],
     [
-      "What's changing",
+      SAYS.changing,
       [
         ...found.features.map((f) => `${f.match ? "More detail" : "Added"}: ${f.title}`),
         ...reqs("building").map((x) => `Being built: ${x}`),
         ...reqs("dropped").map((x) => `Taken out: ${x}`),
       ],
     ],
-    ["What we need from you", theirs.map(by)],
+    [SAYS.theirs, theirs.map(by)],
     ["Questions for you", found.questions],
     ["What we're doing next", ours.map(by)],
   ];
@@ -504,6 +508,41 @@ export function followUp(found: Found, opts: { ours?: boolean } = {}): string {
     .filter(([, lines]) => lines.length)
     .map(([title, lines]) => `${title}:\n${lines.map((l) => `- ${l.replace(/\s*\n\s*/g, " ")}`).join("\n")}`)
     .join("\n\n");
+}
+
+export interface Told {
+  group: "done" | "changed" | "theirs";
+  title: string;
+  /** "Answered", "Now Jan 20", "Added". Empty for what's finished. */
+  move: string;
+  note: string;
+}
+
+/** What a follow-up says happened, read back from under the headings it's written with. Anything someone typed in their own way is left alone. */
+export function readFollowUp(text: string): Told[] {
+  return messageParts(text).flatMap(({ title: under, lines }) =>
+    lines.flatMap((line): Told[] => {
+      const told = (group: Told["group"], title = line, move = "", note = ""): Told[] => [{ group, title, move, note }];
+      if (under === SAYS.done) return told("done");
+      if (under === SAYS.ready) return told("done", line, "Ready to try");
+      if (under === SAYS.theirs) return told("theirs");
+      if (under === SAYS.decided) {
+        const [, asked, answer] = /^(.+?\?)\s+(.+)$/.exec(line) ?? [];
+        return asked ? told("changed", asked, "Answered", answer) : told("changed", line, "Decided");
+      }
+      if (under === SAYS.schedule) {
+        const [, phase, day, was] = /^(.+) now finishes (.+?)(?: \(was (.+)\))?$/.exec(line) ?? [];
+        if (phase) return told("changed", phase, `Now ${day}`, was && `Was ${was}`);
+        const [, begun] = /^(.+) has started$/.exec(line) ?? [];
+        return begun ? told("changed", begun, "Started") : told("changed", line, "Schedule");
+      }
+      if (under === SAYS.changing) {
+        const [, how, what] = /^(More detail|Added|Being built|Taken out): (.+)$/.exec(line) ?? [];
+        return what ? told("changed", what, how) : told("changed", line, "Changed");
+      }
+      return [];
+    }),
+  );
 }
 
 /** A message in its parts, to lay out: a heading with a line for each thing under it, or plain words. */

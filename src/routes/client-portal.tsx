@@ -1274,7 +1274,10 @@ clientPortalRoutes.get("/projects/:id", async (c) => {
           )}
           {activity.length > 0 && (
             <section class="app-card">
-              <h2>History</h2>
+              <div class="card-head">
+                <h2>History</h2>
+                <a href={`/portal/projects/${project.id}/timeline`}>Timeline</a>
+              </div>
               <History items={activity} org={org} />
             </section>
           )}

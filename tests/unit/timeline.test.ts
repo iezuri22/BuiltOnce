@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type Happening, type PhaseInfo, type Timeline, type TimelineMeeting, byPhase, byWeek, phaseOn, span } from "../../src/lib/timeline";
+import { type Happening, type PhaseInfo, type Timeline, type TimelineMeeting, byPhase, byWeek, daysLater, phaseOn, span } from "../../src/lib/timeline";
 
 const TODAY = "2026-12-23"; // a Wednesday
 const phase = (name: string, status: string, start: string | null, end: string | null): PhaseInfo => ({ id: name.toLowerCase(), name, status, about: "", includes: [], start, end, invoice: null });
-const meeting = (id: string, on: string): TimelineMeeting => ({ id, title: id, kind: "meeting", on, waiting: false, lead: "", steps: [], risks: [], text: "" });
-const did = (title: string, on: string, group: Happening["group"] = "done"): Happening => ({ on, group, title, look: title, what: "", move: "", note: "", quote: "", meeting: null });
+const meeting = (id: string, on: string): TimelineMeeting => ({ id, title: id, kind: "meeting", on, waiting: false, lead: "", steps: [], risks: [], text: "", shared: false });
+const did = (title: string, on: string, group: Happening["group"] = "done"): Happening => ({ on, group, title, look: title, what: "", move: "", note: "", days: 0, quote: "", meeting: null });
 const PHASES = [phase("Discovery", "done", "2026-11-16", "2026-11-22"), phase("Build", "in_progress", "2026-11-23", "2026-12-20"), phase("Launch", "planned", "2026-12-21", "2027-01-08")];
-const t = (over: Partial<Timeline> = {}): Timeline => ({ base: "/admin/projects/p", meetings: [], happened: [], phases: PHASES, ...over });
+const t = (over: Partial<Timeline> = {}): Timeline => ({ base: "/admin/projects/p", meetings: [], happened: [], late: [], updates: [], phases: PHASES, ...over });
 
 describe("a project's timeline", () => {
   it("puts each day in a phase, and keeps a late one open", () => {
@@ -39,6 +39,25 @@ describe("a project's timeline", () => {
       ["Launch", [], []],
     ]);
     expect(byPhase(t({ phases: [phase("Build", "planned", null, null)] }))).toEqual([]);
+  });
+
+  it("puts what's late in the week and the phase it is now, and gives a week its update", () => {
+    const late = [{ ...did("Send the logo", "2026-12-18", "done"), group: "late" as const, days: 5 }];
+    const updates = [{ id: "u", on: "2026-12-11", health: "delayed" as const, summary: "Sign-in took longer than planned." }];
+    const weeks = byWeek(t({ late, updates }), TODAY);
+    expect(weeks.map((x) => [x.title, x.late.length, x.update?.health, x.quiet])).toEqual([
+      ["This week", 1, undefined, 0],
+      ["Last week", 0, undefined, 1],
+      ["Dec 7 to 13", 0, "delayed", 0],
+    ]);
+    const steps = byPhase(t({ late, happened: [{ ...did("Discovery phase", "2026-11-24"), days: 2 }] }), TODAY);
+    // Discovery finished two days after its date, and the build is three past its own.
+    expect(steps.map((x) => [x.title, x.late.length, x.days])).toEqual([["Discovery", 0, 2], ["Build", 1, 3], ["Launch", 0, 0]]);
+    expect(steps.flatMap((x) => x.done)).toEqual([]);
+  });
+
+  it("counts how far a date moved", () => {
+    expect([daysLater("by Dec 18", "Dec 28"), daysLater("Was Jan 8", "Now Jan 20"), daysLater("Dec 28", "Jan 4"), daysLater("Jan 4", "Dec 28"), daysLater("", "Jan 4")]).toEqual([10, 12, 7, -7, 0]);
   });
 
   it("says a stretch of days in as few words as it can", () => {

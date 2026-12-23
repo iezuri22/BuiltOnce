@@ -7,7 +7,8 @@ The public side is the portfolio, services and published case studies. To start 
 1. **Requirements.** Paste meeting notes, call transcripts or email threads. Claude turns them into a brief: goals, must/should/could features, users, integrations, constraints, risks and open questions.
    - **Meeting transcripts** can be pasted, or opened as .vtt, .srt, .docx, .txt or .md, on the project or from **Add a meeting** on the dashboard. Zoom, Teams, Google Meet and plain notes all work.
    - Each one is read against the whole project: where the schedule, to-dos, requirements, risks and open questions stand, what's been finished since the last meeting, and every earlier transcript. The page to check opens with where the project will stand once the meeting is added: the schedule, then what's done, what's left and the risks (`afterMeeting` in `src/lib/meetings.ts`). Pressing a row opens its photos and files, the answer, who said it and a link to its own page (`src/lib/details.ts`). Under that are next steps by owner, updates grouped by what happens (what it said before, beside what it says now), requirements and the rest of the brief. A bar with each part stays at the top. Untick what isn't right, and press **Edit** to change a row in a side panel, where lists have a line for each item. The page ends with a **follow-up for the client**, written from what's ticked, to copy into an email or post in their portal (`followUp`). Pressing the name under a row opens the transcript at their words; otherwise it stays out of the way. Nothing changes until you press **Add to the project**.
-   - The project's **Timeline** tab has every meeting with what was finished, decided or moved, by week or by phase (`src/lib/timeline.ts`). Something finished between meetings goes under the day it was ticked off. Pressing a phase in the schedule, there or on a meeting, opens its dates, what's in it, why it moved and its invoice.
+   - The project's **Timeline** tab has every meeting with what was finished, decided or moved, by week or by phase (`src/lib/timeline.ts`). Something finished between meetings goes under the day it was ticked off. Each week opens with its update and whether it was on track, at risk or delayed; anything finished after its date, or moved, says by how many days; and what's still open past its date is under this week. Pressing a phase's name, there or in the schedule on a meeting, opens its dates, what's in it, why it moved and its invoice.
+   - The client has a **Timeline** of their own in the portal (`clientTimeline`), and every row goes to its page. A meeting is on it once you post its follow-up, when you add it or later from the meeting's page, with what the follow-up says and nothing else; **Take it down** makes it private again. The rest is what's in their portal already: finished phases, requirements, to-dos and requests, posted updates, and what they approved. Their own late to-dos are at the top. Both timelines are drawn by `src/views/timeline-list.tsx`: one line for each thing, the first five shown.
    - Clients see their own to-dos and anything you share. The transcript, our next steps, budget and risks stay in admin; our next steps go in the follow-up only if you tick **Include our next steps**.
    - Without `ANTHROPIC_API_KEY` the same page works from keywords, which misses more.
 2. **Plan and timeline.** Claude drafts phases with hours. Each phase is priced at hours × your rate, rounded to $50, and laid out on a week-by-week timeline. Everything stays editable.
@@ -93,6 +94,12 @@ npm run dev
 ```
 
 Open http://localhost:8787. Sign in at http://localhost:8787/admin.
+
+For a project with something in it, load the sample: six weeks of a made-up crew app, some of it late. The top of the file says how to take it out again.
+
+```bash
+npx wrangler d1 execute builtonce --local --file tests/sample/harbor.sql
+```
 
 To try Claude drafting locally, add `ANTHROPIC_API_KEY` to `.dev.vars`. To try card payments, add a Stripe **test** key (`sk_test_...`).
 

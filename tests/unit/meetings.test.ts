@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Change, type Item, type ProjectState, about, cameUp, changeBrief, checkChanges } from "../../src/lib/compare";
-import { type Found, FoundSchema, addToRequirements, afterMeeting, checkFound, followUp, messageParts, parseFound, readMeetingQuick } from "../../src/lib/meetings";
+import { type Found, FoundSchema, addToRequirements, afterMeeting, checkFound, followUp, messageParts, parseFound, readFollowUp, readMeetingQuick } from "../../src/lib/meetings";
 import { emptyRequirements, findIntegrations, newFeature } from "../../src/lib/requirements";
 import { pairShifts } from "../../src/views/meeting";
 import { findDate, findQuote, keepText, readTranscript } from "../../src/lib/transcript";
@@ -354,6 +354,33 @@ describe("showing what a meeting changed", () => {
       expect(ours).toMatch(/Done:\n- Send the cost codes\n- Fix the photo order/);
       expect(ours).toMatch(/What we're doing next:\n- Price the report, by Dec 23$/);
       expect(told + ours).not.toMatch(/may slip|Old phones|Payroll/);
+    });
+
+    it("reads a follow-up back into what happened, for the client's timeline", () => {
+      const sent = followUp(
+        {
+          ...found,
+          standing,
+          changes: [...found.changes, change("phase", "Build", "moved", "2027-01-04"), change("requirement", "Timesheets", "ready"), { ...change("question", "Which days are you open?", "answered"), note: "Weekdays" }],
+          features: [{ match: "", title: "Friday report", detail: "", priority: "should", description: "", done: [], quote: "", before: null }],
+        },
+        { ours: true },
+      );
+      const happened = readFollowUp(`Good to talk today.\n\n${sent}\n\nBudget:\n- Up to $9,500`);
+      expect(happened.map((x) => [x.group, x.title, x.move, x.note])).toEqual([
+        ["done", "Send the cost codes", "", ""],
+        ["done", "Fix the photo order", "", ""],
+        ["done", "Timesheets", "Ready to try", ""],
+        ["changed", "Who approves hours?", "Decided", ""],
+        ["changed", "Which days are you open?", "Answered", "Weekdays"],
+        ["changed", "Build", "Now Jan 4", "Was Dec 28"],
+        ["changed", "Launch", "Now Jan 15", "Was Jan 8"],
+        ["changed", "Friday report", "Added", ""],
+        ["theirs", "Pick two foremen, by Dec 28", "", ""],
+      ]);
+      // Reworded by hand, it still says something.
+      expect(readFollowUp("Schedule:\n- Launch has started\n- We open in spring\n\nWhat's changing:\n- The logo").map((x) => [x.title, x.move])).toEqual([["Launch", "Started"], ["We open in spring", "Schedule"], ["The logo", "Changed"]]);
+      expect(readFollowUp("Thanks for your time.")).toEqual([]);
     });
 
     it("says so when something we're waiting for is late", () => {

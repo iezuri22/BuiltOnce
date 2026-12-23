@@ -1938,6 +1938,67 @@ details[open] > summary .gantt-dates::after {
   text-decoration: underline;
 }
 
+/* Above the timeline. The list itself is in timeline.css. */
+.tl-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.tl-top h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.tl-top p {
+  color: var(--muted);
+}
+
+.tl-by {
+  display: flex;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 8px;
+  background: #e6ebf4;
+}
+
+.tl-by a {
+  padding: 7px 14px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tl-by a:hover {
+  color: var(--text);
+}
+
+.tl-by a[aria-current] {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(10 22 51 / 0.16);
+}
+
+.tl-by a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+@media (max-width: 680px) {
+  .tl-by {
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .tl-by a {
+    flex: 1;
+    text-align: center;
+  }
+}
+
 /* Requirements: what it is on the left, what's agreed on the right. */
 .spec {
   padding-bottom: 6px;

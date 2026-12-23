@@ -13,11 +13,11 @@ import { BUILD_STATUSES, isBuildStatus, listTasks, listTeamTasks, saveTask, save
 import { PRIORITIES, type Priority, parseStoredRequirements } from "../../lib/requirements";
 import { getPhases, getProject, logActivity, setPhaseStatus, touchProject } from "../../lib/services";
 import { projectState } from "../../lib/standing";
-import { projectTimeline } from "../../lib/timeline";
+import { projectTimeline, recapTitle } from "../../lib/timeline";
 import { MAX_TRANSCRIPT, type Transcript, isDay, keepText, readTranscript } from "../../lib/transcript";
 import type { Note, ProjectWithClient } from "../../lib/types";
 import { dayOf, formatDate, lines, nowIso, randomId, shortDate, todayIso } from "../../lib/util";
-import { type Upload, readUploads, saveFiles, saveRequirements, shareRequirements } from "../../lib/workspace";
+import { type Upload, readUploads, saveFiles, saveRequirements, shareNote, shareRequirements } from "../../lib/workspace";
 import { AdminLayout, Badge, Empty, Section, back } from "../../views/admin-layout";
 import { AttachField, Clip } from "../../views/files";
 import { Brief, Changes, Features, FollowUp, JumpBar, LISTS, Message, Shifts, StandingBoard, Steps, TranscriptPanel, pairShifts } from "../../views/meeting";
@@ -157,6 +157,9 @@ export async function readMeeting(c: Context<AppEnv>, p: ProjectWithClient, note
     if (!(err instanceof AIError)) throw err;
     found = { ...readMeetingQuick(ctx), problem: err.message.replace(/[\s.]*$/, ".") };
   }
+  // Reading it again doesn't lose track of what was posted before.
+  const was = await db.prepare("SELECT found_json FROM notes WHERE id = ?").bind(note.id).first<Pick<Note, "found_json">>();
+  found.posted = parseFound(was?.found_json)?.posted ?? "";
   await db.prepare("UPDATE notes SET found_json = ?, applied_at = NULL WHERE id = ? AND project_id = ?").bind(JSON.stringify(found), note.id, p.id).run();
 }
 
@@ -274,7 +277,7 @@ function Check({ p, note, found, transcript, audience, bills }: { p: ProjectWith
       <FollowUp text={followUp(ticked(found))}>
         {audience.users.length > 0 && (
           <label class="check">
-            <input type="checkbox" name="share_recap" value="1" /> Post it in their portal
+            <input type="checkbox" name="share_recap" value="1" /> Post it in their portal and timeline
           </label>
         )}
         <label class="check">
@@ -366,6 +369,7 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
   const newer = near!.find((n) => n.day! > day);
   const [users, details, timeline] = await Promise.all([listClientUsers(db, p.client_id), found?.standing ? projectDetails(db, p) : null, found?.standing ? projectTimeline(db, p) : null]);
   const audience: Audience = { users, clientId: p.client_id, canEmail: emailConfigured(c.env) };
+  const posted = found?.posted ? await db.prepare("SELECT shared_at FROM notes WHERE id = ? AND project_id = ?").bind(found.posted, p.id).first<Pick<Note, "shared_at">>() : null;
   const url = meetingUrl(p.id, note.id);
   const ai = aiConfigured(c.env);
   const title = note.title || KINDS[note.kind as keyof typeof KINDS] || "Note";
@@ -436,7 +440,25 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
       {found && <Parts found={found} told={checking || Boolean(found.followup || found.recap)} />}
       {found?.standing && <StandingBoard s={found.standing} found={found} added={!checking} client={p.client_name} details={details!} transcript={transcript} timeline={timeline!} />}
       {found && !checking && <Added p={p} found={found} transcript={transcript} client={p.client_name} />}
-      {found && !checking && (found.followup || found.recap) && <FollowUp text={found.followup || found.recap} edit={false} />}
+      {found && !checking && (found.followup || found.recap) && (
+        <FollowUp text={found.followup || found.recap} edit={false} note={posted?.shared_at ? `In their portal and timeline since ${shortDate(posted.shared_at)}` : "Only you can see this"}>
+          {posted?.shared_at ? (
+            <form method="post" action={`${url}/post`} data-confirm="Take it out of their portal and timeline?">
+              <button class="linklike" type="submit">
+                Take it down
+              </button>
+            </form>
+          ) : (
+            <form method="post" action={`${url}/post`} class="letter-post">
+              <input type="hidden" name="share" value="1" />
+              <button class="btn btn-small" type="submit">
+                Post it in their portal and timeline
+              </button>
+              <NotifyField {...audience} />
+            </form>
+          )}
+        </FollowUp>
+      )}
       {checking && <Check p={p} note={note} found={found} transcript={transcript} audience={audience} bills={new Set(drafts!.map((x) => x.phase_id!))} />}
       <TranscriptPanel transcript={transcript} />
     </AdminLayout>,
@@ -449,6 +471,40 @@ meetingRoutes.post("/:id/meetings/:noteId/read", async (c) => {
   if (!p || !note) return c.notFound();
   await readMeeting(c, p, note);
   return c.redirect(meetingUrl(p.id, note.id), 303);
+});
+
+/** Puts the follow-up in the client's portal and timeline, or brings back the one that was there. Its note's id. */
+async function postFollowUp(db: D1Database, p: ProjectWithClient, note: Note, found: Found, words: string): Promise<string> {
+  if (found.posted) {
+    const again = await db.prepare("UPDATE notes SET body = ?, shared_at = ? WHERE id = ? AND project_id = ?").bind(words, nowIso(), found.posted, p.id).run();
+    if (again.meta.changes) return found.posted;
+  }
+  const id = randomId();
+  await db
+    .prepare("INSERT INTO notes (id, project_id, kind, title, body, met_on, shared_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(id, p.id, note.kind === "call" ? "call" : "meeting", recapTitle(note.title || `${KINDS[note.kind as keyof typeof KINDS] ?? "Meeting"}, ${shortDate(note.met_on ?? note.created_at)}`), words, note.met_on, nowIso())
+    .run();
+  return id;
+}
+
+meetingRoutes.post("/:id/meetings/:noteId/post", async (c) => {
+  const db = c.env.DB;
+  const p = await getProject(db, c.req.param("id"));
+  const note = p && (await getNote(db, p.id, c.req.param("noteId")));
+  const found = note && parseFound(note.found_json);
+  const words = found && (found.followup || found.recap);
+  if (!p || !note || !words || !note.applied_at) return c.notFound();
+  const url = `${meetingUrl(p.id, note.id)}#followup`;
+  const form = await c.req.parseBody();
+  if (form.share !== "1") {
+    if (found.posted) await shareNote(db, p.id, found.posted, false);
+    return back(c, url, "The follow-up is private again.");
+  }
+  const posted = await postFollowUp(db, p, note, found, words);
+  await db.prepare("UPDATE notes SET found_json = ? WHERE id = ?").bind(JSON.stringify({ ...found, posted }), note.id).run();
+  await touchProject(db, p.id);
+  const emailed = form.notify ? await emailClient(c, p, `${p.name}: from our ${note.kind === "call" ? "call" : "meeting"}`, words, `/portal/projects/${p.id}/requirements?note=${posted}#note-${posted}`) : 0;
+  return back(c, url, `The follow-up is in their portal and timeline.${told(emailed)}`);
 });
 
 /* ---------------- Adding it ---------------- */
@@ -579,17 +635,13 @@ meetingRoutes.post("/:id/meetings/:noteId/add", async (c) => {
   for (const s of picks.steps) await (s.owner === "client" ? saveTask : saveTeamTask)(db, p.id, null, { title: s.title, detail: s.detail || null, due_on: s.due_on });
   const share = form.share === "1" && Boolean(req.features.length || req.summary);
   if (share) await shareRequirements(db, p.id, true);
-  if (sharesRecap)
-    await db
-      .prepare("INSERT INTO notes (id, project_id, kind, title, body, met_on, shared_at) VALUES (?, ?, 'meeting', ?, ?, ?, ?)")
-      .bind(randomId(), p.id, `Recap: ${note.title || `${KINDS[note.kind as keyof typeof KINDS] ?? "Meeting"}, ${shortDate(note.met_on ?? note.created_at)}`}`.slice(0, 200), followup, note.met_on, nowIso())
-      .run();
+  const posted = sharesRecap ? await postFollowUp(db, p, note, found, followup) : found.posted;
 
   const theirs = picks.steps.filter((s) => s.owner === "client");
   const counts = { features: added, changed, client: theirs.length, team: picks.steps.length - theirs.length, questions: merged.req.questions.length - (now?.questions.length ?? 0), updates: picks.changes.length };
   const ids = new Map(req.features.map((f) => [f.title.toLowerCase(), f.id]));
   const left = [...found.features.filter((f, i) => !f.match && form[`f${i}`] !== "1"), ...found.steps.filter((_, i) => form[`s${i}`] !== "1")].map((x) => x.title);
-  const record: Found = { ...found, ...picks, left, followup, features: picks.features.map((f) => ({ ...f, isNew: !f.match, match: f.match || (ids.get(f.title.toLowerCase()) ?? "") })) };
+  const record: Found = { ...found, ...picks, left, followup, posted, features: picks.features.map((f) => ({ ...f, isNew: !f.match, match: f.match || (ids.get(f.title.toLowerCase()) ?? "") })) };
   await db.prepare("UPDATE notes SET found_json = ? WHERE id = ?").bind(JSON.stringify(record), note.id).run();
 
   const parts = [
@@ -616,5 +668,5 @@ meetingRoutes.post("/:id/meetings/:noteId/add", async (c) => {
     const path = `/portal/projects/${p.id}${theirs.length ? "/todo" : "/requirements"}`;
     emailed = await emailClient(c, p, `${p.name}: from our ${note.kind === "call" ? "call" : "meeting"}`, body.filter(Boolean).join("\n\n"), path);
   }
-  return back(c, url, `Added${parts.length ? `: ${names(parts)}` : ""}.${share ? " The client sees the new requirements." : ""}${sharesRecap ? " The recap is shared." : ""}${told(emailed)}`);
+  return back(c, url, `Added${parts.length ? `: ${names(parts)}` : ""}.${share ? " The client sees the new requirements." : ""}${sharesRecap ? " The follow-up is in their portal and timeline." : ""}${told(emailed)}`);
 });

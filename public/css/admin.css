@@ -4477,80 +4477,8 @@ p.label {
   gap: 6px 12px;
 }
 
-/* A project's timeline: a card to each week or phase, always with the same three columns */
 .sect-actions .filters {
   margin: 0;
-}
-
-.timeline-plan {
-  margin-bottom: 16px;
-}
-
-.timeline-plan .stand-plan {
-  padding: 16px 20px;
-  border-bottom: 0;
-}
-
-.period {
-  margin-bottom: 16px;
-  scroll-margin-top: 20px;
-}
-
-.period > header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 13px 20px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.period > .bands {
-  border-top: 1px solid var(--line);
-}
-
-.period > header h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 16.5px;
-}
-
-.period.is-quiet {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--line-2);
-  box-shadow: none;
-}
-
-.period.is-quiet > header h3 {
-  color: var(--text-2);
-  font-size: 15px;
-}
-
-@media (min-width: 761px) and (max-width: 1080px) {
-  .period .bands-3 {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .period .bands-3 > .band:last-of-type {
-    grid-column: 1 / -1;
-  }
-}
-
-/* One line is enough here; pressing the row says the rest. */
-.period .opens small > .clip {
-  -webkit-line-clamp: 1;
-}
-
-.period .opens small.clip {
-  display: -webkit-box;
-  margin-top: 4px;
-  -webkit-line-clamp: 3;
-}
-
-.period:target {
-  border-color: var(--accent);
 }
 
 .asking {
@@ -4996,6 +4924,13 @@ p.label {
 .letter .sheet-foot {
   justify-content: flex-start;
   gap: 10px 26px;
+}
+
+.letter-post {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
 }
 
 /* Always in reach while the tables are checked */

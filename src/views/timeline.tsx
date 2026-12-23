@@ -1,11 +1,14 @@
 import type { Details } from "../lib/details";
 import { OWNERS } from "../lib/meetings";
 import type { After } from "../lib/meetings";
-import { type Happening, type Period, type PhaseInfo, type Timeline, type TimelineMeeting, byPhase, byWeek, span } from "../lib/timeline";
+import { alike } from "../lib/compare";
+import { type Happening, type Period, type PhaseInfo, type Timeline, type TimelineMeeting, byPhase, byWeek } from "../lib/timeline";
 import { addDays, formatDate, formatMoney, shortDate, todayIso } from "../lib/util";
-import { Badge, Panel, Section, type Tone } from "./admin-layout";
-import { type About, AboutPanel, Column, Entry, daysLate, many } from "./board";
+import { Badge, Panel, Section } from "./admin-layout";
+import { type About, AboutPanel, daysLate, many, opens } from "./board";
+import { byWhom, changeNote, flagOf, stretch } from "./client-timeline";
 import { Icon } from "./portal-ui";
+import { type Line, type Stretch, TimelineList } from "./timeline-list";
 
 /** The schedule as arrows that open, and a project's meetings and finished work laid out by week or by phase. */
 
@@ -36,6 +39,14 @@ export function PhaseTrack({ phases, id }: { phases: TrackPhase[]; id: string })
       ))}
     </ol>
   );
+}
+
+/** When it was due and when it was done, or how a date moved. */
+function datesOf(x: Happening): About["dates"] {
+  if (!x.due) return undefined;
+  if (x.group === "changed") return x.days ? [["Was", shortDate(addDays(x.due, -x.days))], ["Now", shortDate(x.due), moved(x.days)]] : undefined;
+  const late = x.days ? `${many(x.days, "day")} late` : "";
+  return x.group === "late" ? [["Due", shortDate(x.due)], ["Still open", late]] : [["Due", shortDate(x.due)], ["Finished", shortDate(x.on), late || "on time"]];
 }
 
 /** What a phase covers, when, what moved it, and what has happened in it so far. */
@@ -157,49 +168,66 @@ function Titles({ title, items }: { title: string; items: [string, string][] }) 
 
 /* ---------------- The timeline ---------------- */
 
-const TONES: Record<string, Tone> = { Answered: "green", Added: "violet", "More detail": "violet", Updated: "violet", Changed: "violet", "Taken out": "red", "Risk closed": "green" };
+/** "12 days later", for a date that moved. */
+const moved = (days: number) => `${many(Math.abs(days), "day")} ${days > 0 ? "later" : "sooner"}`;
 
 export function TimelineTab({ t, details, by }: { t: Timeline; details: Details; by: "week" | "phase" }) {
   const today = todayIso();
   const planned = Boolean(t.phases[0]?.start);
   const phases = t.phases.map((x): TrackPhase => ({ name: x.name, state: x.status === "done" ? "done" : x.status === "in_progress" ? "now" : "next", end: x.end ?? "", was: null }));
   const abouts = new Map(
-    t.happened.map((x, i): [Happening, About] => [
-      x,
-      {
+    [...t.happened, ...t.late].map((x, i): [Happening, About] => {
+      // One finished between meetings, or still open, may have been agreed in one.
+      const from = x.meeting ?? (x.due ? t.meetings.filter((m) => !m.waiting && m.steps.some((s) => alike(s.title, x.title))).at(-1) : undefined);
+      const about: About = {
         id: `did-${i}`,
         title: x.title,
         kind: x.what,
-        when: shortDate(x.on),
+        when: x.group === "late" ? "Late" : shortDate(x.on),
         answer: x.note,
+        dates: datesOf(x),
         quote: x.quote,
-        where: x.meeting ? { href: `${t.base}/meetings/${x.meeting.id}`, label: `${x.meeting.title}, ${shortDate(x.meeting.on)}` } : undefined,
+        where: from ? { href: `${t.base}/meetings/${from.id}`, label: `${from.title}, ${shortDate(from.on)}` } : undefined,
         detail: details.of(x.look),
-      },
-    ]),
+      };
+      return [x, about];
+    }),
   );
   const now = phases.find((x) => x.state !== "done");
   const late = planned && now && now.end < today ? daysLate(now.end, today) : 0;
-  const nothing = !t.meetings.length && !t.happened.length;
-  const periods = by === "phase" ? byPhase(t) : byWeek(t, today);
-  /** A finished phase opens the same panel as its arrow. */
-  const entry = (x: Happening) => {
+  const ends = !planned ? "" : !now ? "All phases done" : late ? `${now.name} is ${many(late, "day")} late` : `Finishes ${shortDate(phases.at(-1)!.end)}`;
+  const counts = t.meetings.length || t.happened.length ? `${many(t.meetings.length, "meeting")}, ${t.happened.filter((x) => x.group === "done").length} finished${t.late.length ? `, ${t.late.length} late` : ""}` : "";
+
+  const lineOf = (x: Happening): Line => {
     const phase = x.what === "Schedule" && planned ? t.phases.findIndex((y) => x.title === `${y.name} phase` || x.title === y.name) : -1;
-    const small =
-      x.group === "changed" ? (
-        x.note && <span class="clip">{x.note}</span>
-      ) : (
-        <>
-          <span>{x.what}</span>
-          <span>{shortDate(x.on)}</span>
-        </>
-      );
-    return <Entry x={phase < 0 ? abouts.get(x)! : { id: `step-${phase}`, title: x.title, kind: "", about: x.title, detail: null }} small={small} chip={x.group === "changed" ? [TONES[x.move] ?? "blue", x.move] : undefined} />;
+    const about = abouts.get(x)!;
+    return {
+      kind: x.group,
+      title: x.title,
+      note: x.group === "late" ? `${x.what === "Our next step" ? "Ours" : "Waiting on the client"}, due ${shortDate(x.on)}` : x.group === "changed" ? changeNote(x.move, x.days ? "" : x.note) : /^(Ready|Mockup)/.test(x.what) ? x.what : byWhom(x.what),
+      on: x.group === "late" ? null : x.on,
+      flag: flagOf(x),
+      // A finished phase opens the same panel as its name.
+      opens: phase >= 0 ? `step-${phase}` : opens(about) ? about.id : undefined,
+      minor: x.what === "Weekly update" || /^(Added|More detail|Updated)$/.test(x.move),
+    };
   };
+  const steps = (by === "phase" ? byPhase(t) : byWeek(t, today)).map((x): Stretch => ({
+    ...stretch(x, today),
+    opens: x.phase ? `step-${t.phases.findIndex((y) => y.id === x.phase!.id)}` : undefined,
+    word: x.update?.summary,
+    href: x.update ? `${t.base}?tab=updates#update-${x.update.id}` : undefined,
+    lines: [
+      ...x.late.map(lineOf),
+      ...x.meetings.map((m): Line => ({ kind: "met", title: m.title, note: m.lead, on: m.on, flag: m.waiting ? ["blue", "To check"] : undefined, opens: `met-${m.id}` })),
+      ...[...x.done, ...x.changed].map(lineOf),
+    ],
+    none: x.phase ? (x.from <= today ? "Nothing recorded" : "") : x.to >= today ? "Nothing yet" : "No meetings, and nothing finished",
+  }));
   return (
     <Section
       title="Timeline"
-      note={nothing ? undefined : `${many(t.meetings.length, "meeting")}, ${t.happened.filter((x) => x.group === "done").length} finished`}
+      note={[counts, ends].filter(Boolean).join(". ") || undefined}
       actions={
         <nav class="filters" aria-label="Show it by">
           {(["week", "phase"] as const).map((x) => (
@@ -210,18 +238,7 @@ export function TimelineTab({ t, details, by }: { t: Timeline; details: Details;
         </nav>
       }
     >
-      {planned && (
-        <div class="sheet stand timeline-plan">
-          <div class="stand-plan">
-            <h3>
-              Schedule
-              <span class={`chip t-${late ? "red" : "green"}`}>{!now ? "All phases done" : late ? `${now.name} is ${many(late, "day")} late` : `Finishes ${shortDate(phases.at(-1)!.end)}`}</span>
-            </h3>
-            <PhaseTrack phases={phases} id="step" />
-          </div>
-        </div>
-      )}
-      {nothing && !planned ? (
+      {!counts && !planned ? (
         <div class="empty">
           <p>Meetings and finished work show here, week by week.</p>
           <a class="btn btn-small" href={`/admin/meetings/new?project=${t.base.split("/").at(-1)}`}>
@@ -236,7 +253,7 @@ export function TimelineTab({ t, details, by }: { t: Timeline; details: Details;
           </a>
         </div>
       ) : (
-        periods.map((x) => <PeriodCard x={x} t={t} today={today} entry={entry} />)
+        <TimelineList steps={steps} />
       )}
       {planned && <PhasePanels id="step" phases={phases} starts={t.phases[0]!.start!} timeline={t} />}
       {t.meetings.map((m) => (
@@ -246,64 +263,6 @@ export function TimelineTab({ t, details, by }: { t: Timeline; details: Details;
         <AboutPanel x={x} />
       ))}
     </Section>
-  );
-}
-
-function PeriodCard({ x, t, today, entry }: { x: Period; t: Timeline; today: string; entry: (x: Happening) => any }) {
-  /** "3 finished, 8 changes, 2 next steps" */
-  const came = (m: TimelineMeeting) => {
-    const of = (group: Happening["group"]) => t.happened.filter((d) => d.meeting?.id === m.id && d.group === group).length;
-    return m.waiting ? "" : [of("done") && `${of("done")} finished`, of("changed") && many(of("changed"), "change"), m.steps.length && many(m.steps.length, "next step")].filter(Boolean).join(", ");
-  };
-  const empty = !x.meetings.length && !x.done.length && !x.changed.length;
-  const state = x.phase && (x.phase.status === "done" ? (["green", "Done"] as const) : x.phase.status === "in_progress" ? (["teal", "Under way"] as const) : (["grey", "Up next"] as const));
-  const none = (words: string) => (x.meetings.some((m) => m.waiting) ? "Shows once the meeting is checked." : words);
-  const dates = !x.from ? `Up to ${shortDate(x.to)}` : span(x.from, x.to);
-  return (
-    <section class={`sheet period${empty ? " is-quiet" : ""}`} id={x.id}>
-      <header>
-        <h3>{x.title}</h3>
-        {dates !== x.title && <span>{dates}</span>}
-        {state && <span class={`chip t-${state[0]}`}>{state[1]}</span>}
-        {x.phases.length > 0 && !empty && <span class="chip t-navy">{x.phases.join(", ")}</span>}
-        {empty && <span class="period-none">{x.phase ? x.from <= today && "Nothing recorded" : x.to >= today ? "Nothing yet" : "No meetings, and nothing finished"}</span>}
-      </header>
-      {!empty && (
-        <div class="bands bands-3">
-          <Column
-            title="Meetings"
-            icon="messages"
-            tone="blue"
-            empty="No meetings."
-            items={x.meetings.map((m) => (
-              <li class="opens">
-                <button type="button" popovertarget={`met-${m.id}`}>
-                  <span>
-                    {m.title}
-                    <small>
-                      <span>{shortDate(m.on)}</span>
-                      <span>{came(m)}</span>
-                    </small>
-                    {m.lead && <small class="clip">{m.lead}</small>}
-                  </span>
-                  {m.waiting && <span class="chip t-plum">To check</span>}
-                  <Icon name="next" />
-                </button>
-              </li>
-            ))}
-          />
-          <Column title="Finished" icon="check" tone="green" empty={none("Nothing finished.")} items={x.done.map(entry)} show={5} />
-          <Column
-            title="Decided and changed"
-            icon="update"
-            tone="violet"
-            empty={none("No changes.")}
-            items={x.changed.map(entry)}
-            show={4}
-          />
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -326,7 +285,15 @@ function MeetingPanel({ m, t }: { m: TimelineMeeting; t: Timeline }) {
           </section>
         )}
         <footer>
-          {m.waiting && <p class="muted">What it found counts once it's been checked and added.</p>}
+          <p class="muted">
+            {m.waiting
+              ? "What it found counts once it's been checked and added."
+              : m.shared
+                ? "In the client's timeline too, with what its follow-up says."
+                : m.text
+                  ? "The client can't see this one."
+                  : "Not in the client's timeline. Post its follow-up to add it."}
+          </p>
           {m.text ? (
             <form method="post" action={`${url}/read`} data-busy="Reading it…">
               <button class="btn" type="submit">
@@ -334,7 +301,7 @@ function MeetingPanel({ m, t }: { m: TimelineMeeting; t: Timeline }) {
               </button>
             </form>
           ) : (
-            <a class={m.waiting ? "btn" : "btn btn-ghost"} href={url}>
+            <a class={m.waiting ? "btn" : "btn btn-ghost"} href={m.waiting || m.shared ? url : `${url}#followup`}>
               {m.waiting ? "Check what was found" : "Open the meeting"}
             </a>
           )}

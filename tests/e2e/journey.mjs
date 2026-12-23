@@ -740,6 +740,14 @@ try {
   check((await docRow("Invoice").locator(".pill", { hasText: "Paid" }).count()) === 2, "both paid invoices show Paid");
   check(await docRow("Care plan").locator(".pill", { hasText: "Active" }).isVisible(), "project shows the active care plan");
   check((await pub.locator(".app-card .gantt-row").count()) === 4, "project shows the timeline");
+  await pub.goto(portalProjectUrl + "/timeline?by=phase");
+  const stepsShown = await pub.locator(".tl-step").allTextContents();
+  check(stepsShown.length >= 4 && /Done|Under way/.test(stepsShown.join()) && /Up next/.test(stepsShown.at(-1)) && /Proposal \S+[^]*Approved/.test(stepsShown.join("\n")), "the client's timeline goes phase by phase, with the proposal they approved");
+  await pub.getByRole("link", { name: "By week" }).click();
+  await pub.waitForURL(/\/timeline$/);
+  check(/This week/.test(await pub.locator(".tl").innerText()), "and week by week");
+  await shot(pub, "08c-client-timeline");
+  await pub.goto(portalProjectUrl);
   check(!(await pub.locator("form[action$='/requests']").isVisible()), "the request form stays folded away until it's wanted");
   await pub.click(".app-head a:has-text('New request')");
   check(await pub.locator("form[action$='/requests'] input[name=title]").evaluate((el) => el === document.activeElement), "New request opens the form, ready to type");
@@ -1381,9 +1389,9 @@ try {
   check(/should: Weekly report/.test(after) && /could: Client invoice portal/.test(after) && /must: Text reminders/.test(after), "the brief has the new requirement and keeps the rest");
   check(/up to \$9,500/.test(await admin.locator("textarea[name=constraints]").inputValue()) && !/Spanish translations/.test(await admin.locator("textarea[name=questions]").inputValue()), "the budget and the open questions are up to date");
   await admin.goto(projectUrl + "?tab=timeline&by=phase");
-  const track = admin.locator(".stages-track button");
+  const track = admin.locator(".tl-step h3 button");
   const phasePanel = admin.locator(".panel:popover-open");
-  check((await track.count()) >= 2 && (await admin.locator(".period").count()) >= (await track.count()) && (await admin.locator(".period", { hasText: "Month one review" }).count()) === 1, "the timeline goes phase by phase, with each meeting under one");
+  check((await track.count()) >= 2 && (await admin.locator(".tl-step", { hasText: "Month one review" }).count()) === 1, "the timeline goes phase by phase, with each meeting under one");
   await track.first().click();
   const phaseReads = await phasePanel.innerText();
   check(/Starts\s*[A-Z][a-z]+ \d+[^]*Finish/.test(phaseReads) && /What's in it/.test(phaseReads) && /Invoice\s*[A-Z]/.test(phaseReads) && (await phasePanel.getByRole("link", { name: "Open the plan" }).isVisible()), "pressing a phase opens its dates, what's in it and its invoice");

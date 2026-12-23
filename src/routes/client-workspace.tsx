@@ -78,6 +78,7 @@ const TABS: [path: string, label: string][] = [
   ["", "Overview"],
   ["/todo", "To do"],
   ["/updates", "Updates"],
+  ["/timeline", "Timeline"],
   ["/requirements", "Requirements"],
   ["/mockups", "Mockups"],
   ["/messages", "Messages"],

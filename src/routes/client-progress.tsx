@@ -15,14 +15,16 @@ import {
   markUpdatesSeen,
   setTaskDone,
 } from "../lib/progress";
+import { clientTimeline } from "../lib/timeline";
 import { addDays, dayOf, linkify, lines, renderMarkdown, todayIso } from "../lib/util";
 import { type ProjectMessage, clientRoom, deleteOwnFile, isImage, libraryHref, projectLibrary, projectMessages, readUploads, saveFiles, sendProjectMessage } from "../lib/workspace";
+import { ClientTimeline } from "../views/client-timeline";
 import { AttachField, Attachments, fileKind, fileSize, opensInTab } from "../views/files";
 import { ErrorAlert, Icon, Pill, type Tone, shortDate } from "../views/portal-ui";
 import { TodoRows, todoList } from "../views/portal-todo";
 import { CommentList, Comments, Page, type ProjectFrame, WRITE_ERRORS, loadFrame, readTopics, readWriting, tellOwner, withQuery, writeError } from "./client-workspace";
 
-/** More pages inside a project: what we need from the client, updates from the team, and every file in one place. */
+/** More pages inside a project: what we need from the client, updates from the team, its timeline, and every file in one place. */
 export const progressRoutes = new Hono<AppEnv>();
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -157,6 +159,19 @@ progressRoutes.get("/:id/updates", async (c) => {
           <p>Once work begins, you'll get one every week: what got done, what's next, and whether we're on track.</p>
         </section>
       )}
+    </Page>,
+  );
+});
+
+/* ---------------- Timeline ---------------- */
+
+progressRoutes.get("/:id/timeline", async (c) => {
+  const frame = await loadFrame(c);
+  if (!frame) return c.notFound();
+  const t = await clientTimeline(c.env.DB, frame.project, { billing: seesBilling(frame.user) });
+  return c.html(
+    <Page c={c} title="Timeline" frame={frame} tab="/timeline">
+      <ClientTimeline t={t} by={c.req.query("by") === "phase" ? "phase" : "week"} />
     </Page>,
   );
 });

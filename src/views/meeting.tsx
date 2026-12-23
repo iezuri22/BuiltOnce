@@ -674,12 +674,12 @@ export function Message({ text }: { text: string }) {
 }
 
 /** What to tell the client, ready to copy or post. It follows what's ticked until someone rewrites it. */
-export function FollowUp({ text, edit = true, children }: { text: string; edit?: boolean; children?: any }) {
+export function FollowUp({ text, edit = true, note = "Written from what's ticked", children }: { text: string; edit?: boolean; note?: string; children?: any }) {
   return (
     <Section
       title="Follow-up for the client"
       id="followup"
-      note={edit ? "Written from what's ticked" : undefined}
+      note={note}
       actions={
         <>
           {edit && (

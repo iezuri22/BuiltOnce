@@ -1,0 +1,295 @@
+/* A project's timeline, in the portal and in the admin: one plain list to each week or phase, along a line. */
+
+ol.tl {
+  --tl-line: #dbe2ed;
+  --tl-red: #b3261e;
+  --tl-green: #17695f;
+  --tl-blue: #1a4fc0;
+  margin: 0;
+  padding: 26px 28px 10px;
+  border: 1px solid var(--tl-line);
+  border-radius: 10px;
+  background: #fff;
+  list-style: none;
+}
+
+.tl :is(h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 28px;
+  padding: 0 0 34px 28px;
+  scroll-margin-top: 90px;
+}
+
+/* The line, and a dot on it for each week. */
+.tl-step::before {
+  position: absolute;
+  top: 12px;
+  bottom: -12px;
+  left: 5px;
+  width: 2px;
+  background: var(--tl-line);
+  content: "";
+}
+
+.tl-step:last-child::before {
+  display: none;
+}
+
+.tl-step:last-child {
+  padding-bottom: 18px;
+}
+
+.tl-step::after {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #8996ae;
+  box-shadow: 0 0 0 1px #fff;
+  content: "";
+}
+
+.tl-step.tl-now::after {
+  background: var(--brand);
+}
+
+.tl-step.tl-next::after {
+  border-color: #b4bfd1;
+  border-width: 2px;
+  background: #fff;
+}
+
+.tl-step h3 {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.tl-step h3 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tl-step h3 button:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tl-step > header p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.tl-step > header .tl-state {
+  font-weight: 600;
+}
+
+.tl .tl-red {
+  color: var(--tl-red);
+}
+
+.tl .tl-green {
+  color: var(--tl-green);
+}
+
+.tl .tl-blue {
+  color: var(--tl-blue);
+}
+
+.tl-word {
+  margin-bottom: 8px !important;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.tl-word a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tl-word a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* With no sentence above it, the first line sits level with the week. */
+.tl-step > div > ul:first-child {
+  margin-top: -5px;
+}
+
+.tl-none {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.tl-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  box-sizing: border-box;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: none;
+}
+
+button.tl-row {
+  cursor: pointer;
+}
+
+:is(a, button).tl-row:hover {
+  background: #f2f6fc;
+}
+
+.tl :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+
+.tl-row > i {
+  flex: none;
+  align-self: flex-start;
+  height: 22px;
+  color: #6c7a94;
+}
+
+.tl-row .icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  margin-top: 2.5px;
+}
+
+.tl-is-late > .tl-row > i {
+  color: var(--tl-red);
+}
+
+.tl-is-done > .tl-row > i {
+  color: #1b8a81;
+}
+
+.tl-is-met > .tl-row > i {
+  color: var(--tl-blue);
+}
+
+.tl-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-text strong {
+  font-weight: 550;
+}
+
+.tl-text span {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+.tl-when {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.tl-when b {
+  font-weight: 600;
+}
+
+.tl-when time {
+  min-width: 48px;
+  color: var(--muted);
+}
+
+.tl summary {
+  width: max-content;
+  padding: 7px 0 7px 29px;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tl summary::-webkit-details-marker {
+  display: none;
+}
+
+.tl summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tl details[open] summary {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  ol.tl {
+    padding: 20px 16px 4px;
+  }
+
+  .tl-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 0 0 28px 24px;
+  }
+
+  .tl-step > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+
+  .tl-text span {
+    display: block;
+    margin-left: 0;
+    font-size: 14px;
+  }
+
+  .tl-row {
+    gap: 10px;
+  }
+
+  .tl-when {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .tl summary {
+    padding-left: 27px;
+  }
+}
