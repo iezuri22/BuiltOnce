@@ -110,8 +110,9 @@ try {
   /* ---------- 1. Updates ---------- */
   step("Weekly updates");
   await admin.goto(BASE + "/admin");
-  check(await admin.locator("a", { hasText: "Update due: Harbor Dental — Booking" }).isVisible(), "a project that's gone a week without an update is on the dashboard");
-  check((await admin.getByText("Update due: Other Co").count()) === 0, "a newer one isn't");
+  const updateDue = admin.locator(".attention tr", { hasText: "Post an update" });
+  check(await updateDue.filter({ hasText: "Harbor Dental" }).isVisible(), "a project that's gone a week without an update is on the dashboard");
+  check((await updateDue.filter({ hasText: "Other Co" }).count()) === 0, "a newer one isn't");
   await tab("updates");
   const write = admin.locator("#add-update");
   await write.locator("[name=summary]").fill("The booking screens are done.");
@@ -121,7 +122,8 @@ try {
   await send(admin, write.getByRole("button", { name: "Save as draft" }));
   await dana.goto(BASE + PROJECT + "/updates");
   check((await flash("Saved as a draft")) && /No updates yet/.test(await text(dana)), "a draft stays private");
-  await send(admin, admin.locator(".item", { hasText: "The booking screens are done." }).getByRole("button", { name: "Post to the client" }));
+  await admin.locator(".item", { hasText: "The booking screens are done." }).getByRole("button", { name: "Finish and post" }).click();
+  await send(admin, admin.locator(".panel:popover-open").getByRole("button", { name: "Post to the client" }));
   check((await flash("Update posted")) && lastEmail("dana@example.com")?.text.includes(`${PROJECT}/updates`), "posting it emails the client a link");
   await dana.goto(BASE + "/portal");
   check(await dana.locator(".update", { hasText: "The booking screens are done." }).getByText("On track").isVisible(), "the newest update is on their home page, and says how it's going");
@@ -141,13 +143,14 @@ try {
   await tab("updates");
   check(await admin.locator(".item .thread-msg", { hasText: "It works on mine." }).isVisible(), "the team reads the comment beside the update");
   await admin.goto(BASE + "/admin");
-  check((await admin.getByText("Update due: Harbor").count()) === 0, "the reminder is gone");
+  check((await updateDue.filter({ hasText: "Harbor Dental" }).count()) === 0, "the reminder is gone");
 
   /* ---------- 2. To-dos ---------- */
   step("What the team needs from the client");
-  await tab("updates");
-  const askFor = async (title, due, detail = "") => {
-    const form = admin.locator("form[action$='/tasks']");
+  await tab("tasks");
+  const askFor = async (title, due, detail = "", side = "client") => {
+    await admin.locator(`button[popovertarget=add-${side}]`).first().click();
+    const form = admin.locator(`#add-${side} form`);
     await form.locator("[name=title]").fill(title);
     await form.locator("[name=due_on]").fill(due);
     await form.locator("[name=detail]").fill(detail);
@@ -169,14 +172,17 @@ try {
   await send(dana, task("Send your logo").getByRole("button", { name: "Mark as done" }));
   check(await dana.locator(".task-done", { hasText: "Send your logo" }).getByText("Dana Reed").isVisible(), "they send it, and it moves to Done with their name");
   await shot(dana, "02-todo");
-  await tab("updates");
-  const logo = admin.locator("#tasks .item", { hasText: "Send your logo" });
-  check((await logo.getByText("Done", { exact: true }).isVisible()) && (await logo.locator(".attached-images img").isVisible()), "the team sees that it's done, with the file");
-  await send(admin, logo.getByRole("button", { name: "Ask again" }));
+  await tab("tasks");
+  const logo = admin.locator("#tasks tr", { hasText: "Send your logo" });
+  check((await logo.getByText(/^Dana/).first().isVisible()) && (await logo.locator(".row-said").isVisible()), "the team sees who did it, and that they sent something");
+  await logo.locator(".row-open").click();
+  check(await admin.locator(".panel:popover-open .attached-images img").isVisible(), "opening it shows the file");
+  await admin.keyboard.press("Escape");
+  await send(admin, logo.getByRole("button", { name: "Put back" }));
   await dana.reload();
   check((await dana.locator(".task-done").count()) === 0 && (await task("Send your logo").isVisible()), "the team can ask again");
   const taskId = (await task("Choose who tests it").getAttribute("id")).slice(5);
-  await send(admin, admin.locator("#tasks .item", { hasText: "Choose who tests it" }).getByRole("button", { name: "Mark as done" }));
+  await send(admin, admin.locator("#tasks tr", { hasText: "Choose who tests it" }).getByRole("button", { name: "Done:" }));
   await dana.reload();
   await dana.locator(".task-done > summary").click();
   await send(dana, dana.locator(".task-done").getByRole("button", { name: "Not done yet" }));
@@ -283,7 +289,7 @@ try {
   check(await dana.locator(".shot-on .pin-done").isVisible(), "once it's changed, the client sees that it's done");
   await tab("mockups");
   const card = admin.locator(".item", { hasText: "Booking page" });
-  await card.locator(".item-edit summary").click();
+  await card.getByRole("button", { name: "Edit or add a version" }).click();
   await card.locator("input[type=file]").setInputFiles({ name: "three.png", mimeType: "image/png", buffer: await png(admin) });
   await send(admin, card.getByRole("button", { name: "Save" }));
   await dana.reload();
@@ -429,7 +435,7 @@ try {
 
   /* ---------- 11. Meetings ---------- */
   step("Meetings: read against the project, checked, then added");
-  await tab("updates");
+  await tab("tasks");
   await askFor("Send the insurance list", day(-3));
   await askFor("Pick a day for training", day(2));
   const asAdmin = async (path, form) => {
@@ -437,7 +443,7 @@ try {
     return fetch(BASE + path, { method: form ? "POST" : "GET", headers: { cookie, origin: BASE }, body: form && new URLSearchParams(form), redirect: "manual" });
   };
   const paste = async (title, met, body) => {
-    await tab("requirements");
+    await admin.goto(`${BASE}/admin/meetings/new?project=p1`);
     const form = admin.locator("#add-meeting");
     await form.locator("[name=body]").fill(body);
     await form.locator("[name=title]").fill(title);
@@ -467,7 +473,7 @@ Ifeanyi Ezurike: Okay. We'll send you a price for the waiting times on Thursday.
   check(/\/meetings\//.test(firstUrl) && (await found("aiting time").count()) >= 1 && !/-->|WEBVTT/.test(await text(admin)), "a caption file becomes a clean transcript with what was asked for");
   check(await admin.getByText("goes by keywords").isVisible(), "it says when Claude isn't the one reading");
   await admin.goto(BASE + "/admin");
-  check(await admin.locator("a", { hasText: "Check what was found: Check-in" }).isVisible(), "until it's checked, it waits on the dashboard");
+  check(await admin.locator(".attention tr", { hasText: "Check-in" }).getByText("Read and ready to check").isVisible(), "until it's checked, it waits on the dashboard");
   await dana.goto(BASE + PROJECT + "/todo");
   check(!/office photos/.test(await text(dana)), "and the client sees nothing of it");
   await admin.goto(firstUrl);
@@ -491,7 +497,7 @@ Dana Reed: We'd still like a birthday card for every child.
 Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting times yesterday.`;
   await paste("Second check-in", day(0), SECOND);
   const stands = await admin.locator(".stand").innerText();
-  check(/Where the project stands/.test(stands) && /Done since/.test(stands) && /Schedule/.test(stands) && /Risks/.test(stands) && /Send the insurance list\s*Client, was due/.test(stands), "the next meeting opens with where the project stands");
+  check((await admin.locator("h2", { hasText: "Where the project stands" }).isVisible()) && /Done since/.test(stands) && /Schedule/.test(stands) && /Risks/.test(stands) && /Send the insurance list\s*Dana Reed\s*[A-Z][a-z]+ \d+\s*Done/.test(stands), "the next meeting opens with where the project stands");
   check((await found("Send the insurance list").locator("select").inputValue()) === "done" && /I sent it on Monday/.test(await found("Send the insurance list").innerText()), "a late to-do they've done is ticked off, with the words that show it");
   check((await found("Pick a day for training").locator("select").inputValue()) === "moved" && (await found("Pick a day for training").locator("input[type=date]").inputValue()) === day(9), "one with a new date moves");
   check((await found("Text reminders").locator("select").inputValue()) === "ready", "a finished requirement is ready for them to try");
@@ -516,16 +522,41 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   check(/Recap: Second check-in/.test(notes) && !/Did you get a chance/.test(await dana.content()), "they read the recap, and the transcript stays private");
   await tab("requirements");
   check(!/Which days are you open/.test(await admin.locator("textarea[name=questions]").inputValue()), "an answered question comes off the open ones");
-  await tab("updates");
-  const mine = admin.locator("#ours .item", { hasText: "price for the waiting times" });
-  check(await mine.locator("button.tick[aria-label^='Put back']").isVisible(), "our finished step is crossed off");
-  await send(admin, mine.locator("button.tick"));
+  await tab("tasks");
+  const mine = admin.locator("#ours tr", { hasText: "price for the waiting times" });
+  check(await mine.locator("button.act[aria-label^='Put back']").isVisible(), "our finished step is crossed off");
+  await send(admin, mine.locator("button.act"));
   await admin.goto(BASE + "/admin");
-  await send(admin, admin.locator("#ours .item", { hasText: "price for the waiting times" }).locator("button.tick"));
-  check((await admin.locator("#ours .item", { hasText: "price for the waiting times" }).count()) === 0, "our steps can be ticked off from the dashboard");
+  const next = admin.locator("#next tr", { hasText: "price for the waiting times" });
+  await send(admin, next.locator("button.act"));
+  check((await next.count()) === 0, "our steps can be finished from the dashboard");
+
+  await admin.goto(BASE + "/admin/tasks");
+  await admin.locator("button[popovertarget=add-task]").first().click();
+  await admin.locator("#add-task select[name=project]").selectOption("p2");
+  await admin.locator("#add-task [name=title]").fill("Call Other Co about hosting");
+  await admin.locator("#add-task [name=due_on]").fill(day(-2));
+  await send(admin, admin.locator("#add-task button[type=submit]"));
+  const call = admin.locator("tr", { hasText: "Call Other Co about hosting" });
+  check((await call.getByText("2d late").isVisible()) && (await call.getByText("Our team").isVisible()), "a task can be added to any project from Tasks, and says how late it is");
+  await Promise.all([admin.waitForURL(/project=p1/), admin.locator("select[name=project]").first().selectOption("p1")]);
+  check((await call.count()) === 0 && (await admin.locator("tr", { hasText: "Pick a day for training" }).count()) === 1, "the list can be narrowed to one project");
+  await admin.goto(BASE + "/admin/tasks");
+  await call.locator(".row-open").click();
+  const opened = admin.locator(".panel:popover-open");
+  check((await opened.getByText("2d late").isVisible()) && (await opened.locator("[name=due_on]").inputValue()) === day(-2), "pressing a task opens it beside the list");
+  await shot(admin, "11-task-open");
+  await opened.locator("[name=title]").fill("Email Other Co about hosting");
+  await send(admin, opened.getByRole("button", { name: "Save" }));
+  await send(admin, admin.locator("tr", { hasText: "Email Other Co about hosting" }).getByRole("button", { name: "Done:" }));
+  check((await admin.locator("tr", { hasText: "Other Co about hosting" }).count()) === 0, "and changed and finished there");
+  await shot(admin, "11-tasks");
 
   await paste("An older call", day(-20), "Ifeanyi Ezurike: Hello.\nDana Reed: Hi. We need a map to each office.\nIfeanyi Ezurike: Okay.\nDana Reed: Thanks.");
   check(await admin.getByText("There's a newer meeting").isVisible(), "an older meeting pasted late says there's a newer one");
+  check(!(await admin.locator(".turns").isVisible()), "the transcript stays out of the way");
+  await found("ap to each office").locator(".quote").click();
+  check((await admin.locator(".turns .is-said").isVisible()) && /We need a map to each office/.test(await admin.locator(".turns .is-said").innerText()), "and pressing a quote opens it where that was said");
   await paste("Third check-in", day(0), "Ifeanyi Ezurike: Hello.\nDana Reed: Hi. We need a map to each office.\nIfeanyi Ezurike: Okay.\nDana Reed: Thanks.");
   check(await admin.getByText("hasn't been added yet").isVisible(), "and a new one says when an earlier one is still waiting");
 
@@ -551,7 +582,7 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   }
   check(!wide.length, `all of the portal fits a phone${wide.length ? `: ${wide}` : ""}`);
   const broken = [];
-  for (const path of ["", "?tab=updates", "?tab=requirements", "?tab=mockups", "?tab=files", "?tab=messages", `/mockup/${mockupId}`, `/mockup/${mockupId}?v=1`]) if ((await admin.goto(`${BASE}/admin/projects/p1${path}`)).status() !== 200) broken.push(path);
+  for (const path of ["", "?tab=tasks", "?tab=updates", "?tab=requirements", "?tab=mockups", "?tab=files", "?tab=messages", `/mockup/${mockupId}`, `/mockup/${mockupId}?v=1`]) if ((await admin.goto(`${BASE}/admin/projects/p1${path}`)).status() !== 200) broken.push(path);
   check(!broken.length, `every admin tab opens${broken.length ? `: ${broken}` : ""}`);
   check((await fetch(`${BASE}/admin/projects/p1/mockup/${mockupId}`, { redirect: "manual" })).status === 303, "admin pages need the admin sign-in");
   await tab("updates");

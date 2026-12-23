@@ -17,7 +17,7 @@ export interface SiteMeta {
   css?: string | string[];
 }
 
-const FONT_URL = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..800;1,400..800&display=swap";
+export const FONT_URL = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..800;1,400..800&display=swap";
 
 export function Head({ meta }: { meta: SiteMeta }) {
   const url = meta.siteUrl.replace(/\/$/, "") + meta.path;

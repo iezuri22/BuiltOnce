@@ -5,7 +5,7 @@ import { scheduleTimeline, type ScheduledPhase, type TimelinePhase } from "./pla
 import { extractRequirementsHeuristic, parseStoredRequirements, projectTypes, shortType, typeNames } from "./requirements";
 import { createProject, logActivity, touchProject } from "./services";
 import type { Invoice, MaintenancePlan, Note, Phase, ProjectWithClient, Quote } from "./types";
-import { clampText, formatMoney, nowIso, randomId, randomToken } from "./util";
+import { clampText, dayOf, formatMoney, nowIso, randomId, randomToken } from "./util";
 import { type ProjectWaiting, type StoredFile, type Upload, projectFiles, saveFiles, waitingByProject } from "./workspace";
 import { type ClientUser, seesBilling } from "./accounts";
 import { HEALTH, type Health } from "./progress";
@@ -182,7 +182,7 @@ export interface RoadSegment<T extends TimelinePhase> extends ScheduledPhase<T> 
 /** Phases laid end to end, with how far along each one is today. A phase under way never shows as finished until it's marked done. */
 export function roadmap<T extends TimelinePhase & { status: string }>(phases: T[], start: string, today: string): { segments: RoadSegment<T>[]; end: string; current: number } {
   const line = scheduleTimeline(phases, start);
-  const day = (iso: string) => Date.parse(iso.slice(0, 10) + "T00:00:00Z") / 86_400_000;
+  const day = (iso: string) => Date.parse(dayOf(iso) + "T00:00:00Z") / 86_400_000;
   const segments = line.phases.map((s): RoadSegment<T> => {
     const state = s.phase.status === "done" ? "done" : s.phase.status === "in_progress" ? "now" : "next";
     const gone = (day(today) - day(s.start) + 0.5) / (day(s.end) - day(s.start) + 1);

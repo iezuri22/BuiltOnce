@@ -4,7 +4,7 @@ import type { AppEnv } from "../env";
 import { type PortalUser, clientLabel, seesBilling } from "../lib/accounts";
 import { type ActivityItem, CLIENT_PROJECT_STATUS, type RoadSegment, portalNav, projectName } from "../lib/portal";
 import type { Phase } from "../lib/types";
-import { addDays, formatDate, shortDate, todayIso } from "../lib/util";
+import { addDays, dayOf, formatDate, formatMoment, shortDate } from "../lib/util";
 import { Head } from "./site";
 
 export { shortDate };
@@ -35,9 +35,16 @@ const ICONS = {
   build: "M12 3.5l8 4.5v8l-8 4.5L4 16V8zM4.2 8.1L12 12.5l7.8-4.4M12 12.5v8",
   upload: "M12 16V4.5M7 9l5-4.8L17 9M4.5 15.5v4h15v-4",
   attach: "M20 11.4l-8.3 8.3a5.2 5.2 0 0 1-7.4-7.4L12.9 3.7a3.5 3.5 0 0 1 4.9 4.9l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7",
+  megaphone: "M4 10v4.5h3.5L16 19V5.5L7.5 10zM19 9.5a4 4 0 0 1 0 5.5M8.5 14.8l1.2 4.7",
+  settings: "M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M15 9.8a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6zM9 18.8a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z",
+  calendar: "M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8",
+  flag: "M5.5 20.5v-16M5.5 5h12l-2.5 4 2.5 4h-12",
+  question: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.6c.2-1.5 1.2-2.3 2.5-2.3 1.4 0 2.4.9 2.4 2.1 0 1.8-2.4 1.9-2.4 3.7M12 16.3h.01",
+  alert: "M12 4l8.5 15.5h-17zM12 10v4.5M12 17h.01",
   next: "M9 5.5l6.5 6.5L9 18.5",
   back: "M15 5.5L8.5 12l6.5 6.5",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
   print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
 } as const;
@@ -62,14 +69,13 @@ export function initials(name: string): string {
   );
 }
 
-/** A moment. The server writes it in UTC; portal.js turns it into the reader's own time. */
+/** A moment. The server writes it in the business's time; portal.js turns it into the reader's own time. */
 export function When({ at }: { at: string }) {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return <>—</>;
-  const text = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
   return (
     <time datetime={d.toISOString()} data-local>
-      {text} UTC
+      {formatMoment(at, { timeZoneName: "short" })}
     </time>
   );
 }
@@ -273,7 +279,7 @@ export function Figures({ items }: { items: { label: string; value: string; note
 
 /* ---------------- Time ---------------- */
 
-const day = (iso: string) => Date.parse(iso.slice(0, 10) + "T00:00:00Z") / 86_400_000;
+const day = (iso: string) => Date.parse(dayOf(iso) + "T00:00:00Z") / 86_400_000;
 const pct = (n: number) => `${(Math.min(1, Math.max(0, n)) * 100).toFixed(2)}%`;
 
 /** A stretch of time to draw on: where any date falls across it, and dates to mark along the top. */

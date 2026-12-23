@@ -70,7 +70,7 @@ import {
 import { isProjectType, parseStoredRequirements } from "../lib/requirements";
 import { logActivity } from "../lib/services";
 import type { Phase, ProjectWithClient, QuoteSnapshot } from "../lib/types";
-import { addDays, formatMoney, isEmail, linkify, lines, nowIso, todayIso } from "../lib/util";
+import { addDays, formatMoney, formatWeekday, isEmail, linkify, lines, nowIso, todayIso } from "../lib/util";
 import { BillingLists, HoursUsed, billingTotals } from "../views/billing-lists";
 import { AttachField, Attachments } from "../views/files";
 import { MOTION_JS } from "../views/motion";
@@ -677,7 +677,7 @@ clientPortalRoutes.get("/", async (c) => {
   const planning = projects.every((p) => !isBuilt(p.status)) ? projects[0] : undefined;
   return c.html(
     <Page c={c} title="Overview">
-      <PageTop title="Overview" sub={new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date())}>
+      <PageTop title="Overview" sub={formatWeekday(todayIso())}>
         {projects.length > 0 && (
           <a class="btn btn-ghost" href="/portal/requests#new">
             New request

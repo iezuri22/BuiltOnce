@@ -13,11 +13,11 @@ import {
   withIds,
 } from "./requirements";
 import { NEXT_STEPS, type Transcript, type Turn, findDate, findQuote, isDay } from "./transcript";
-import { clampText } from "./util";
+import { clampText, sayDates } from "./util";
 
 /** What a meeting adds to a project and changes on it: found in its transcript, checked by the team, then added. */
 
-export const OWNERS = { client: "Client", team: "Us" } as const;
+export const OWNERS = { client: "Client", team: "Our team" } as const;
 export type Owner = keyof typeof OWNERS;
 export const isOwner = (v: unknown): v is Owner => typeof v === "string" && Object.hasOwn(OWNERS, v);
 
@@ -75,10 +75,29 @@ export function parseFound(json: string | null | undefined): Found | null {
   if (!json) return null;
   try {
     const parsed = FoundSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : null;
+    return parsed.success ? inWords(parsed.data) : null;
   } catch {
     return null;
   }
+}
+
+/** What's read by people has its dates in words. Titles, ids and quotes stay as they are, because they're matched. */
+function inWords(f: Found): Found {
+  const all = (list: string[]) => list.map(sayDates);
+  return {
+    ...f,
+    recap: sayDates(f.recap),
+    comparison: sayDates(f.comparison),
+    summary: sayDates(f.summary),
+    changes: f.changes.map((x) => ({ ...x, note: sayDates(x.note) })),
+    shifts: f.shifts.map((x) => ({ ...x, before: sayDates(x.before), now: sayDates(x.now) })),
+    features: f.features.map((x) => ({ ...x, detail: sayDates(x.detail), description: sayDates(x.description), done: all(x.done) })),
+    steps: f.steps.map((x) => ({ ...x, detail: sayDates(x.detail) })),
+    questions: all(f.questions),
+    goals: all(f.goals),
+    constraints: all(f.constraints),
+    risks: all(f.risks),
+  };
 }
 
 export interface MeetingContext {

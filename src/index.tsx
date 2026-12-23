@@ -7,6 +7,7 @@ import { adminRoutes } from "./routes/admin";
 import { clientPortalRoutes } from "./routes/client-portal";
 import { portalRoutes } from "./routes/portal";
 import { publicRoutes } from "./routes/public";
+import { setTimeZone } from "./lib/util";
 import { SiteLayout } from "./views/site";
 
 const app = new Hono<AppEnv>();
@@ -19,6 +20,7 @@ app.use("*", async (c, next) => {
     console.error("settings load failed", err);
     c.set("settings", structuredClone(DEFAULT_SETTINGS));
   }
+  setTimeZone(c.get("settings").time_zone);
   let clientUser = null;
   if (getCookie(c, CLIENT_COOKIE)) {
     try {

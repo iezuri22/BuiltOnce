@@ -97,6 +97,48 @@
     });
   });
 
+  // Pickers that filter a list do it as soon as they change.
+  document.addEventListener("change", function (e) {
+    var form = e.target.closest("form[data-auto]");
+    if (form) form.requestSubmit();
+  });
+
+  // A quote opens the transcript where it was said.
+  document.addEventListener("click", function (e) {
+    var quote = e.target.closest("[data-turn]");
+    var panel = document.getElementById("transcript");
+    if (!quote || !panel) return;
+    panel.querySelectorAll(".is-said").forEach(function (el) {
+      el.classList.remove("is-said");
+    });
+    var turn = document.getElementById("t" + quote.dataset.turn);
+    if (!turn) return;
+    turn.classList.add("is-said");
+    // After the button itself has opened it.
+    requestAnimationFrame(function () {
+      turn.scrollIntoView({ block: "center" });
+      turn.focus({ preventScroll: true });
+    });
+  });
+
+  // How much is about to be added.
+  var check = document.getElementById("check");
+  var ticked = check && check.querySelector("[data-ticked]");
+  if (ticked) {
+    var count = function () {
+      var n = function (group) {
+        return check.querySelectorAll('.col-pick input[name^="' + group + '"]:checked').length;
+      };
+      var say = function (count, one, more) {
+        return count ? [count + " " + (count === 1 ? one : more)] : [];
+      };
+      var parts = say(n("c"), "update", "updates").concat(say(n("f"), "requirement", "requirements"), say(n("s"), "next step", "next steps"));
+      ticked.textContent = parts.length ? parts.join(", ") + " ticked" : "Nothing ticked";
+    };
+    check.addEventListener("change", count);
+    count();
+  }
+
   /* ---------- Meeting transcripts ---------- */
 
   // The server's idea of today can be tomorrow's date here.

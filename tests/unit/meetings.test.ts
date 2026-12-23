@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Change, type Item, type ProjectState, about, cameUp, changeBrief, checkChanges } from "../../src/lib/compare";
 import { type Found, FoundSchema, addToRequirements, checkFound, parseFound, readMeetingQuick } from "../../src/lib/meetings";
 import { emptyRequirements, findIntegrations, newFeature } from "../../src/lib/requirements";
+import { pairShifts } from "../../src/views/meeting";
 import { findDate, findQuote, keepText, readTranscript } from "../../src/lib/transcript";
 import { FORMATS, NO_NAMES, SUMMARY, TALK } from "./fixtures/transcripts";
 
@@ -259,4 +260,35 @@ it("reads a day of talking quickly", () => {
   const start = performance.now();
   read(long, fresh(items, [{ id: "n", title: "Before", on: "2026-12-01", text: long.slice(0, 240_000), recap: "", left: [] }]));
   expect(performance.now() - start).toBeLessThan(8000);
+});
+
+describe("showing what a meeting changed", () => {
+  const base = read(said("us: Shall we start?"));
+
+  it("reads dates in words, and leaves quotes and date fields alone", () => {
+    const f = parseFound(
+      JSON.stringify({
+        ...base,
+        recap: "Launch moves to 2027-01-20.",
+        risks: ["Payroll starts 2027-02-01"],
+        steps: [{ title: "Send the price", detail: "Before 2027-01-08", owner: "team", due_on: "2027-01-08", quote: "By 2027-01-08", before: null }],
+      }),
+    )!;
+    expect(f.recap + f.risks + f.steps[0]!.detail).not.toMatch(/2027-\d\d-\d\d/);
+    expect([f.steps[0]!.due_on, f.steps[0]!.quote]).toEqual(["2027-01-08", "By 2027-01-08"]);
+  });
+
+  it("puts what was said before beside the row it belongs to, once", () => {
+    const change = (title: string, quote: string) => ({ kind: "limit" as const, id: title, title, was: "", to: "changed", due_on: null, note: "", quote, sure: true });
+    const shift = (before: string, quote: string, on = "2026-12-15") => ({ on, before, now: "Something else", quote });
+    const changes = [change("Stay under $16,000", "we could stretch to eighteen"), change("Launch before February", "we could stretch to eighteen")];
+    const { of, alone } = pairShifts({
+      ...base,
+      changes,
+      shifts: [shift("The project has to stay under $16,000", "And if it costs more, we could stretch to eighteen."), shift("Crews wanted Android", "Everyone has an iPhone now."), shift("The project says $16,000", "we could stretch to eighteen", "")],
+    });
+    expect(of.get(changes[0]!)?.before).toBe("The project has to stay under $16,000");
+    expect(of.has(changes[1]!)).toBe(false);
+    expect(alone.map((s) => s.before)).toEqual(["Crews wanted Android"]);
+  });
 });

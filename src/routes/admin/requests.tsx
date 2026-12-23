@@ -11,114 +11,153 @@ import {
   getRequest,
   isRequestStatus,
   listRequests,
+  projectName,
   requestMessages,
   setRequestStatus,
 } from "../../lib/portal";
 import { logActivity } from "../../lib/services";
-import { formatDate, linkify } from "../../lib/util";
+import { formatDate, formatMoment, linkify, todayIso } from "../../lib/util";
 import { readUploads, teamUnread } from "../../lib/workspace";
-import { AdminLayout, Badge, Empty, Tabs, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, Empty, Section, back, toneOf } from "../../views/admin-layout";
+import { Age } from "../../views/tasks";
 import { AttachField, Attachments } from "../../views/files";
 
 /** Requests clients send from the portal: changes, bugs and questions about their projects. */
 export const requestRoutes = new Hono<AppEnv>();
 
-function when(iso: string): string {
-  const d = new Date(iso);
-  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
-}
-
 export function RequestTable({ rows, showClient = true }: { rows: RequestRow[]; showClient?: boolean }) {
+  const today = todayIso();
   return (
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Request</th>
-          {showClient && <th>Client · project</th>}
-          <th>Status</th>
-          <th>Last word</th>
-          <th>Updated</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => {
-          const waiting = r.last_author === "client" && (r.status === "open" || r.status === "in_progress");
-          return (
-            <tr>
-              <td>
-                <a href={`/admin/requests/${r.id}`}>{r.title}</a>{" "}
-                {r.urgency === "urgent" && r.status !== "done" && r.status !== "declined" && <Badge status="overdue" label="Urgent" />}
-                <div class="muted small">
-                  {REQUEST_KINDS[r.kind] ?? r.kind}
-                  {r.author_name ? ` · ${r.author_name}` : ""}
-                  {r.file_count ? ` · ${r.file_count} file${r.file_count === 1 ? "" : "s"}` : ""}
-                </div>
-              </td>
-              {showClient && (
-                <td>
-                  <a href={`/admin/clients/${r.client_id}`}>{r.client_company || r.client_name}</a>
-                  <div class="muted small">
-                    <a href={`/admin/projects/${r.project_id}`}>{r.project_name}</a>
-                  </div>
+    <div class="sheet">
+      <table class="table requests">
+        <thead>
+          <tr>
+            <th>Request</th>
+            {showClient && <th>Project</th>}
+            <th>Type</th>
+            <th>Status</th>
+            <th>Last word</th>
+            <th>
+              <span class="sr">Open it</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const open = r.status === "open" || r.status === "in_progress";
+            const waiting = open && r.last_author === "client";
+            const urgent = open && r.urgency === "urgent";
+            return (
+              <tr class={urgent && waiting ? "row-late" : waiting ? "t-violet" : open ? "row-later" : "row-none"}>
+                <td class="col-main">
+                  <a href={`/admin/requests/${r.id}`}>{r.title}</a>
+                  <small>{[r.author_name, r.file_count ? `${r.file_count} file${r.file_count === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}</small>
                 </td>
-              )}
-              <td>
-                <Badge status={r.status} label={REQUEST_STATUSES[r.status] ?? r.status} />
-              </td>
-              <td>{waiting ? <Badge status="open" label="Needs reply" /> : <span class="muted small">{r.last_author === "team" ? "You" : "Client"}</span>}</td>
-              <td class="small">{formatDate(r.updated_at)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                {showClient && (
+                  <td>
+                    <a class={`proj t-${toneOf(r.project_name)}`} href={`/admin/projects/${r.project_id}`}>
+                      {projectName(r.project_name, r.client_company || r.client_name)}
+                    </a>
+                    <small>{r.client_company || r.client_name}</small>
+                  </td>
+                )}
+                <td>{REQUEST_KINDS[r.kind] ?? r.kind}</td>
+                <td>
+                  <span class="chips">
+                    <Badge status={r.status} label={REQUEST_STATUSES[r.status] ?? r.status} />
+                    {urgent && <Badge status="overdue" label="Urgent" />}
+                  </span>
+                </td>
+                <td>
+                  {r.last_author === "team" ? "Our team" : "Client"}
+                  <small>
+                    <Age since={r.updated_at} today={today} />
+                  </small>
+                </td>
+                <td class="col-act">
+                  <a class={waiting ? "act act-go" : "act act-quiet"} href={`/admin/requests/${r.id}`} aria-label={`${waiting ? "Reply to" : "Open"} ${r.title}`}>
+                    {waiting ? "Reply" : "Open"}
+                  </a>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 requestRoutes.get("/", async (c) => {
   const q = c.req.query("tab");
   const tab = q === "open" || q === "all" ? q : "waiting";
-  const [rows, unread] = await Promise.all([listRequests(c.env.DB, tab), teamUnread(c.env.DB)]);
+  const [all, unread] = await Promise.all([listRequests(c.env.DB, "all"), teamUnread(c.env.DB)]);
+  const open = all.filter((r) => r.status === "open" || r.status === "in_progress");
+  const waiting = open.filter((r) => r.last_author === "client");
+  const rows = tab === "all" ? all : tab === "open" ? open : waiting;
+  const today = todayIso();
+  const pill = (key: string, label: string, n: number) => (
+    <a href={`/admin/requests?tab=${key}`} class={tab === key ? "active" : ""} aria-current={tab === key ? "true" : undefined}>
+      {label}
+      <b>{n}</b>
+    </a>
+  );
+  const replies = waiting.length + unread.length;
   return c.html(
-    <AdminLayout c={c} title="Inbox">
-      <Tabs
-        base="/admin/requests"
-        current={tab}
-        tabs={[
-          ["waiting", "Needs reply"],
-          ["open", "Open"],
-          ["all", "All"],
-        ]}
-      />
+    <AdminLayout c={c} title="Inbox" sub={replies ? `${replies} waiting for a reply` : "Everything has a reply"}>
+      <nav class="filters" aria-label="Show">
+        {pill("waiting", "Needs a reply", replies)}
+        {pill("open", "Open requests", open.length)}
+        {pill("all", "All requests", all.length)}
+      </nav>
       {tab === "waiting" && unread.length > 0 && (
-        <section class="card">
-          <h2>New messages</h2>
-          <ul class="attention">
-            {unread.map((m) => (
-              <li class="att-request">
-                <a href={`/admin/projects/${m.project_id}?tab=messages`}>
-                  {m.author_name}: {m.body}
-                </a>
-                <span class="muted">
-                  {m.project_name} · {formatDate(m.created_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Section title="Messages" count={unread.length} tone="violet">
+          <div class="sheet">
+            <table class="table attention">
+              <thead>
+                <tr>
+                  <th>Message</th>
+                  <th>Project</th>
+                  <th>New</th>
+                  <th>Waiting</th>
+                  <th>
+                    <span class="sr">Open it</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {unread.map((m) => (
+                  <tr class="t-violet">
+                    <td class="col-main">
+                      <a href={`/admin/projects/${m.project_id}?tab=messages`}>{m.author_name}</a>
+                      <span class="row-detail">{m.body}</span>
+                    </td>
+                    <td>
+                      <a class={`proj t-${toneOf(m.project_name)}`} href={`/admin/projects/${m.project_id}`}>
+                        {projectName(m.project_name, m.client_company || m.client_name)}
+                      </a>
+                    </td>
+                    <td>{m.unread}</td>
+                    <td>
+                      <Age since={m.created_at} today={today} />
+                    </td>
+                    <td class="col-act">
+                      <a class="act act-go" href={`/admin/projects/${m.project_id}?tab=messages`} tabindex={-1} aria-hidden="true">
+                        Reply
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
       )}
-      <section class="card">
-        <h2>Requests</h2>
-        {rows.length ? (
-          <RequestTable rows={rows} />
-        ) : (
-          <Empty>
-            {tab === "waiting"
-              ? "Nothing waiting on a reply."
-              : "Clients send changes and problems from their portal. They show up here."}
-          </Empty>
-        )}
-      </section>
+      {(rows.length > 0 || !(tab === "waiting" && unread.length > 0)) && (
+        <Section title="Requests" count={rows.length} tone={tab === "waiting" && rows.length ? "violet" : undefined}>
+          {rows.length ? <RequestTable rows={rows} /> : <Empty>{tab === "waiting" ? "Nothing waiting on a reply." : "Clients send changes and problems from their portal. They show up here."}</Empty>}
+        </Section>
+      )}
     </AdminLayout>,
   );
 });
@@ -134,33 +173,33 @@ requestRoutes.get("/:id", async (c) => {
     <AdminLayout
       c={c}
       title={r.title}
+      crumbs={["/admin/requests", "Inbox"]}
+      heading={
+        <div class="page-heading">
+          <h1>{r.title}</h1>
+          <Badge status={r.status} label={REQUEST_STATUSES[r.status] ?? r.status} />
+          {r.urgency === "urgent" && <Badge status="overdue" label="Urgent" />}
+        </div>
+      }
+      sub={
+        <span class="project-head">
+          <span>{REQUEST_KINDS[r.kind] ?? r.kind}</span>
+          <a href={`/admin/clients/${r.client_id}`}>{r.client_company || r.client_name}</a>
+          <a href={`/admin/projects/${r.project_id}`}>{projectName(r.project_name, r.client_company || r.client_name)}</a>
+          <span>Opened {formatDate(r.created_at)}</span>
+          {r.confirmed_at && (
+            <span>
+              {r.confirmed_by} confirmed it's done, {formatDate(r.confirmed_at)}
+            </span>
+          )}
+        </span>
+      }
       actions={
         <a class="btn btn-ghost" href={`/admin/projects/${r.project_id}`}>
-          Open project
+          Open the project
         </a>
       }
     >
-      <div class="project-head">
-        <span>
-          <Badge status={r.status} label={REQUEST_STATUSES[r.status] ?? r.status} />
-        </span>
-        {r.urgency === "urgent" && (
-          <span>
-            <Badge status="overdue" label="Urgent" />
-          </span>
-        )}
-        <span>{REQUEST_KINDS[r.kind] ?? r.kind}</span>
-        <span>
-          <a href={`/admin/clients/${r.client_id}`}>{r.client_company || r.client_name}</a> ·{" "}
-          <a href={`/admin/projects/${r.project_id}`}>{r.project_name}</a>
-        </span>
-        <span class="muted">Opened {formatDate(r.created_at)}</span>
-        {r.confirmed_at && (
-          <span class="muted">
-            {r.confirmed_by} confirmed it's done, {formatDate(r.confirmed_at)}
-          </span>
-        )}
-      </div>
       <div class="grid-wide-left">
         <div class="stack">
           <section class="card">
@@ -171,7 +210,7 @@ requestRoutes.get("/:id", async (c) => {
                   <div class="thread-meta">
                     <strong>{m.author_name}</strong>
                     <span class="muted small">
-                      {m.author === "team" ? "Team" : "Client"} · {when(m.created_at)}
+                      {m.author === "team" ? "Team" : "Client"} · {formatMoment(m.created_at)}
                     </span>
                   </div>
                   {m.body && <p class="thread-body">{raw(linkify(m.body))}</p>}
@@ -204,7 +243,7 @@ requestRoutes.get("/:id", async (c) => {
                 <input type="checkbox" name="notify" value="1" checked /> Email {author!.email} a copy
               </label>
             ) : (
-              <p class="hint">The client sees your reply in their portal. Email notifications start once RESEND_API_KEY is set.</p>
+              <p class="hint">The client sees your reply in their portal. Email isn't connected yet.</p>
             )}
             <div>
               <button class="btn" type="submit">

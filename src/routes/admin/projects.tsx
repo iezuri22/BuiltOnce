@@ -53,20 +53,26 @@ import {
   type MaintenancePlan,
   type Note,
   type Payment,
+  type Phase,
   type PhaseStatus,
   type ProjectStatus,
   type ProjectWithClient,
   type Quote,
 } from "../../lib/types";
-import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, randomId, todayIso } from "../../lib/util";
-import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
+import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, randomId, shortDate, todayIso } from "../../lib/util";
+import { ActivityList, AdminLayout, Badge, CopyField, Empty, Mark, Panel, Section, Stats, Tabs, back } from "../../views/admin-layout";
+import { AddTaskButton, AddTaskPanel, TaskTable } from "../../views/tasks";
+import { CalendarKey, MoneyBar, PhaseCalendar, ProjectCalendar, ProjectTable, StageFilter, StageTrack } from "../../views/pipeline";
+import { Icon } from "../../views/portal-ui";
+import { STAGES, nextStep, pipeline } from "../../lib/pipeline";
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
-import { type RequestRow, projectRequests } from "../../lib/portal";
-import { type Progress, approval, buildProgress, listTasks, listTeamTasks, listUpdates } from "../../lib/progress";
+import { type RequestRow, projectName, projectRequests, roadmap } from "../../lib/portal";
+import { type Progress, type WorkTask, allTasks, approval, buildProgress, listUpdates } from "../../lib/progress";
+import { finishedSince } from "./tasks";
 import { type StoredFile, type TopicCount, findTopic, listItems, markTeamSeen, projectFiles, projectLibrary, projectMessages, saveRequirements, shareRequirements, topicCounts } from "../../lib/workspace";
 import { RequestTable } from "./requests";
-import { MeetingForm, meetingRoutes, meetingUrl, readMeeting, saveMeeting } from "./meetings";
-import { FilesTab, UpdatesTab, progressAdminRoutes, readByTeam } from "./progress";
+import { meetingRoutes, meetingUrl, readMeeting, saveMeeting } from "./meetings";
+import { FilesTab, TasksTab, UpdatesTab, progressAdminRoutes, readByTeam } from "./progress";
 import { type Audience, MessagesTab, MockupsTab, NoteFiles, NotifyField, ProductTab, RequirementList, workspaceAdminRoutes } from "./workspace";
 import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 import { proposalPage } from "../portal";
@@ -99,80 +105,54 @@ function firstName(name: string | null | undefined): string {
 /* ---------------- List ---------------- */
 
 projectRoutes.get("/", async (c) => {
-  const status = c.req.query("status");
-  const valid = status && status in PROJECT_STATUSES;
-  const { results } = await c.env.DB.prepare(
-    `SELECT p.*, c.name AS client_name, c.company AS client_company,
-       (SELECT COALESCE(SUM(price_cents),0) FROM phases ph WHERE ph.project_id = p.id) AS value_cents,
-       (SELECT COALESCE(SUM(amount_cents),0) FROM payments pay WHERE pay.project_id = p.id) AS paid_cents
-     FROM projects p JOIN clients c ON c.id = p.client_id
-     ${valid ? "WHERE p.status = ?" : "WHERE p.status != 'lost'"}
-     ORDER BY CASE p.status WHEN 'inquiry' THEN 0 WHEN 'discovery' THEN 1 WHEN 'proposal' THEN 2 WHEN 'active' THEN 3 WHEN 'complete' THEN 4 WHEN 'maintenance' THEN 5 ELSE 6 END, p.updated_at DESC`,
-  )
-    .bind(...(valid ? [status] : []))
-    .all<ProjectWithClient & { value_cents: number; paid_cents: number }>();
-  const rows = results ?? [];
+  const today = todayIso();
+  const all = await pipeline(c.env.DB, today);
+  const asked = c.req.query("status");
+  const status = asked && Object.hasOwn(PROJECT_STATUSES, asked) ? asked : undefined;
+  const open = all.filter((p) => p.status !== "lost");
+  const closed = all.length - open.length;
+  const order = STAGES.map(([key]) => key as string);
+  const rows = status ? all.filter((p) => p.status === status) : open.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  const name = status === "lost" ? "Closed" : STAGES.find(([key]) => key === status)?.[1];
+  const value = open.reduce((sum, p) => sum + p.value_cents, 0);
+  const calendar = ProjectCalendar({ projects: rows, today });
   return c.html(
     <AdminLayout
       c={c}
       title="Projects"
+      sub={open.length ? `${plural(open.length, "project")}${value ? ` worth ${formatMoney(value)}` : ""}` : undefined}
       actions={
         <a class="btn" href="/admin/projects/new">
+          <Icon name="plus" />
           New project
         </a>
       }
     >
-      <nav class="filters">
-        <a href="/admin/projects" class={!valid ? "active" : ""}>
-          All open
-        </a>
-        {Object.entries(PROJECT_STATUSES).map(([k, label]) => (
-          <a href={`/admin/projects?status=${k}`} class={status === k ? "active" : ""}>
-            {label}
-          </a>
-        ))}
-      </nav>
-      <section class="card">
+      <StageFilter projects={open} current={status} />
+      <Section
+        title={name ?? "All projects"}
+        count={rows.length}
+        actions={
+          status ? (
+            <a href="/admin/projects">Show all projects</a>
+          ) : (
+            closed > 0 && <a href="/admin/projects?status=lost">Closed ({closed})</a>
+          )
+        }
+      >
         {rows.length ? (
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th class="num">Planned value</th>
-                <th class="num">Paid</th>
-                <th>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p) => (
-                <tr>
-                  <td>
-                    <a href={`/admin/projects/${p.id}`}>{p.name}</a>
-                    <div class="muted small">
-                      {p.client_name}
-                      {p.client_company ? ` · ${p.client_company}` : ""}
-                    </div>
-                  </td>
-                  <td>{(PROJECT_TYPES as Record<string, string>)[p.type] ?? p.type}</td>
-                  <td>
-                    <Badge status={p.status} />
-                  </td>
-                  <td class="num">{p.value_cents ? formatMoney(p.value_cents) : "—"}</td>
-                  <td class="num">{p.paid_cents ? formatMoney(p.paid_cents) : "—"}</td>
-                  <td class="muted">{formatDate(p.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ProjectTable projects={rows} today={today} />
         ) : (
           <Empty>
-            No projects here yet. Inquiries from the <a href="/start">Start a project</a> form land here automatically, or{" "}
-            <a href="/admin/projects/new">add one yourself</a> after a call.
+            {status ? "No projects at this stage." : "No projects yet. Inquiries from the Start a project form land here, and you can add one yourself after a call."}
           </Empty>
         )}
-      </section>
+      </Section>
+      {calendar && (
+        <Section title="Calendar" note={<CalendarKey />}>
+          {calendar}
+        </Section>
+      )}
     </AdminLayout>,
   );
 });
@@ -296,50 +276,6 @@ async function loadProject(c: Context<AppEnv>) {
   return getProject(c.env.DB, c.req.param("id")!);
 }
 
-function NextStep({ p, req, phases, quotes, invoices, plans }: { p: ProjectWithClient; req: Requirements | null; phases: number; quotes: Quote[]; invoices: Invoice[]; plans: MaintenancePlan[] }) {
-  const base = `/admin/projects/${p.id}`;
-  let text: string;
-  let href: string;
-  let cta: string;
-  const sentQuote = quotes.find((q) => q.status === "sent");
-  const draftQuote = quotes.find((q) => q.status === "draft");
-  const openInv = invoices.filter((i) => i.status === "open");
-  if (p.status === "lost") return null;
-  if (!req) {
-    [text, href, cta] = ["Add meeting notes, then turn them into a requirements brief.", `${base}?tab=requirements`, "Add notes"];
-  } else if (!phases) {
-    [text, href, cta] = ["Requirements are in. Draft the plan and timeline next.", `${base}?tab=plan`, "Draft the plan"];
-  } else if (!quotes.some((q) => q.status !== "void" && q.status !== "declined")) {
-    [text, href, cta] = ["The plan is ready. Turn it into a phased quote.", `${base}?tab=quote`, "Create quote"];
-  } else if (draftQuote) {
-    [text, href, cta] = [`Quote ${draftQuote.number} is drafted. Send it to ${firstName(p.client_name)}.`, `${base}?tab=quote`, "Send quote"];
-  } else if (sentQuote) {
-    [text, href, cta] = [
-      `Waiting on ${firstName(p.client_name)} to accept ${sentQuote.number}${sentQuote.viewed_at ? " (they've opened it)" : ""}.`,
-      `${base}?tab=quote`,
-      "View quote",
-    ];
-  } else if (openInv.length) {
-    [text, href, cta] = [`${openInv.length} invoice${openInv.length > 1 ? "s" : ""} waiting for payment.`, `${base}?tab=billing`, "See billing"];
-  } else if (p.status === "complete" && !plans.some((m) => ["pending", "active", "past_due"].includes(m.status))) {
-    [text, href, cta] = ["Project complete. Offer a care plan for changes and new features.", `${base}?tab=maintenance`, "Offer maintenance"];
-  } else if (p.status === "active") {
-    [text, href, cta] = ["In progress. Start each phase from the plan to bill it.", `${base}?tab=plan`, "Open plan"];
-  } else {
-    return null;
-  }
-  return (
-    <div class="next-step">
-      <span>
-        <strong>Next:</strong> {text}
-      </span>
-      <a class="btn btn-small" href={href}>
-        {cta}
-      </a>
-    </div>
-  );
-}
-
 projectRoutes.get("/:id", async (c) => {
   const p = await loadProject(c);
   if (!p) return c.notFound();
@@ -360,13 +296,16 @@ projectRoutes.get("/:id", async (c) => {
   const plans = (plansR.results ?? []) as MaintenancePlan[];
   const activity = (activityR.results ?? []) as Activity[];
   const payments = (paymentsR.results ?? []) as Payment[];
-  const [phases, requests, portalUsers, items, messages] = await Promise.all([
+  const today = todayIso();
+  const [tasks, phases, requests, portalUsers, items, messages] = await Promise.all([
+    allTasks(db, { project: p.id, since: finishedSince(today) }),
     getPhases(db, p.id),
     projectRequests(db, p.id),
     listClientUsers(db, p.client_id),
     listItems(db, p.id),
     projectMessages(db, p.id),
   ]);
+  const openTasks = tasks.filter((t) => !t.done_at);
   const unread = messages.filter((m) => m.author === "client" && m.id > p.team_seen_message).length;
   if (tab === "messages" && unread) await markTeamSeen(db, p.id, messages.at(-1)!.id);
   const audience: Audience = { users: portalUsers, clientId: p.client_id, canEmail: emailConfigured(c.env) };
@@ -384,15 +323,15 @@ projectRoutes.get("/:id", async (c) => {
     const [counts, noteFiles, progress] = await Promise.all([topicCounts(db, p.id, "client", p.team_seen_message), projectFiles(db, p.id, "note"), buildProgress(db, p.id)]);
     body = <RequirementsTab p={p} notes={notes} req={req} ai={ai} audience={audience} counts={counts} noteFiles={noteFiles} progress={progress} />;
   } else if (tab === "updates") {
-    const about = messages.filter((m) => /^(update|task):/.test(m.topic ?? ""));
-    const [updates, tasks, ours, recent] = await Promise.all([
+    const [updates, recent] = await Promise.all([
       listUpdates(db, p.id),
-      listTasks(db, p.id),
-      listTeamTasks(db, p.id),
       db.prepare("SELECT * FROM activity WHERE project_id = ? ORDER BY id DESC LIMIT 60").bind(p.id).all<Activity>(),
-      readByTeam(db, p, ["update:*", "task:*"]),
+      readByTeam(db, p, ["update:*"]),
     ]);
-    body = <UpdatesTab p={p} updates={updates} tasks={tasks} ours={ours} messages={about} activity={recent.results ?? []} audience={audience} />;
+    body = <UpdatesTab p={p} updates={updates} messages={messages.filter((m) => m.topic?.startsWith("update:"))} activity={recent.results ?? []} audience={audience} />;
+  } else if (tab === "tasks") {
+    await readByTeam(db, p, ["task:*"]);
+    body = <TasksTab p={p} tasks={tasks} messages={messages.filter((m) => m.topic?.startsWith("task:"))} audience={audience} />;
   } else if (tab === "files") {
     const [files] = await Promise.all([projectLibrary(db, p), readByTeam(db, p, ["files"])]);
     body = <FilesTab p={p} files={files} audience={audience} />;
@@ -403,28 +342,77 @@ projectRoutes.get("/:id", async (c) => {
   else if (tab === "quote") body = <QuoteTab p={p} quotes={quotes} planTotal={planTotal} phases={phases.length} site={site} ownerName={s.owner_name} />;
   else if (tab === "billing") body = <BillingTab p={p} invoices={invoices} payments={payments} site={site} ownerName={s.owner_name} />;
   else if (tab === "maintenance") body = <MaintenanceTab c={c} p={p} plans={plans} site={site} />;
-  else body = <OverviewTab p={p} activity={activity} rate={rate} req={req} requests={requests} portalUsers={portalUsers} />;
+  else {
+    const built = await buildProgress(db, p.id);
+    body = <OverviewTab p={p} activity={activity} req={req} requests={requests} portalUsers={portalUsers} phases={phases} tasks={openTasks} built={[...built.values()].filter((x) => x.status === "done").length} money={{ total: planTotal, paid, due: invoices.filter((i) => i.status === "open").reduce((sum, x) => sum + x.amount_cents, 0) }} />;
+  }
 
+  const org = p.client_company || p.client_name;
+  const quote = quotes.find((q) => q.status === "draft") ?? quotes.find((q) => q.status === "sent") ?? quotes.find((q) => q.status === "accepted");
+  const next = nextStep({
+    status: p.status,
+    client_name: p.client_name,
+    hasRequirements: Boolean(req),
+    phases: phases.length,
+    quote: quote?.status ?? null,
+    quote_number: quote?.number ?? null,
+    quote_viewed: quote?.viewed_at ?? null,
+    open_invoices: invoices.filter((i) => i.status === "open").length,
+    care: plans.some((m) => ["pending", "active", "past_due"].includes(m.status)),
+  });
+  const donePhases = phases.filter((x) => x.status === "done").length;
   return c.html(
-    <AdminLayout c={c} title={p.name}>
-      <div class="project-head">
-        <span>
+    <AdminLayout
+      c={c}
+      title={p.name}
+      crumbs={["/admin/projects", "Projects"]}
+      heading={
+        <div class="page-heading">
+          <Mark name={org} />
+          <h1>{projectName(p.name, org)}</h1>
           <Badge status={p.status} />
-        </span>
-        <span>
+        </div>
+      }
+      sub={
+        <span class="project-head">
           <a href={`/admin/clients/${p.client_id}`}>{p.client_name}</a>
-          {p.client_company ? ` · ${p.client_company}` : ""}
+          {p.client_company && <span>{p.client_company}</span>}
+          <span>{(PROJECT_TYPES as Record<string, string>)[p.type] ?? p.type}</span>
         </span>
-        <span class="muted">{(PROJECT_TYPES as Record<string, string>)[p.type] ?? p.type}</span>
-        {planTotal > 0 && <span class="muted">Plan {formatMoney(planTotal)}</span>}
-        {paid > 0 && <span class="muted">Paid {formatMoney(paid)}</span>}
-      </div>
-      <NextStep p={p} req={req} phases={phases.length} quotes={quotes} invoices={invoices} plans={plans} />
+      }
+      actions={
+        <>
+          <button type="button" class="btn btn-ghost" popovertarget="details">
+            Edit details
+          </button>
+          <a class="btn btn-ghost" href={`/admin/meetings/new?project=${p.id}`}>
+            Add a meeting
+          </a>
+          <AddTaskButton />
+        </>
+      }
+    >
+      <StageTrack status={p.status} note={{ [p.status]: p.status === "active" && phases.length ? `${donePhases} of ${phases.length} phases done` : "Now" }} />
+      {next && (
+        <div class={next.waiting ? "next-step is-waiting" : "next-step"}>
+          <Icon name={next.waiting ? "calendar" : "flag"} />
+          <span>
+            <strong>{next.waiting ? "Waiting" : "Next step"}</strong>
+            {next.text}
+          </span>
+          {next.tab !== tab && (
+            <a class="btn btn-small" href={`${base}?tab=${next.tab}`}>
+              {next.cta}
+            </a>
+          )}
+        </div>
+      )}
       <Tabs
         base={base}
         current={tab}
         tabs={[
           ["overview", "Overview"],
+          ["tasks", "Tasks", openTasks.length],
           ["messages", unread && tab !== "messages" ? `Messages · ${unread} new` : "Messages", messages.length],
           ["updates", "Updates"],
           ["requirements", "Requirements"],
@@ -434,10 +422,12 @@ projectRoutes.get("/:id", async (c) => {
           ["plan", "Plan", phases.length],
           ["quote", "Quote", quotes.filter((q) => q.status !== "void").length],
           ["billing", "Billing", invoices.filter((i) => i.status !== "void").length],
-          ["maintenance", "Maintenance", plans.length],
+          ["maintenance", "Care plan", plans.length],
         ]}
       />
       {body}
+      <DetailsPanel p={p} rate={rate} req={req} />
+      <AddTaskPanel from={`${base}?tab=tasks`} side="team" project={p.id} notify={<NotifyField {...audience} />} />
     </AdminLayout>,
   );
 });
@@ -447,39 +437,82 @@ projectRoutes.get("/:id", async (c) => {
 function OverviewTab({
   p,
   activity,
-  rate,
   req,
   requests,
   portalUsers,
+  phases,
+  tasks,
+  built,
+  money,
 }: {
   p: ProjectWithClient;
   activity: Activity[];
-  rate: number;
   req: Requirements | null;
   requests: RequestRow[];
   portalUsers: ClientUser[];
+  phases: Phase[];
+  tasks: WorkTask[];
+  built: number;
+  money: { total: number; paid: number; due: number };
 }) {
+  const today = todayIso();
+  const base = `/admin/projects/${p.id}`;
+  const end = phases.length && p.start_date ? roadmap(phases, p.start_date, today).end : null;
+  const late = tasks.filter((t) => t.due_on && t.due_on < today).length;
+  const features = req?.features.length ?? 0;
+  const waiting = requests.filter((r) => r.last_author === "client" && (r.status === "open" || r.status === "in_progress")).length;
   return (
     <>
-    <section class="card">
-      <div class="card-head">
-        <h2>Client requests</h2>
-        <span class="muted small">
-          {portalUsers.length ? (
-            <>
-              {portalUsers.map((u) => u.name).join(", ")} can sign in ·{" "}
-            </>
-          ) : (
-            "No one can sign in yet · "
-          )}
-          <a href={`/admin/clients/${p.client_id}#portal`}>Portal access</a>
-        </span>
-      </div>
-      {requests.length ? <RequestTable rows={requests} showClient={false} /> : <Empty>Changes, bugs and questions the client sends from their portal show up here.</Empty>}
-    </section>
-    <div class="grid-2">
-      <form method="post" action={`/admin/projects/${p.id}`} class="card stack">
-        <h2>Details</h2>
+      <Stats
+        items={[
+          {
+            label: "Paid",
+            value: formatMoney(money.paid),
+            sub: (
+              <>
+                <MoneyBar {...money} />
+                {money.total ? `of ${formatMoney(money.total)}` : "No price yet"}
+                {money.due > 0 && `, ${formatMoney(money.due)} due`}
+              </>
+            ),
+            href: `${base}?tab=billing`,
+            icon: "billing",
+            tone: "green",
+          },
+          { label: "Finishes", value: end ? shortDate(end) : "Not set", sub: end ? `Started ${shortDate(p.start_date)}` : phases.length ? "Add a start date" : "No plan yet", href: `${base}?tab=plan`, icon: "calendar", tone: "blue" },
+          { label: "Open tasks", value: String(tasks.length), sub: late ? <span class="is-late">{late} late</span> : "None late", href: `${base}?tab=tasks`, icon: "todo", tone: late ? "red" : "teal" },
+          { label: "Requirements", value: String(features), sub: features ? `${built} finished` : "None yet", href: `${base}?tab=requirements`, icon: "requests", tone: "violet" },
+        ]}
+      />
+      {tasks.length > 0 && (
+        <Section title="Tasks" count={tasks.length} actions={<a href={`${base}?tab=tasks`}>All tasks</a>}>
+          <TaskTable tasks={tasks.slice(0, 6)} today={today} from={base} />
+        </Section>
+      )}
+      {phases.length > 0 && p.start_date && (
+        <Section title="Schedule" note={<CalendarKey />} actions={<a href={`${base}?tab=plan`}>Open the plan</a>}>
+          <PhaseCalendar phases={phases} start={p.start_date} today={today} />
+        </Section>
+      )}
+      <Section
+        title="Client requests"
+        count={requests.length}
+        note={waiting ? <span class="is-late">{waiting === 1 ? "1 needs a reply" : `${waiting} need a reply`}</span> : undefined}
+        actions={<a href={`/admin/clients/${p.client_id}#portal`}>{!portalUsers.length ? "Invite the client" : portalUsers.length === 1 ? "1 person can sign in" : `${portalUsers.length} people can sign in`}</a>}
+      >
+        {requests.length ? <RequestTable rows={requests} showClient={false} /> : <Empty>Changes, bugs and questions the client sends from their portal show up here.</Empty>}
+      </Section>
+      <Section title="Recent activity">
+        <ActivityList items={activity} />
+      </Section>
+    </>
+  );
+}
+
+function DetailsPanel({ p, rate, req }: { p: ProjectWithClient; rate: number; req: Requirements | null }) {
+  return (
+    <Panel id="details" title="Project details">
+      <form method="post" action={`/admin/projects/${p.id}`} class="stack">
         <label>
           Name
           <input name="name" value={p.name} required />
@@ -496,7 +529,7 @@ function OverviewTab({
             </select>
           </label>
           <label>
-            Status
+            Stage
             <select name="status">
               {Object.entries(PROJECT_STATUSES).map(([k, v]) => (
                 <option value={k} selected={p.status === k}>
@@ -508,7 +541,7 @@ function OverviewTab({
         </div>
         <label>
           Summary
-          <textarea name="summary" rows={3}>
+          <textarea name="summary" rows={5}>
             {p.summary ?? req?.summary ?? ""}
           </textarea>
         </label>
@@ -518,41 +551,27 @@ function OverviewTab({
             <input type="date" name="start_date" value={p.start_date ?? ""} />
           </label>
           <label>
-            Hourly rate (this project)
+            Hourly rate
             <input name="rate" inputmode="decimal" value={(rate / 100).toString()} />
           </label>
         </div>
         <div class="row">
           <label>
-            Budget (client said)
+            Budget they gave
             <input name="budget" value={p.budget ?? ""} />
           </label>
           <label>
-            Timeline (client said)
+            Timeline they gave
             <input name="desired_timeline" value={p.desired_timeline ?? ""} />
           </label>
         </div>
-        <button class="btn" type="submit">
-          Save
-        </button>
+        <div>
+          <button class="btn" type="submit">
+            Save
+          </button>
+        </div>
       </form>
-      <section class="card">
-        <h2>Activity</h2>
-        {activity.length ? (
-          <ul class="activity">
-            {activity.map((a) => (
-              <li>
-                <span>{a.message}</span>
-                <span class="muted small">{formatDate(a.created_at)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>No activity yet.</Empty>
-        )}
-      </section>
-    </div>
-    </>
+    </Panel>
   );
 }
 
@@ -682,16 +701,90 @@ function RequirementsTab({
 }) {
   const r = req ?? emptyRequirements();
   return (
-    <div class="grid-2 grid-wide-right">
-      <section class="stack">
-        <MeetingForm action={`/admin/projects/${p.id}/notes`} ai={ai} />
+    <>
+      <RequirementList p={p} req={req} counts={counts} progress={progress} audience={audience} />
+      <div class="grid-wide-left">
+        <section class="card stack">
+          <div class="card-head">
+            <h2>The brief</h2>
+            {p.requirements_updated_at && (
+              <span class="muted small">
+                {p.requirements_source === "ai" ? "Drafted by Claude" : p.requirements_source === "heuristic" ? "Taken from your notes" : "Edited"} {formatDate(p.requirements_updated_at)}
+              </span>
+            )}
+          </div>
+          {req && <BriefSharing p={p} audience={audience} />}
+          {notes.length > 0 && (
+            <details class="item-edit rewrite" open={!req}>
+              <summary>{req ? "Rewrite the whole brief from every note" : "Write the brief from every note"}</summary>
+              <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…" data-confirm={req ? "Replace the whole brief with a new one?" : undefined}>
+                {ai && (
+                  <button class="btn" name="mode" value="ai" type="submit">
+                    Write it with Claude
+                  </button>
+                )}
+                <button class="btn btn-ghost" name="mode" value="basic" type="submit">
+                  Quick extract
+                </button>
+                {req && <span class="muted small">Replaces what's here. Requirements that keep their name keep their write-up and files.</span>}
+              </form>
+            </details>
+          )}
+          <form method="post" action={`/admin/projects/${p.id}/requirements`} class="stack">
+            <label>
+              Summary
+              <textarea name="summary" rows={3}>
+                {r.summary}
+              </textarea>
+            </label>
+            <ListEdit name="goals" label="Goals" items={r.goals} />
+            <label>
+              Quick list
+              <span class="hint">One requirement per line: “must: Title — detail”. Use must / should / could. Removing a line deletes its write-up and files.</span>
+              <textarea name="features" rows={9}>
+                {featuresToText(r.features)}
+              </textarea>
+            </label>
+            <div class="row">
+              <ListEdit name="users" label="Users" items={r.users} rows={3} />
+              <ListEdit name="integrations" label="Integrations" items={r.integrations} rows={3} />
+            </div>
+            <ListEdit name="constraints" label="Constraints" items={r.constraints} rows={3} />
+            <ListEdit name="risks" label="Risks" items={r.risks} rows={3} />
+            <ListEdit name="questions" label="Open questions" items={r.questions} rows={4} hint="The client can answer these in their portal once the brief is shared." />
+            <label>
+              Best fit
+              <select name="suggested_type">
+                {Object.entries(PROJECT_TYPES).map(([k, v]) => (
+                  <option value={k} selected={r.suggested_type === k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div class="inline-actions">
+              <button class="btn" type="submit">
+                Save brief
+              </button>
+              <button class="btn btn-ghost" type="submit" name="share" value="1">
+                Save and share
+              </button>
+            </div>
+          </form>
+        </section>
         <section class="card" id="notes">
-          <h2>Meetings and notes ({notes.length})</h2>
+          <div class="card-head">
+            <h2>Meetings and notes</h2>
+            <a class="btn btn-ghost btn-small" href={`/admin/meetings/new?project=${p.id}`}>
+              <Icon name="plus" />
+              Add one
+            </a>
+          </div>
           {notes.length ? (
             notes.map((n) => (
-              <details class="note" id={`note-${n.id}`} open={notes.length <= 2}>
+              <details class="note" id={`note-${n.id}`} open={notes.length === 1}>
                 <summary>
-                  <Badge status={n.kind} label={n.kind} /> {n.title || "Untitled"} {n.shared_at && <Badge status="active" label="Shared" />}{" "}
+                  <Badge status={n.kind} label={n.kind === "intake" ? "Request" : n.kind.charAt(0).toUpperCase() + n.kind.slice(1)} /> {n.title || "Untitled"} {n.shared_at && <Badge status="active" label="Shared" />}{" "}
                   {n.applied_at ? <Badge status="done" label="Added" /> : n.found_json && <Badge status="open" label="To check" />}{" "}
                   {(counts.get(`note:${n.id}`)?.fresh ?? 0) > 0 && <Badge status="open" label="New comment" />}{" "}
                   <span class="muted small">{formatDate(n.met_on ?? n.created_at)}</span>
@@ -737,79 +830,8 @@ function RequirementsTab({
             <Empty>Transcripts and notes you add are kept here.</Empty>
           )}
         </section>
-      </section>
-
-      <section class="card stack">
-        <div class="card-head">
-          <h2>Requirements brief</h2>
-          {p.requirements_updated_at && (
-            <span class="muted small">
-              {p.requirements_source === "ai" ? "Drafted by Claude" : p.requirements_source === "heuristic" ? "Auto-extracted" : "Edited"} ·{" "}
-              {formatDate(p.requirements_updated_at)}
-            </span>
-          )}
-        </div>
-        {req && <BriefSharing p={p} audience={audience} />}
-        <RequirementList p={p} req={req} counts={counts} progress={progress} audience={audience} />
-        {notes.length > 0 && (
-          <details class="item-edit rewrite" open={!req}>
-            <summary>{req ? "Rewrite the whole brief from every note" : "Write the brief from every note"}</summary>
-            <form method="post" action={`/admin/projects/${p.id}/requirements/extract`} class="inline-actions" data-busy="Reading your notes…" data-confirm={req ? "Replace the whole brief with a new one?" : undefined}>
-              {ai && (
-                <button class="btn" name="mode" value="ai" type="submit">
-                  Write it with Claude
-                </button>
-              )}
-              <button class="btn btn-ghost" name="mode" value="basic" type="submit">
-                Quick extract
-              </button>
-              {req && <span class="muted small">Replaces what's here. Requirements that keep their name keep their write-up and files.</span>}
-            </form>
-          </details>
-        )}
-        <form method="post" action={`/admin/projects/${p.id}/requirements`} class="stack">
-          <label>
-            Summary
-            <textarea name="summary" rows={3}>
-              {r.summary}
-            </textarea>
-          </label>
-          <ListEdit name="goals" label="Goals" items={r.goals} />
-          <label>
-            Quick list
-            <span class="hint">One requirement per line: “must: Title — detail”. Use must / should / could. Removing a line deletes its write-up and files.</span>
-            <textarea name="features" rows={9}>
-              {featuresToText(r.features)}
-            </textarea>
-          </label>
-          <div class="row">
-            <ListEdit name="users" label="Users" items={r.users} rows={3} />
-            <ListEdit name="integrations" label="Integrations" items={r.integrations} rows={3} />
-          </div>
-          <ListEdit name="constraints" label="Constraints" items={r.constraints} rows={3} />
-          <ListEdit name="risks" label="Risks" items={r.risks} rows={3} />
-          <ListEdit name="questions" label="Open questions" items={r.questions} rows={4} hint="The client can answer these in their portal once the brief is shared." />
-          <label>
-            Best fit
-            <select name="suggested_type">
-              {Object.entries(PROJECT_TYPES).map(([k, v]) => (
-                <option value={k} selected={r.suggested_type === k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div class="inline-actions">
-            <button class="btn" type="submit">
-              Save brief
-            </button>
-            <button class="btn btn-ghost" type="submit" name="share" value="1">
-              Save and share
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -881,83 +903,38 @@ function PlanTab({ p, phases, rate, ai, hasReq, invoices }: { p: ProjectWithClie
   const invoiceFor = (phaseId: string) => invoices.find((i) => i.phase_id === phaseId && i.status !== "void");
   return (
     <div class="stack">
-      <section class="card">
-        <div class="card-head">
-          <h2>Timeline</h2>
-          {sched && (
-            <span class="muted small">
-              {formatDate(start, "long")} → {formatDate(sched.end, "long")} {!p.start_date && "· tentative start (set it in Overview)"}
-            </span>
-          )}
-        </div>
-        {sched ? (
-          <div class="gantt">
-            {sched.phases.map((t, i) => (
-              <div class="gantt-row">
-                <span class="gantt-label">
-                  {i + 1}. {t.phase.name}
-                </span>
-                <span class="gantt-track">
-                  <span class={`gantt-bar g-${t.phase.status}`} style={`left:${(t.offset * 100).toFixed(2)}%;width:${(t.width * 100).toFixed(2)}%`} />
-                </span>
-                <span class="gantt-dates muted small">
-                  {formatDate(t.start)} – {formatDate(t.end)}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Empty>Draft a plan below to see the timeline.</Empty>
-        )}
-      </section>
-
-      {phases.length > 0 && (
-        <section class="card">
-          <h2>Progress</h2>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Phase</th>
-                <th>Status</th>
-                <th>Invoice</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {phases.map((ph) => {
-                const inv = invoiceFor(ph.id);
-                return (
-                  <tr>
-                    <td>{ph.name}</td>
-                    <td>
-                      <Badge status={ph.status} />
-                    </td>
-                    <td>{inv ? <Badge status={inv.status} label={`${inv.number} · ${inv.status === "draft" ? "scheduled" : inv.status}`} /> : <span class="muted small">—</span>}</td>
-                    <td class="actions">
-                      <form method="post" action={`/admin/projects/${p.id}/phases/${ph.id}/status`} class="inline-actions">
-                        {ph.status !== "in_progress" && ph.status !== "done" && (
-                          <button class="btn btn-small" name="status" value="in_progress" type="submit">
-                            Start{inv?.status === "draft" ? " & bill" : ""}
-                          </button>
-                        )}
-                        {ph.status !== "done" && (
-                          <button class="btn btn-small btn-ghost" name="status" value="done" type="submit">
-                            Mark done
-                          </button>
-                        )}
-                        {ph.status !== "planned" && (
-                          <button class="linklike small" name="status" value="planned" type="submit">
-                            Reset
-                          </button>
-                        )}
-                      </form>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
+      {sched && (
+        <Section title="Schedule" note={`${formatDate(start)} to ${formatDate(sched.end)}${p.start_date ? "" : ". A guess until there's a start date in Edit details"}`} actions={<CalendarKey />}>
+          <PhaseCalendar
+            phases={phases}
+            start={start}
+            today={todayIso()}
+            actions={(ph) => {
+              const inv = invoiceFor(ph.id);
+              return (
+                <form method="post" action={`/admin/projects/${p.id}/phases/${ph.id}/status`} class="phase-acts">
+                  {inv && <Badge status={inv.status} label={`${inv.number} ${inv.status === "draft" ? "scheduled" : inv.status}`} />}
+                  {ph.status !== "planned" && <Badge status={ph.status} />}
+                  {ph.status === "planned" && (
+                    <button class="act act-go" name="status" value="in_progress" type="submit">
+                      Start{inv?.status === "draft" ? " and bill" : ""}
+                    </button>
+                  )}
+                  {ph.status !== "done" && (
+                    <button class="act" name="status" value="done" type="submit">
+                      Done
+                    </button>
+                  )}
+                  {ph.status !== "planned" && (
+                    <button class="act act-undo" name="status" value="planned" type="submit">
+                      Reset
+                    </button>
+                  )}
+                </form>
+              );
+            }}
+          />
+        </Section>
       )}
 
       <section class="card">
@@ -1317,28 +1294,9 @@ function BillingTab({ p, invoices, payments, site, ownerName }: { p: ProjectWith
                             <button type="button" class="btn btn-small btn-ghost" data-copy={link}>
                               Copy link
                             </button>
-                            <details class="menu">
-                              <summary class="btn btn-small btn-ghost">Mark paid</summary>
-                              <form method="post" action={`/admin/projects/${p.id}/invoices/${inv.id}/paid`} class="menu-panel stack">
-                                <label>
-                                  Method
-                                  <select name="method">
-                                    {Object.entries(PAYMENT_METHODS)
-                                      .filter(([k]) => k !== "card")
-                                      .map(([k, v]) => (
-                                        <option value={k}>{v}</option>
-                                      ))}
-                                  </select>
-                                </label>
-                                <label>
-                                  Reference <span class="opt">optional</span>
-                                  <input name="reference" placeholder="Check # / confirmation" />
-                                </label>
-                                <button class="btn btn-small" type="submit">
-                                  Record payment
-                                </button>
-                              </form>
-                            </details>
+                            <button type="button" class="btn btn-small btn-ghost" popovertarget={`paid-${inv.id}`}>
+                              Mark paid
+                            </button>
                           </>
                         )}
                         {inv.status !== "paid" && inv.status !== "void" && (
@@ -1358,6 +1316,33 @@ function BillingTab({ p, invoices, payments, site, ownerName }: { p: ProjectWith
         ) : (
           <Empty>Invoices are created automatically when the client accepts a quote: one per phase. You can also add one below.</Empty>
         )}
+        {invoices
+          .filter((inv) => inv.status === "open")
+          .map((inv) => (
+            <Panel id={`paid-${inv.id}`} title={`Mark ${inv.number} paid`} sub={`${formatMoney(inv.amount_cents)}, ${inv.description}`}>
+              <form method="post" action={`/admin/projects/${p.id}/invoices/${inv.id}/paid`} class="stack">
+                <label>
+                  How they paid
+                  <select name="method">
+                    {Object.entries(PAYMENT_METHODS)
+                      .filter(([k]) => k !== "card")
+                      .map(([k, v]) => (
+                        <option value={k}>{v}</option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Reference <span class="opt">optional</span>
+                  <input name="reference" placeholder="Check # / confirmation" />
+                </label>
+                <div class="panel-foot">
+                  <button class="btn" type="submit">
+                    Record payment
+                  </button>
+                </div>
+              </form>
+            </Panel>
+          ))}
       </section>
       <div class="grid-2">
         <form method="post" action={`/admin/projects/${p.id}/invoices`} class="card stack">

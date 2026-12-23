@@ -4,11 +4,11 @@ import { raw } from "hono/html";
 import type { AppEnv } from "../../env";
 import { type ClientUser, absoluteUrl, listClientUsers } from "../../lib/accounts";
 import { emailConfigured, sendEmail } from "../../lib/email";
-import { BUILD_STATUSES, type Progress } from "../../lib/progress";
+import { BUILD_STATUSES, type Progress, type BuildStatus } from "../../lib/progress";
 import { getProject, logActivity, touchProject } from "../../lib/services";
 import { type Feature, PRIORITIES, type Priority, type Requirements, emptyRequirements, newFeature, parseStoredRequirements, withIds } from "../../lib/requirements";
 import type { ProjectWithClient } from "../../lib/types";
-import { formatDate, lines, linkify } from "../../lib/util";
+import { formatDate, formatMoment, lines, linkify } from "../../lib/util";
 import {
   type ItemKind,
   type ItemInput,
@@ -44,7 +44,8 @@ import {
   videoEmbed,
   webUrl,
 } from "../../lib/workspace";
-import { AdminLayout, Badge, Empty, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, Empty, Panel, back, Section, type Tone } from "../../views/admin-layout";
+import { Icon } from "../../views/portal-ui";
 import { AttachField, Attachments } from "../../views/files";
 
 /**
@@ -75,7 +76,7 @@ export function NotifyField({ users, clientId, canEmail }: Audience) {
       <input type="checkbox" name="notify" value="1" checked /> Email {names}
     </label>
   ) : (
-    <p class="hint">{names} will see this in the portal. Emails start once RESEND_API_KEY is set.</p>
+    <p class="hint">{names} will see this in the portal. Email isn't connected yet.</p>
   );
 }
 
@@ -89,8 +90,6 @@ export async function emailClient(c: Context<AppEnv>, p: ProjectWithClient, subj
 
 export const told = (n: number) => (n ? ` ${n === 1 ? "One person" : `${n} people`} emailed.` : "");
 
-const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
-
 /* ---------------- Messages ---------------- */
 
 /** Where in admin to find what a message is about. */
@@ -100,7 +99,7 @@ export function topicPage(projectId: string, topic: string): string {
   if (kind === "req") return `${base}/requirement/${id}`;
   if (kind === "note") return `${base}?tab=requirements#note-${id}`;
   if (kind === "item") return `${base}/mockup/${id}`;
-  if (kind === "update" || kind === "task") return `${base}?tab=updates#${kind}-${id}`;
+  if (kind === "update" || kind === "task") return `${base}?tab=${kind}s#${kind}-${id}`;
   if (kind === "files") return `${base}?tab=files`;
   return `${base}?tab=requirements`;
 }
@@ -114,7 +113,7 @@ export function Thread({ p, messages, seen, whole = false }: { p: ProjectWithCli
           <div class="thread-meta">
             <strong>{m.author_name}</strong>
             <span class="muted small">
-              {m.author === "team" ? "Team" : "Client"} · {when(m.created_at)}
+              {m.author === "team" ? "Team" : "Client"} · {formatMoment(m.created_at)}
             </span>
             {m.author === "client" && m.id > seen && <Badge status="open" label="New" />}
           </div>
@@ -189,65 +188,104 @@ workspaceAdminRoutes.post("/:id/messages", async (c) => {
 
 const LEVELS: Record<Priority, string> = { must: "Must have", should: "Should have", could: "Later" };
 
-/** The list of requirements, each with what's been added to it. */
+const LEVEL_TONES: Record<Priority, Tone> = { must: "navy", should: "blue", could: "grey" };
+const BUILD_TONES: Record<BuildStatus, Tone> = { planned: "grey", building: "teal", ready: "violet", done: "green" };
+
+/** The requirements, each with how far along it is and what's been added to it. */
 export function RequirementList({ p, req, counts, progress, audience }: { p: ProjectWithClient; req: Requirements | null; counts: Map<string, TopicCount>; progress: Map<string, Progress>; audience: Audience }) {
   // How far along it is only means something to the client on what they can see.
   const shared = new Set(parseStoredRequirements(p.shared_requirements_json)?.features.map((f) => f.id));
-  const trackable = req?.features.some((f) => shared.has(f.id)) ?? false;
+  const features = PRIORITIES.flatMap((level) => (req?.features ?? []).filter((f) => f.priority === level));
+  const trackable = features.some((f) => shared.has(f.id));
+  const finished = features.filter((f) => progress.get(f.id)?.status === "done").length;
   return (
-    <div class="reqs">
-      <div class="card-head">
-        <h3>Requirements</h3>
+    <Section
+      title="Requirements"
+      id="reqs"
+      count={features.length}
+      note={finished > 0 ? `${finished} finished` : undefined}
+      actions={
         <a class="btn btn-ghost btn-small" href={`/admin/projects/${p.id}/requirement/new`}>
+          <Icon name="plus" />
           Add a requirement
         </a>
-      </div>
-      {req && req.features.length > 0 ? (
-        <ul id="progress">
-          {PRIORITIES.flatMap((level) => req.features.filter((f) => f.priority === level)).map((f) => {
-            const at = progress.get(f.id);
-            const count = counts.get(`req:${f.id}`);
-            const has = [
-              f.description || f.done.length ? "write-up" : "no write-up yet",
-              f.files.length > 0 && `${f.files.length} file${f.files.length === 1 ? "" : "s"}`,
-              count && `${count.n} comment${count.n === 1 ? "" : "s"}`,
-            ].filter(Boolean);
-            return (
-              <li>
-                <a href={`/admin/projects/${p.id}/requirement/${f.id}`}>{f.title}</a>
-                {count && count.fresh > 0 && <Badge status="open" label={`${count.fresh} new`} />}
-                {shared.has(f.id) && (
-                  <select name={`status-${f.id}`} form="progress-form" aria-label={`Progress of ${f.title}`}>
-                    {Object.entries(BUILD_STATUSES).map(([k, label]) => (
-                      <option value={k} selected={k === (at?.status ?? "planned")}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <span class="muted small">
-                  {LEVELS[f.priority]} · {has.join(" · ")}
-                  {at?.confirmed_by && ` · ${at.confirmed_by} says it works`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      }
+    >
+      {features.length > 0 ? (
+        <div class="sheet reqs">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Requirement</th>
+                <th>Priority</th>
+                <th>Write-up</th>
+                <th>Comments</th>
+                <th>Progress</th>
+              </tr>
+            </thead>
+            <tbody>
+              {features.map((f) => {
+                const at = progress.get(f.id);
+                const status = at?.status ?? "planned";
+                const count = counts.get(`req:${f.id}`);
+                return (
+                  <tr class={`t-${BUILD_TONES[status]}`}>
+                    <td class="col-main">
+                      <a href={`/admin/projects/${p.id}/requirement/${f.id}`}>{f.title}</a>
+                      {f.detail && <span class="row-detail">{f.detail}</span>}
+                    </td>
+                    <td>
+                      <span class={`chip t-${LEVEL_TONES[f.priority]}`}>{LEVELS[f.priority]}</span>
+                    </td>
+                    <td>
+                      {f.description || f.done.length ? "Written" : <span class="muted">Not yet</span>}
+                      {f.files.length > 0 && (
+                        <small>
+                          {f.files.length} file{f.files.length === 1 ? "" : "s"}
+                        </small>
+                      )}
+                    </td>
+                    <td>
+                      {count ? count.n : <span class="muted">None</span>}
+                      {count && count.fresh > 0 && (
+                        <>
+                          {" "}
+                          <Badge status="open" label={`${count.fresh} new`} />
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      {shared.has(f.id) ? (
+                        <select name={`status-${f.id}`} form="progress-form" aria-label={`Progress of ${f.title}`}>
+                          {Object.entries(BUILD_STATUSES).map(([k, label]) => (
+                            <option value={k} selected={k === status}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span class="muted">Not shared yet</span>
+                      )}
+                      {at?.confirmed_by && <small>{at.confirmed_by} says it works</small>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {trackable && (
+            <form method="post" action={`/admin/projects/${p.id}/requirements/progress`} id="progress-form" class="sheet-foot">
+              <NotifyField {...audience} />
+              <button class="btn btn-small" type="submit">
+                Save progress
+              </button>
+            </form>
+          )}
+        </div>
       ) : (
-        <p class="muted small">Add one here, or extract them from your notes. Each has its own page for details, files and comments.</p>
+        <Empty>Add one here, or add a meeting and Claude finds them. Each has its own page for details, files and comments.</Empty>
       )}
-      {trackable && (
-        <form method="post" action={`/admin/projects/${p.id}/requirements/progress`} id="progress-form" class="stack">
-          <NotifyField {...audience} />
-          <div class="inline-actions">
-            <button class="btn btn-small" type="submit">
-              Save progress
-            </button>
-            <span class="muted small">Emails go out only when something is ready to try.</span>
-          </div>
-        </form>
-      )}
-    </div>
+    </Section>
   );
 }
 
@@ -273,10 +311,7 @@ workspaceAdminRoutes.get("/:id/requirement/:reqId", async (c) => {
   const attached = f.files.map((id) => files.find((x) => x.id === id)).filter((x) => x !== undefined);
   const shared = parseStoredRequirements(p.shared_requirements_json)?.features.find((x) => x.id === f.id);
   return c.html(
-    <AdminLayout c={c} title={isNew ? "Add a requirement" : f.title}>
-      <p class="crumb">
-        <a href={`/admin/projects/${p.id}?tab=requirements`}>← {p.name}</a>
-      </p>
+    <AdminLayout c={c} title={isNew ? "Add a requirement" : f.title} crumbs={[`/admin/projects/${p.id}?tab=requirements`, p.name]}>
       <div class="grid-wide-left">
         <form method="post" action={`/admin/projects/${p.id}/requirement/${isNew ? "new" : f.id}`} enctype="multipart/form-data" class="card stack" data-busy="Saving…">
           <div class="card-head">
@@ -604,6 +639,9 @@ function ItemCard({ p, item, first, audience }: { p: ProjectWithClient; item: Pr
         </div>
       </div>
       <div class="item-actions">
+        <button type="button" class="linklike" popovertarget={`edit-${item.id}`}>
+          {item.kind === "mockup" ? "Edit or add a version" : "Edit"}
+        </button>
         <form method="post" action={`${action}/share`}>
           <input type="hidden" name="share" value={item.shared_at ? "" : "1"} />
           {!item.shared_at && audience.canEmail && audience.users.length > 0 && <input type="hidden" name="notify" value="1" />}
@@ -624,17 +662,18 @@ function ItemCard({ p, item, first, audience }: { p: ProjectWithClient; item: Pr
           </button>
         </form>
       </div>
-      <details class="item-edit">
-        <summary>{item.kind === "mockup" ? "Edit or add a new version" : "Edit"}</summary>
+      <Panel id={`edit-${item.id}`} title={item.title} sub={item.kind === "mockup" ? "Edit it, or add a new version" : "Edit"}>
         <form method="post" action={action} enctype="multipart/form-data" class="stack" data-busy="Saving…">
           <ItemFields kind={item.kind} item={item} />
           {item.kind === "mockup" && item.shared_at && <p class="hint">New files or a new link make a new version, and the client is asked to review it again.</p>}
           {item.kind === "mockup" && item.shared_at && <NotifyField {...audience} />}
-          <button class="btn" type="submit">
-            Save
-          </button>
+          <div class="panel-foot">
+            <button class="btn" type="submit">
+              Save
+            </button>
+          </div>
         </form>
-      </details>
+      </Panel>
     </li>
   );
 }

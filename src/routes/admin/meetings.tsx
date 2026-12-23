@@ -4,19 +4,22 @@ import type { AppEnv } from "../../env";
 import { listClientUsers } from "../../lib/accounts";
 import { AIError, aiConfigured, readMeetingAI } from "../../lib/ai";
 import { emailConfigured } from "../../lib/email";
-import { type Change, KIND_NAMES, MOVES, type Standing, words as bare, changeBrief } from "../../lib/compare";
-import { type Found, type FoundFeature, type FoundStep, OWNERS, type Picked, addToRequirements, foundNothing, isOwner, parseFound, readMeetingQuick } from "../../lib/meetings";
+import { type Change, MOVES, changeBrief } from "../../lib/compare";
+import { type Found, type FoundStep, type Picked, addToRequirements, foundNothing, isOwner, parseFound, readMeetingQuick } from "../../lib/meetings";
 import { scheduleTimeline } from "../../lib/planning";
+import { projectName } from "../../lib/portal";
 import { BUILD_STATUSES, isBuildStatus, listTasks, listTeamTasks, saveTask, saveTeamTask, setBuildStatus, setTaskDone, setTeamTaskDone } from "../../lib/progress";
 import { PRIORITIES, type Priority, parseStoredRequirements } from "../../lib/requirements";
 import { getPhases, getProject, logActivity, setPhaseStatus, touchProject } from "../../lib/services";
 import { projectState } from "../../lib/standing";
-import { MAX_TRANSCRIPT, type Transcript, findQuote, isDay, keepText, readTranscript } from "../../lib/transcript";
+import { MAX_TRANSCRIPT, type Transcript, isDay, keepText, readTranscript } from "../../lib/transcript";
 import type { Note, ProjectWithClient } from "../../lib/types";
-import { lines, nowIso, randomId, shortDate, todayIso } from "../../lib/util";
+import { dayOf, formatDate, lines, nowIso, randomId, shortDate, todayIso } from "../../lib/util";
 import { type Upload, readUploads, saveFiles, saveRequirements, shareRequirements } from "../../lib/workspace";
-import { AdminLayout, Badge, Empty, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, Empty, Section, Stats, back } from "../../views/admin-layout";
 import { AttachField, Clip } from "../../views/files";
+import { ChangeTable, FeatureTable, ShiftTable, StandingBoard, StepList, StepTable, TranscriptPanel, pairShifts } from "../../views/meeting";
+import { Icon } from "../../views/portal-ui";
 import { type Audience, NotifyField, emailClient, told } from "./workspace";
 
 /**
@@ -39,69 +42,71 @@ const requirementsUrl = (projectId: string) => `/admin/projects/${projectId}?tab
 
 /* ---------------- Pasting one in ---------------- */
 
-/** `projects` is set when it could be for any of them. */
-export function MeetingForm({ action, ai, projects }: { action: string; ai: boolean; projects?: { id: string; name: string; client_name: string }[] }) {
+type PickProject = { id: string; name: string; client_name: string };
+
+function MeetingForm({ ai, projects, about }: { ai: boolean; projects: PickProject[]; about?: string }) {
   return (
-    <form method="post" action={action} enctype="multipart/form-data" class="card stack" id="add-meeting" data-busy="Reading it. This can take a minute…">
-      {!projects && <h2>Add a meeting</h2>}
-      {projects && (
+    <form method="post" action="/admin/meetings/new" enctype="multipart/form-data" class="grid-wide-left" id="add-meeting" data-busy="Reading it. This can take a minute…">
+      <div class="card stack">
+        <label>
+          Transcript or notes
+          <textarea name="body" rows={20} required data-transcript placeholder="Paste it from Zoom, Teams, Google Meet or anywhere else. Your own notes work too." />
+        </label>
+        {/* Shown by admin.js, which reads the file into the box above. */}
+        <label class="attach-pick" data-open-transcript hidden>
+          <input type="file" accept=".txt,.vtt,.srt,.md,.docx" />
+          <Clip />
+          <span>Open a transcript file</span>
+        </label>
+      </div>
+      <div class="card stack">
         <label>
           Project
           <select name="project" required>
             {projects.length !== 1 && <option value="">Choose one</option>}
             {projects.map((p) => (
-              <option value={p.id}>
-                {p.name} · {p.client_name}
+              <option value={p.id} selected={p.id === about}>
+                {projectName(p.name, p.client_name)} · {p.client_name}
               </option>
             ))}
           </select>
         </label>
-      )}
-      <label>
-        Transcript or notes
-        <textarea name="body" rows={12} required data-transcript placeholder="Paste it from Zoom, Teams, Google Meet or anywhere else. Your own notes work too." />
-      </label>
-      {/* Shown by admin.js, which reads the file into the box above. */}
-      <label class="attach-pick" data-open-transcript hidden>
-        <input type="file" accept=".txt,.vtt,.srt,.md,.docx" />
-        <Clip />
-        <span>Open a transcript file</span>
-      </label>
-      <label>
-        Title <span class="opt">optional</span>
-        <input name="title" maxlength={200} placeholder="Discovery call" />
-      </label>
-      <div class="row">
         <label>
-          Date
-          <input type="date" name="met_on" value={todayIso()} data-today />
+          Title <span class="opt">optional</span>
+          <input name="title" maxlength={200} placeholder="Discovery call" />
         </label>
-        <label>
-          Kind
-          <select name="kind">
-            {Object.entries(KINDS).map(([k, label]) => (
-              <option value={k}>{label}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <details class="item-edit">
-        <summary>Attach files or share it with the client</summary>
-        <div class="stack">
-          <AttachField />
-          <label class="check">
-            <input type="checkbox" name="share" value="1" /> Let the client read all of this
+        <div class="row">
+          <label>
+            Date
+            <input type="date" name="met_on" value={todayIso()} data-today />
+          </label>
+          <label>
+            Kind
+            <select name="kind">
+              {Object.entries(KINDS).map(([k, label]) => (
+                <option value={k}>{label}</option>
+              ))}
+            </select>
           </label>
         </div>
-      </details>
-      {!ai && <KeywordNote />}
-      <div class="inline-actions">
-        <button class="btn" type="submit" name="read" value="1">
-          Find requirements and next steps
-        </button>
-        <button class="btn btn-ghost" type="submit" name="read" value="">
-          Just save it
-        </button>
+        <div>
+          <span class="label">
+            Files <span class="opt">optional</span>
+          </span>
+          <AttachField />
+        </div>
+        <label class="check">
+          <input type="checkbox" name="share" value="1" /> Let the client read all of this
+        </label>
+        {!ai && <KeywordNote />}
+        <div class="stack-tight">
+          <button class="btn btn-wide" type="submit" name="read" value="1">
+            Find requirements and next steps
+          </button>
+          <button class="btn btn-ghost btn-wide" type="submit" name="read" value="">
+            Just save it
+          </button>
+        </div>
       </div>
     </form>
   );
@@ -136,7 +141,7 @@ export async function readMeeting(c: Context<AppEnv>, p: ProjectWithClient, note
   const [users, state] = await Promise.all([listClientUsers(db, p.client_id), projectState(db, p, note)]);
   const ctx = {
     transcript: readTranscript(note.body),
-    met: note.met_on ?? note.created_at.slice(0, 10),
+    met: note.met_on ?? dayOf(note.created_at),
     ours: [s.owner_name, s.business_name],
     now: parseStoredRequirements(p.requirements_json),
     state,
@@ -176,20 +181,16 @@ async function addMeeting(c: Context<AppEnv>, p: ProjectWithClient, parsed: Form
 
 const getNote = (db: D1Database, projectId: string, id: string) => db.prepare("SELECT * FROM notes WHERE id = ? AND project_id = ?").bind(id, projectId).first<Note>();
 
-meetingRoutes.post("/:id/notes", async (c) => {
-  const p = await getProject(c.env.DB, c.req.param("id"));
-  if (!p) return c.notFound();
-  return addMeeting(c, p, await c.req.parseBody({ all: true }), requirementsUrl(p.id));
-});
-
 newMeetingRoutes.get("/new", async (c) => {
   const { results } = await c.env.DB.prepare(
     "SELECT p.id, p.name, COALESCE(NULLIF(c.company, ''), c.name) AS client_name FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.status != 'lost' ORDER BY p.updated_at DESC LIMIT 200",
   ).all<{ id: string; name: string; client_name: string }>();
+  const about = results?.find((p) => p.id === c.req.query("project"));
   return c.html(
     <AdminLayout
       c={c}
       title="Add a meeting"
+      crumbs={about && [`/admin/projects/${about.id}`, projectName(about.name, about.client_name)]}
       actions={
         <a class="btn btn-ghost" href="/admin/projects/new">
           New client or project
@@ -197,9 +198,7 @@ newMeetingRoutes.get("/new", async (c) => {
       }
     >
       {results?.length ? (
-        <div class="form-narrow">
-          <MeetingForm action="/admin/meetings/new" ai={aiConfigured(c.env)} projects={results} />
-        </div>
+        <MeetingForm ai={aiConfigured(c.env)} projects={results} about={about?.id} />
       ) : (
         <Empty>
           A meeting belongs to a project. <a href="/admin/projects/new">Start one</a> and paste the transcript there.
@@ -213,243 +212,10 @@ newMeetingRoutes.post("/new", async (c) => {
   const parsed = await c.req.parseBody({ all: true });
   const p = await getProject(c.env.DB, text(parsed, "project", 40));
   if (!p) return back(c, "/admin/meetings/new", undefined, "Choose the project it was about.");
-  return addMeeting(c, p, parsed, "/admin/meetings/new");
+  return addMeeting(c, p, parsed, `/admin/meetings/new?project=${p.id}`);
 });
 
 /* ---------------- Checking what was found ---------------- */
-
-/** The words it came from, linked to where they were said. When they're already on show, only who said them. */
-function Quote({ words, transcript, shown = "" }: { words: string; transcript: Transcript; shown?: string }) {
-  const at = words ? findQuote(transcript.turns, words) : -1;
-  if (at < 0) return null;
-  const who = transcript.turns[at]!.speaker;
-  if (shown && bare(words).endsWith(bare(shown)))
-    return (
-      <a class="found-quote" href={`#t${at}`}>
-        {who ? `${who} said this` : "In the notes"}
-      </a>
-    );
-  return (
-    <a class="found-quote" href={`#t${at}`}>
-      <q>{words}</q> {who}
-    </a>
-  );
-}
-
-/** It also came up in an earlier meeting. */
-const Before = ({ p, at }: { p: ProjectWithClient; at: FoundStep["before"] }) =>
-  at && (
-    <a class="small found-before" href={meetingUrl(p.id, at.note)}>
-      {at.left ? "Left out on" : "Also came up"} {shortDate(at.on)}
-    </a>
-  );
-
-const moveName = (x: Pick<Change, "kind" | "to">) => (MOVES[x.kind] as Record<string, string>)[x.to] ?? "";
-
-/** Something already on the project that the meeting finishes, moves, answers or changes. */
-function ChangeRow({ x, i, transcript, bills }: { x: Change; i: number; transcript: Transcript; bills: boolean }) {
-  const moves = Object.entries(MOVES[x.kind]);
-  const wording = { question: "The answer", limit: "New wording" }[x.kind as string];
-  return (
-    <li class="found found-change">
-      <input type="checkbox" name={`c${i}`} value="1" checked={x.sure} aria-label={`Update ${x.title}`} />
-      <div class="found-main">
-        <div class="found-line">
-          <p class="found-item">
-            <strong>{x.title}</strong>
-            <span class="muted small">{[KIND_NAMES[x.kind], x.was].filter(Boolean).join(", ")}</span>
-          </p>
-          {moves.length > 1 ? (
-            <select name={`c${i}_to`} aria-label="What happened">
-              {moves.map(([k, name]) => (
-                <option value={k} selected={k === x.to}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span class="found-to">{moveName(x)}</span>
-          )}
-          {"moved" in MOVES[x.kind] && <input type="date" name={`c${i}_due`} value={x.due_on ?? ""} aria-label="New date" />}
-        </div>
-        {wording ? (
-          <textarea name={`c${i}_note`} rows={x.note.length > 90 ? 2 : 1} maxlength={500} aria-label={wording} placeholder={wording}>
-            {x.note}
-          </textarea>
-        ) : (
-          x.note && <p class="small">{x.note}</p>
-        )}
-        {bills && <p class="hint">Marking it started opens its invoice.</p>}
-        {x.to === "dropped" && <p class="hint">Takes the requirement and its write-up out of the brief.</p>}
-        <Quote words={x.quote} transcript={transcript} shown={x.note} />
-      </div>
-    </li>
-  );
-}
-
-const SHOWN = 5;
-
-function Listed({ items, empty }: { items: any[]; empty: string }) {
-  if (!items.length) return <p class="muted">{empty}</p>;
-  return (
-    <>
-      <ul>
-        {items.slice(0, SHOWN).map((i) => (
-          <li>{i}</li>
-        ))}
-      </ul>
-      {items.length > SHOWN && (
-        <details class="item-edit">
-          <summary>{items.length - SHOWN} more</summary>
-          <ul>
-            {items.slice(SHOWN).map((i) => (
-              <li>{i}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </>
-  );
-}
-
-/** Where things were when the meeting was read. */
-function StandingCard({ s, comparison, past }: { s: Standing; comparison: string; past: boolean }) {
-  const plan = s.schedule;
-  const late = (on: string | null) => Boolean(on && on < s.on);
-  return (
-    <section class="card stand">
-      <div class="card-head">
-        <h2>{past ? "Where the project stood" : "Where the project stands"}</h2>
-        <span class="muted small">{shortDate(s.on)}</span>
-      </div>
-      {comparison && <p class="stand-lead">{comparison}</p>}
-      <div class="stand-cols">
-        <div>
-          <h3>{s.since ? `Done since ${shortDate(s.since.on)}` : "Done so far"}</h3>
-          <Listed items={s.done} empty="Nothing yet." />
-        </div>
-        <div>
-          <h3>Schedule</h3>
-          {plan ? (
-            <>
-              <ul>
-                {plan.phases.map((x, i) => (
-                  <li class={i === plan.at ? "is-now" : ""}>
-                    {x.name}
-                    <span class={i === plan.at && plan.late ? "small is-late" : "muted small"}>
-                      {x.status === "done" ? "Done" : i === plan.at && plan.late ? `${many(plan.late, "day")} late` : `${x.status === "in_progress" ? "Due" : "By"} ${shortDate(x.end)}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p class="muted">No phases with dates yet.</p>
-          )}
-        </div>
-        <div>
-          <h3>Risks</h3>
-          <Listed items={s.risks} empty="None noted." />
-        </div>
-        <div>
-          <h3>Still open</h3>
-          <Listed
-            items={[
-              ...s.open.map((t) => (
-                <>
-                  {t.title}
-                  <span class={late(t.due_on) ? "small is-late" : "muted small"}>
-                    {OWNERS[t.who]}
-                    {t.due_on && (late(t.due_on) ? `, was due ${shortDate(t.due_on)}` : `, by ${shortDate(t.due_on)}`)}
-                  </span>
-                </>
-              )),
-              ...(s.questions ? [many(s.questions, "open question")] : []),
-            ]}
-            empty="Nothing."
-          />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function FeatureRow({ p, f, i, transcript, titles }: { p: ProjectWithClient; f: FoundFeature; i: number; transcript: Transcript; titles: Map<string, string> }) {
-  const adds = titles.get(f.match);
-  return (
-    <li class="found">
-      <input type="checkbox" name={`f${i}`} value="1" checked={!f.before?.left} aria-label={`Add ${f.title}`} />
-      <div class="found-main">
-        <div class="found-line">
-          {adds ? (
-            <p class="found-adds">
-              Adds to{" "}
-              <a href={`/admin/projects/${p.id}/requirement/${f.match}`} target="_blank" rel="noopener">
-                {adds}
-              </a>
-            </p>
-          ) : (
-            <input name={`f${i}_title`} value={f.title} maxlength={80} aria-label="Requirement" />
-          )}
-          <select name={`f${i}_priority`} aria-label="Priority">
-            {PRIORITIES.map((x) => (
-              <option value={x} selected={x === f.priority}>
-                {{ must: "Must have", should: "Should have", could: "Nice to have" }[x]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <textarea name={`f${i}_detail`} rows={f.detail.length > 90 ? 2 : 1} maxlength={400} aria-label={adds ? "What's new" : "In one sentence"} placeholder="In one sentence">
-          {f.detail}
-        </textarea>
-        {(f.description || f.done.length > 0) && (
-          <details class="item-edit">
-            <summary>Write-up</summary>
-            <div class="stack">
-              <textarea name={`f${i}_description`} rows={Math.min(12, f.description.split("\n").length + 2)} maxlength={8000} aria-label="Write-up">
-                {f.description}
-              </textarea>
-              {f.done.length > 0 && (
-                <label>
-                  Finished when <span class="opt">one per line</span>
-                  <textarea name={`f${i}_done`} rows={f.done.length + 1}>
-                    {f.done.join("\n")}
-                  </textarea>
-                </label>
-              )}
-            </div>
-          </details>
-        )}
-        <Before p={p} at={f.before} />
-        <Quote words={f.quote} transcript={transcript} shown={f.detail} />
-      </div>
-    </li>
-  );
-}
-
-function StepRow({ p, s, i, transcript }: { p: ProjectWithClient; s: FoundStep; i: number; transcript: Transcript }) {
-  return (
-    <li class="found">
-      <input type="checkbox" name={`s${i}`} value="1" checked={!s.before?.left} aria-label={`Add ${s.title}`} />
-      <div class="found-main">
-        <div class="found-line">
-          <input name={`s${i}_title`} value={s.title} maxlength={150} aria-label="Next step" />
-          <select name={`s${i}_owner`} aria-label="Whose it is">
-            {Object.entries(OWNERS).map(([k, label]) => (
-              <option value={k} selected={k === s.owner}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <input type="date" name={`s${i}_due`} value={s.due_on ?? ""} aria-label="By when" />
-        </div>
-        <input name={`s${i}_detail`} value={s.detail} maxlength={2000} aria-label="Details" placeholder="Details, optional" />
-        <Before p={p} at={s.before} />
-        <Quote words={s.quote} transcript={transcript} />
-      </div>
-    </li>
-  );
-}
 
 /** The rest of the brief, a list to a box. Constraints and risks are never shown to the client. */
 const LISTS = [
@@ -461,160 +227,172 @@ const LISTS = [
   ["risks", "Risks", "only you see these"],
 ] as const;
 
+const tally = (parts: [number, string][]) => parts.flatMap(([n, name]) => (n ? [`${n} ${name}`] : [])).join(", ");
+
+/** How much was found, each number leading to its table. */
+function Figures({ found, client, done = false }: { found: Found; client: string; done?: boolean }) {
+  const to = (...moves: string[]) => found.changes.filter((x) => moves.includes(x.to)).length;
+  const more = found.features.filter((f) => f.match).length;
+  const ours = found.steps.filter((x) => x.owner === "team").length;
+  const theirs = found.steps.length - ours;
+  const brief = found.questions.length + found.risks.length;
+  const [updates, reqs, steps, kept] = done ? ["Updated", "Requirements added", "Next steps added", "Questions and risks added"] : ["Updates to the project", "Requirements", "Next steps", "Questions and risks"];
+  return (
+    <Stats
+      items={[
+        { label: steps!, value: String(found.steps.length), sub: tally([[ours, "for our team"], [theirs, `for ${client}`]]) || "None", href: "#steps", icon: "todo", tone: "blue" },
+        { label: updates!, value: String(found.changes.length), sub: tally([[to("done"), "done"], [to("moved"), "moved"], [to("answered", "closed"), "settled"], [to("changed", "building", "ready", "in_progress"), "changed"], [to("dropped"), "to take out"]]) || "None", href: "#updates", icon: "update", tone: "green" },
+        { label: reqs!, value: String(found.features.length), sub: done ? "In the brief" : tally([[found.features.length - more, "new"], [more, "with more detail"]]) || "None", href: "#requirements", icon: "requests", tone: "violet" },
+        { label: kept!, value: String(brief), sub: tally([[found.questions.length, found.questions.length === 1 ? "question" : "questions"], [found.risks.length, found.risks.length === 1 ? "risk" : "risks"]]) || "None", href: "#brief", icon: "flag", tone: found.risks.length ? "red" : "grey" },
+      ]}
+    />
+  );
+}
+
 function Check({ p, note, found, transcript, audience, bills }: { p: ProjectWithClient; note: Note; found: Found; transcript: Transcript; audience: Audience; bills: Set<string> }) {
   const now = parseStoredRequirements(p.requirements_json);
   const titles = new Map((now?.features ?? []).map((f) => [f.id, f.title]));
   const rest = LISTS.filter(([key]) => found[key].length);
   const asksSummary = Boolean(found.summary) && !now?.summary;
+  const { of: before, alone } = pairShifts(found);
+  const noteUrl = (id: string) => meetingUrl(p.id, id);
   return (
-    <form method="post" action={`${meetingUrl(p.id, note.id)}/add`} id="check" class="stack" data-busy="Adding…">
+    <form method="post" action={`${meetingUrl(p.id, note.id)}/add`} id="check" data-busy="Adding…">
       {foundNothing(found) && (
         <Empty>{found.source === "ai" ? "No new requirements or next steps in this one." : "No requirements or next steps stood out. Reading by keywords misses a lot, so check the transcript."}</Empty>
       )}
-      {found.shifts.length > 0 && (
-        <section class="card">
-          <div class="card-head">
-            <h2>Different from before</h2>
-            <span class="muted small">Check which one is right</span>
-          </div>
-          <ul class="shifts">
-            {found.shifts.map((s) => (
-              <li>
-                <p>
-                  <span class="muted small">{s.on ? shortDate(s.on) : "Before"}</span> {s.before}
-                </p>
-                <p>
-                  <span class="muted small">Now</span> {s.now}
-                </p>
-                <Quote words={s.quote} transcript={transcript} />
-              </li>
-            ))}
-          </ul>
-        </section>
+      {found.steps.length > 0 && (
+        <Section title="Next steps" id="steps" count={found.steps.length} note={`${p.client_name} sees theirs on their to-do list. Ours stay here.`}>
+          <StepTable steps={found.steps} transcript={transcript} client={p.client_name} noteUrl={noteUrl} />
+        </Section>
       )}
       {found.changes.length > 0 && (
-        <section class="card">
-          <div class="card-head">
-            <h2>Updates to the project</h2>
-            <span class="muted small">Untick anything that isn't right</span>
-          </div>
-          <ul class="founds">
-            {found.changes.map((x, i) => (
-              <ChangeRow x={x} i={i} transcript={transcript} bills={bills.has(x.id)} />
-            ))}
-          </ul>
-        </section>
+        <Section title="Updates to the project" id="updates" count={found.changes.length} note="Untick anything that isn't right">
+          <ChangeTable changes={found.changes} before={before} transcript={transcript} bills={bills} />
+        </Section>
+      )}
+      {alone.length > 0 && (
+        <Section title="Different from before" id="different" count={alone.length} note="Check which one is right">
+          <ShiftTable shifts={alone} transcript={transcript} />
+        </Section>
       )}
       {found.features.length > 0 && (
-        <section class="card">
-          <div class="card-head">
-            <h2>Requirements</h2>
-            <span class="muted small">Private until you share them</span>
-          </div>
-          <ul class="founds">
-            {found.features.map((f, i) => (
-              <FeatureRow p={p} f={f} i={i} transcript={transcript} titles={titles} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {found.steps.length > 0 && (
-        <section class="card">
-          <div class="card-head">
-            <h2>Next steps</h2>
-            <span class="muted small">The client sees theirs on their to-do list. Ours stay here.</span>
-          </div>
-          <ul class="founds">
-            {found.steps.map((s, i) => (
-              <StepRow p={p} s={s} i={i} transcript={transcript} />
-            ))}
-          </ul>
-        </section>
+        <Section title="Requirements" id="requirements" count={found.features.length} note="Private until you share them">
+          <FeatureTable p={p} found={found} before={before} transcript={transcript} titles={titles} noteUrl={noteUrl} />
+        </Section>
       )}
       {(rest.length > 0 || asksSummary) && (
-        <section class="card stack">
-          <div class="card-head">
-            <h2>For the brief</h2>
-            <span class="muted small">One to a line. Delete what you don't want.</span>
-          </div>
-          {asksSummary && (
-            <label>
-              Summary
-              <textarea name="summary" rows={2} maxlength={2000}>
-                {found.summary}
-              </textarea>
-            </label>
-          )}
-          <div class="row found-lists">
-            {rest.map(([key, label, note]) => (
+        <Section title="For the brief" id="brief" note="One to a line. Delete what you don't want.">
+          <div class="card stack">
+            {asksSummary && (
               <label>
-                <span>
-                  {label} {note && <span class="opt">{note}</span>}
-                </span>
-                <textarea name={key} rows={Math.min(8, found[key].reduce((n, x) => n + Math.ceil(x.length / 48), 1))}>
-                  {found[key].join("\n")}
+                Summary
+                <textarea name="summary" rows={2} maxlength={2000}>
+                  {found.summary}
                 </textarea>
               </label>
-            ))}
+            )}
+            <div class="row found-lists">
+              {rest.map(([key, label, note]) => (
+                <label>
+                  <span>
+                    {label} {note && <span class="opt">{note}</span>}
+                  </span>
+                  <textarea name={key} rows={Math.max(3, found[key].length)}>
+                    {found[key].join("\n")}
+                  </textarea>
+                </label>
+              ))}
+            </div>
           </div>
-        </section>
+        </Section>
       )}
-      <section class="card stack">
-        <h2>Recap</h2>
-        <textarea name="recap" rows={found.recap ? 6 : 3} maxlength={8000} aria-label="Recap" placeholder="What was decided, in a few lines">
-          {found.recap}
-        </textarea>
-        <label class="check">
-          <input type="checkbox" name="share_recap" value="1" /> Share this recap with the client
-        </label>
-        <label class="check">
-          <input type="checkbox" name="share" value="1" /> Share the updated requirements with the client now
-        </label>
-        <NotifyField {...audience} />
-        <div class="inline-actions">
-          <button class="btn" type="submit">
-            Add to the project
-          </button>
+      <Section title="Recap" id="recap" note="What was decided, in a few lines">
+        <div class="card recap-card">
+          <textarea name="recap" rows={found.recap ? 6 : 3} maxlength={8000} aria-label="Recap" placeholder="What was decided, in a few lines">
+            {found.recap}
+          </textarea>
+          <div class="stack-tight">
+            <label class="check">
+              <input type="checkbox" name="share_recap" value="1" /> Share this recap with the client
+            </label>
+            <label class="check">
+              <input type="checkbox" name="share" value="1" /> Share the updated requirements with the client now
+            </label>
+            <NotifyField {...audience} />
+          </div>
         </div>
-      </section>
+      </Section>
+      <div class="check-bar">
+        <p data-ticked>Nothing changes until you add it.</p>
+        <button class="btn" type="submit">
+          Add to the project
+        </button>
+      </div>
     </form>
   );
 }
 
 /** What was added and changed, once it's done. */
-function Added({ p, found }: { p: ProjectWithClient; found: Found }) {
-  const steps = (owner: string) => found.steps.filter((s) => s.owner === owner);
+function Added({ p, found, transcript, client }: { p: ProjectWithClient; found: Found; transcript: Transcript; client: string }) {
   const base = `/admin/projects/${p.id}`;
-  const by = (on: string | null) => (on ? `by ${shortDate(on)}` : "");
-  const groups: [string, string, { title: string; href?: string; meta?: string }[]][] = [
-    ["Updated", `${base}?tab=updates`, found.changes.map((x) => ({ title: x.title, meta: x.to === "moved" ? `now ${by(x.due_on)}` : [moveName(x), x.note].filter(Boolean).join(": ") }))],
-    ["Requirements", requirementsUrl(p.id), found.features.map((f) => ({ title: f.title, href: `${base}/requirement/${f.match}` }))],
-    ["On the client's to-do list", `${base}?tab=updates#tasks`, steps("client").map((s) => ({ title: s.title, meta: by(s.due_on) }))],
-    ["Our next steps", `${base}?tab=updates#ours`, steps("team").map((s) => ({ title: s.title, meta: by(s.due_on) }))],
-    ["Open questions", requirementsUrl(p.id), found.questions.map((title) => ({ title }))],
-    ["Risks", requirementsUrl(p.id), found.risks.map((title) => ({ title }))],
-  ];
-  const filled = groups.filter(([, , items]) => items.length);
-  if (!filled.length) return <Empty>Only the brief changed.</Empty>;
+  const open = (href: string, label: string) => (
+    <a class="sect-link" href={href}>
+      {label}
+    </a>
+  );
+  const kept = (["questions", "risks"] as const).filter((key) => found[key].length);
+  if (!found.changes.length && !found.features.length && !found.steps.length && !kept.length) return <Empty>Only the brief changed.</Empty>;
   return (
     <>
-      {filled.map(([title, href, items]) => (
-        <section class="card">
-          <div class="card-head">
-            <h2>{title}</h2>
-            <a class="small" href={href}>
-              Open
-            </a>
+      {found.steps.length > 0 && (
+        <Section title="Next steps" id="steps" count={found.steps.length} actions={open(`${base}?tab=tasks`, "Open tasks")}>
+          <StepList steps={found.steps} client={client} today={todayIso()} />
+        </Section>
+      )}
+      {found.changes.length > 0 && (
+        <Section title="Updated" id="updates" count={found.changes.length}>
+          <ChangeTable changes={found.changes} before={pairShifts(found).of} transcript={transcript} edit={false} />
+        </Section>
+      )}
+      {found.features.length > 0 && (
+        <Section title="Requirements" id="requirements" count={found.features.length} actions={open(requirementsUrl(p.id), "Open requirements")}>
+          <div class="sheet">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Requirement</th>
+                  <th>Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {found.features.map((f) => (
+                  <tr class="t-violet">
+                    <td class="col-main">
+                      <a href={`${base}/requirement/${f.match}`}>{f.title}</a>
+                      {f.detail && <span class="row-detail">{f.detail}</span>}
+                    </td>
+                    <td>{{ must: "Must have", should: "Should have", could: "Nice to have" }[f.priority]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <ul class="checklist was-added">
-            {items.map((i) => (
-              <li>
-                {i.href ? <a href={i.href}>{i.title}</a> : <span>{i.title}</span>} {i.meta && <span class="muted small">{i.meta}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+        </Section>
+      )}
+      {kept.length > 0 && (
+        <div class={kept.length > 1 ? "grid-2" : ""} id="brief">
+          {kept.map((key) => (
+            <Section title={key === "questions" ? "Open questions" : "Risks"} count={found[key].length}>
+              <ul class="sheet lines">
+                {found[key].map((x) => (
+                  <li>{x}</li>
+                ))}
+              </ul>
+            </Section>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -627,7 +405,7 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
   const transcript = readTranscript(note.body);
   const found = parseFound(note.found_json);
   const checking = found && !note.applied_at;
-  const day = note.met_on ?? note.created_at.slice(0, 10);
+  const day = note.met_on ?? dayOf(note.created_at);
   const [near, drafts] = checking
     ? (
         await db.batch<Record<string, string>>([
@@ -646,26 +424,40 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
   const audience: Audience = { users: await listClientUsers(db, p.client_id), clientId: p.client_id, canEmail: emailConfigured(c.env) };
   const url = meetingUrl(p.id, note.id);
   const ai = aiConfigured(c.env);
+  const title = note.title || KINDS[note.kind as keyof typeof KINDS] || "Note";
   return c.html(
     <AdminLayout
       c={c}
-      title={note.title || KINDS[note.kind as keyof typeof KINDS] || "Note"}
+      title={title}
+      crumbs={[requirementsUrl(p.id), p.name]}
+      heading={
+        <div class="page-heading">
+          <h1>{title}</h1>
+          {checking ? <Badge status="open" label="To check" /> : note.applied_at && <Badge status="done" label={`Added ${shortDate(note.applied_at)}`} />}
+        </div>
+      }
+      sub={
+        <span class="project-head">
+          <span>{formatDate(day)}</span>
+          {transcript.speakers.length > 0 && <span>{names(transcript.speakers.slice(0, 8))}</span>}
+        </span>
+      }
       actions={
-        found && (
-          <form method="post" action={`${url}/read`} data-busy="Reading it…" data-confirm={checking ? "Read it again? Changes you've made on this page will be lost." : "Read it again? It's compared with the project as it is now, and this list of what was added is replaced."}>
-            <button class="btn btn-ghost" type="submit">
-              Read it again
-            </button>
-          </form>
-        )
+        <>
+          {found && (
+            <form method="post" action={`${url}/read`} data-busy="Reading it…" data-confirm={checking ? "Read it again? Changes you've made on this page will be lost." : "Read it again? It's compared with the project as it is now, and this list of what was added is replaced."}>
+              <button class="btn btn-ghost" type="submit">
+                Read it again
+              </button>
+            </form>
+          )}
+          <button type="button" class="btn btn-ghost" popovertarget="transcript">
+            <Icon name="proposal" />
+            {transcript.speakers.length ? "Transcript" : "Notes"}
+          </button>
+        </>
       }
     >
-      <p class="crumb">
-        <a href={requirementsUrl(p.id)}>← {p.name}</a>
-        <span class="muted">{shortDate(note.met_on ?? note.created_at)}</span>
-        {transcript.speakers.length > 0 && <span class="muted">{names(transcript.speakers.slice(0, 8))}</span>}
-        {checking ? <Badge status="open" label="To check" /> : note.applied_at && <Badge status="done" label={`Added ${shortDate(note.applied_at)}`} />}
-      </p>
       {checking && found.problem && (
         <p class="flash flash-err" role="alert">
           {found.problem} These were picked out by keywords instead, so check them closely or read it again.
@@ -681,44 +473,32 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
           There's a newer meeting, <a href={meetingUrl(p.id, newer.id!)}>{shortDate(newer.day!)}</a>. Where the two disagree, go with that one.
         </p>
       )}
-      {found?.standing && <StandingCard s={found.standing} comparison={found.comparison} past={!checking} />}
-      <div class="grid-wide-left meeting">
-        <div class="stack">
-          {checking && !found.problem && found.source === "quick" && !ai && <KeywordNote />}
-          {!found && (
-            <form method="post" action={`${url}/read`} class="card stack" data-busy="Reading it. This can take a minute…">
-              <p>Nothing has been taken from this yet.</p>
-              {!ai && <KeywordNote />}
-              <div>
-                <button class="btn" type="submit">
-                  Find requirements and next steps
-                </button>
-              </div>
-            </form>
-          )}
-          {checking && <Check p={p} note={note} found={found} transcript={transcript} audience={audience} bills={new Set(drafts!.map((x) => x.phase_id!))} />}
-          {found && !checking && <Added p={p} found={found} />}
+      {checking && !found.problem && found.source === "quick" && !ai && (
+        <div class="flash flash-info">
+          <KeywordNote />
         </div>
-        <div class="stack meeting-side">
-          {!checking && found?.recap && (
-            <section class="card">
-              <h2>Recap</h2>
-              <p class="recap">{found.recap}</p>
-            </section>
-          )}
-          <section class="card">
-            <h2>{transcript.speakers.length ? "Transcript" : "Notes"}</h2>
-            <ol class="turns" tabindex={0} aria-label="Transcript">
-              {transcript.turns.map((t, i) => (
-                <li id={`t${i}`}>
-                  {t.speaker && t.speaker !== transcript.turns[i - 1]?.speaker && <strong>{t.speaker}</strong>}
-                  <p>{t.text}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
-      </div>
+      )}
+      {!found && (
+        <form method="post" action={`${url}/read`} class="card stack" data-busy="Reading it. This can take a minute…">
+          <p>Nothing has been taken from this yet.</p>
+          {!ai && <KeywordNote />}
+          <div>
+            <button class="btn" type="submit">
+              Find requirements and next steps
+            </button>
+          </div>
+        </form>
+      )}
+      {found && <Figures found={found} client={p.client_name} done={!checking} />}
+      {!checking && found?.recap && (
+        <Section title="Recap">
+          <p class="card recap">{found.recap}</p>
+        </Section>
+      )}
+      {found && !checking && <Added p={p} found={found} transcript={transcript} client={p.client_name} />}
+      {found?.standing && <StandingBoard s={found.standing} comparison={found.comparison} changes={found.changes} past={!checking} client={p.client_name} />}
+      {checking && <Check p={p} note={note} found={found} transcript={transcript} audience={audience} bills={new Set(drafts!.map((x) => x.phase_id!))} />}
+      <TranscriptPanel transcript={transcript} />
     </AdminLayout>,
   );
 });

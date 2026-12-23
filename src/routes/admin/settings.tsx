@@ -8,6 +8,17 @@ import { AdminLayout, back } from "../../views/admin-layout";
 
 export const settingsRoutes = new Hono<AppEnv>();
 
+const ZONES: [id: string, name: string][] = [
+  ["America/New_York", "Eastern"],
+  ["America/Chicago", "Central"],
+  ["America/Denver", "Mountain"],
+  ["America/Phoenix", "Arizona"],
+  ["America/Los_Angeles", "Pacific"],
+  ["America/Anchorage", "Alaska"],
+  ["Pacific/Honolulu", "Hawaii"],
+  ["UTC", "UTC"],
+];
+
 function Check({ ok, label, hint }: { ok: boolean; label: string; hint: any }) {
   return (
     <li class={ok ? "ok" : "todo"}>
@@ -59,6 +70,17 @@ settingsRoutes.get("/", (c) => {
               <label>
                 Location <span class="opt">optional</span>
                 <input name="location" value={s.location} placeholder="Chicago, IL" />
+              </label>
+              <label>
+                Time zone
+                <select name="time_zone">
+                  {!ZONES.some(([id]) => id === s.time_zone) && <option value={s.time_zone}>{s.time_zone.replace(/_/g, " ")}</option>}
+                  {ZONES.map(([id, name]) => (
+                    <option value={id} selected={id === s.time_zone}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
             <div class="row">
@@ -117,7 +139,7 @@ settingsRoutes.get("/", (c) => {
           </section>
 
           <section class="card stack">
-            <h2>Maintenance plans</h2>
+            <h2>Care plans</h2>
             <p class="muted small">Shown on the site and offered to clients. Leave a name empty to remove a tier.</p>
             {tiers.map((t, i) => (
               <fieldset class="tier-edit">
@@ -232,6 +254,7 @@ settingsRoutes.post("/", async (c) => {
     tagline: v("tagline", 300),
     contact_email: email,
     location: v("location", 100),
+    time_zone: ZONES.some(([id]) => id === v("time_zone")) ? v("time_zone") : current.time_zone,
     photo_url: /^(https:\/\/|\/img\/)/.test(v("photo_url", 500)) ? v("photo_url", 500) : "",
     booking_url: v("booking_url", 300),
     linkedin_url: v("linkedin_url", 300),

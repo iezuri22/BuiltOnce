@@ -5,14 +5,14 @@ import { HEALTH, type ProjectTask, type TeamTask, buildProgress, listTasks, list
 import { parseStoredRequirements } from "./requirements";
 import { getPhases } from "./services";
 import type { Note, ProjectWithClient } from "./types";
-import { lines, todayIso } from "./util";
+import { dayOf, lines, todayIso } from "./util";
 
 /** How much of what was said before is read again. The latest meetings come first. */
 export const EARLIER_CHARS = 240_000;
 
 /** Where a project stands, for reading a new meeting against. `note` is that meeting, which is left out of it. */
 export async function projectState(db: D1Database, p: ProjectWithClient, note: Pick<Note, "id" | "met_on" | "created_at">): Promise<ProjectState> {
-  const met = note.met_on ?? note.created_at.slice(0, 10);
+  const met = note.met_on ?? dayOf(note.created_at);
   const today = todayIso();
   const [phases, progress, tasks, ours, updates, rest] = await Promise.all([
     getPhases(db, p.id),
@@ -63,7 +63,7 @@ export async function projectState(db: D1Database, p: ProjectWithClient, note: P
     ...requests.filter((r) => r.status === "done").map((r) => ({ at: r.updated_at, text: r.title })),
     ...updates.flatMap((u) => lines(u.done ?? "").map((text) => ({ at: u.posted_at!, text }))),
   ]
-    .filter((d) => !since || d.at.slice(0, 10) >= since.on)
+    .filter((d) => !since || dayOf(d.at) >= since.on)
     .sort((a, b) => b.at.localeCompare(a.at));
 
   /* The schedule, once there's a start date. */

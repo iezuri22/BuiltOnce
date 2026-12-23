@@ -1,5 +1,43 @@
-import { describe, expect, it } from "vitest";
-import { addDays, clampText, escapeHtml, formatMoney, isEmail, lines, parseMoneyToCents, renderMarkdown, slugify } from "../../src/lib/util";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_TIME_ZONE, addDays, clampText, dayOf, escapeHtml, formatDate, formatMoney, isEmail, lines, parseMoneyToCents, renderMarkdown, sayDates, setTimeZone, slugify, todayIso } from "../../src/lib/util";
+
+describe("the business's time zone", () => {
+  afterEach(() => {
+    setTimeZone(DEFAULT_TIME_ZONE);
+    vi.useRealTimers();
+  });
+
+  it("dates an evening's work that evening, not tomorrow", () => {
+    expect(dayOf("2026-12-23T02:30:00Z")).toBe("2026-12-22");
+    expect(formatDate("2026-12-23T02:30:00Z")).toBe("Dec 22, 2026");
+    vi.useFakeTimers({ now: new Date("2027-01-01T06:59:00Z") });
+    expect(todayIso()).toBe("2026-12-31");
+    vi.setSystemTime(new Date("2027-01-01T07:00:00Z"));
+    expect(todayIso()).toBe("2027-01-01");
+  });
+
+  it("follows the zone in Settings, and ignores one that doesn't exist", () => {
+    setTimeZone("Asia/Tokyo");
+    expect(dayOf("2026-12-22T16:00:00Z")).toBe("2026-12-23");
+    setTimeZone("Mars/Olympus");
+    expect(dayOf("2026-12-22T16:00:00Z")).toBe("2026-12-23");
+    setTimeZone("America/New_York");
+    expect([dayOf("2026-07-02T03:59:00Z"), dayOf("2026-12-02T04:59:00Z")]).toEqual(["2026-07-01", "2026-12-01"]);
+  });
+
+  it("leaves a plain date alone in every zone", () => {
+    for (const zone of ["Pacific/Honolulu", "UTC", "Pacific/Auckland"]) {
+      setTimeZone(zone);
+      expect([dayOf("2026-12-22"), formatDate("2026-12-22")]).toEqual(["2026-12-22", "Dec 22, 2026"]);
+    }
+  });
+
+  it("puts dates inside a sentence into words", () => {
+    const year = new Date().getUTCFullYear();
+    expect(sayDates(`Launch moves from ${year}-01-08 to ${year}-01-20.`)).toBe("Launch moves from Jan 8 to Jan 20.");
+    expect(sayDates("Order 2026-99-99 and part 12026-01-20")).toBe("Order 2026-99-99 and part 12026-01-20");
+  });
+});
 
 describe("money", () => {
   it("formats whole dollars without cents and keeps cents when present", () => {

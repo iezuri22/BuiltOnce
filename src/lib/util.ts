@@ -19,8 +19,30 @@ export function nowIso(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+/** Where the business is, from Settings. Moments are stored in UTC and shown in its time, so an evening's work isn't dated tomorrow. */
+export const DEFAULT_TIME_ZONE = "America/Phoenix";
+let zone = DEFAULT_TIME_ZONE;
+let days = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
+
+export function setTimeZone(name: string): void {
+  if (name === zone) return;
+  try {
+    days = new Intl.DateTimeFormat("en-CA", { timeZone: name });
+    zone = name;
+  } catch {
+    // Not a time zone: keep the one we have.
+  }
+}
+
+/** The day something happened where the business is, as YYYY-MM-DD. A plain date stays as it is. */
+export function dayOf(iso: string): string {
+  if (iso.length <= 10) return iso;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : days.format(d);
+}
+
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return dayOf(new Date().toISOString());
 }
 
 export function addDays(dateIso: string, days: number): string {
@@ -40,6 +62,14 @@ export function formatMoney(cents: number | null | undefined, opts: { whole?: bo
   }).format(value);
 }
 
+/** "$18.5K": for tiles and axes, where the cents don't matter. */
+export function compactMoney(cents: number): string {
+  const d = cents / 100;
+  if (d >= 1_000_000) return `$${(d / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (d >= 10_000) return `$${(d / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return formatMoney(cents);
+}
+
 /** Parse "$1,250.50" / "1250.5" / "1250" into cents. Returns null for blanks or garbage. */
 export function parseMoneyToCents(input: unknown): number | null {
   if (input === null || input === undefined) return null;
@@ -52,7 +82,7 @@ export function parseMoneyToCents(input: unknown): number | null {
 
 export function formatDate(iso: string | null | undefined, style: "short" | "long" = "short"): string {
   if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? iso + "T00:00:00Z" : iso);
+  const d = new Date(dayOf(iso) + "T00:00:00Z");
   if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
@@ -60,6 +90,18 @@ export function formatDate(iso: string | null | undefined, style: "short" | "lon
     day: "numeric",
     year: "numeric",
   }).format(d);
+}
+
+/** "Tuesday, December 22" */
+export function formatWeekday(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(dayOf(iso) + "T00:00:00Z"));
+}
+
+/** A moment with its time: "Dec 22, 5:14 PM". */
+export function formatMoment(iso: string, opts: Intl.DateTimeFormatOptions = {}): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", { timeZone: zone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...opts }).format(d);
 }
 
 export function slugify(input: string): string {
@@ -169,3 +211,6 @@ export function shortDate(iso: string | null | undefined): string {
   const near = iso && (iso.slice(0, 4) === todayIso().slice(0, 4) || Math.abs(Date.parse(iso) - Date.now()) < 200 * 86_400_000);
   return near ? full.replace(/, \d{4}$/, "") : full;
 }
+
+/** Dates written for a computer, the way people say them: "moves to 2027-01-20" becomes "moves to Jan 20". */
+export const sayDates = (text: string) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => (Number.isNaN(Date.parse(d)) ? d : shortDate(d)));

@@ -10,7 +10,8 @@ import { PROJECT_TYPES, parseStoredRequirements } from "../../lib/requirements";
 import { getPhases, getProject } from "../../lib/services";
 import { PROSPECT_STATUSES, type Content, type Prospect, type ProspectStatus } from "../../lib/types";
 import { addDays, formatDate, nowIso, randomId, renderMarkdown, slugify, todayIso } from "../../lib/util";
-import { AdminLayout, Badge, CopyField, Empty, Tabs, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, CopyField, Empty, Tabs, back, Panel, type Tone } from "../../views/admin-layout";
+import { Icon } from "../../views/portal-ui";
 
 export const marketingRoutes = new Hono<AppEnv>();
 
@@ -118,6 +119,8 @@ async function uniqueSlug(db: D1Database, title: string, exceptId?: string): Pro
   return `${base}-${randomId(4)}`;
 }
 
+const PROSPECT_TONES: Record<keyof typeof PROSPECT_STATUSES, Tone> = { to_contact: "grey", contacted: "blue", replied: "violet", call_booked: "teal", won: "green", not_now: "grey" };
+
 /* ---------------- Overview & studio ---------------- */
 
 marketingRoutes.get("/", async (c) => {
@@ -131,55 +134,55 @@ marketingRoutes.get("/", async (c) => {
     const rows = results ?? [];
     const today = todayIso();
     body = (
-      <div class="stack">
-        <section class="card">
-          <div class="card-head">
-            <h2>Pipeline</h2>
-            <span class="muted small">
-              {Object.entries(PROSPECT_STATUSES)
-                .map(([k, v]) => `${v} ${rows.filter((r) => r.status === k).length}`)
-                .join(" · ")}
-            </span>
+      <>
+        {rows.length > 0 && (
+          <div class="tally">
+            {Object.entries(PROSPECT_STATUSES).map(([k, v]) => (
+              <span class={`chip t-${PROSPECT_TONES[k as keyof typeof PROSPECT_STATUSES]}`}>
+                {v} <b>{rows.filter((r) => r.status === k).length}</b>
+              </span>
+            ))}
           </div>
-          {rows.length ? (
+        )}
+        {rows.length ? (
+          <div class="sheet">
             <table class="table">
               <thead>
                 <tr>
                   <th>Prospect</th>
-                  <th>Status & next follow-up</th>
-                  <th />
+                  <th>Last contact</th>
+                  <th>Status and next follow-up</th>
+                  <th>Outreach</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr id={`p-${r.id}`} class={r.next_follow_up && r.next_follow_up <= today && !["won", "not_now"].includes(r.status) ? "row-due" : ""}>
-                    <td>
-                      <strong>{r.name}</strong>
-                      {r.company && <span class="muted"> · {r.company}</span>}
-                      <div class="muted small">
-                        {[r.email, r.website, r.source].filter(Boolean).join(" · ")}
-                        {r.last_contacted && ` · last contact ${formatDate(r.last_contacted)}`}
-                      </div>
-                      {r.notes && <div class="small">{r.notes}</div>}
-                    </td>
-                    <td>
-                      <form method="post" action={`/admin/marketing/prospects/${r.id}`} class="inline-actions">
-                        <select name="status" aria-label="Status">
-                          {Object.entries(PROSPECT_STATUSES).map(([k, v]) => (
-                            <option value={k} selected={r.status === k}>
-                              {v}
-                            </option>
-                          ))}
-                        </select>
-                        <input type="date" name="next_follow_up" value={r.next_follow_up ?? ""} aria-label="Next follow-up" />
-                        <button class="btn btn-small btn-ghost" type="submit">
-                          Save
-                        </button>
-                      </form>
-                    </td>
-                    <td class="actions">
-                      <div class="inline-actions">
-                        <form method="post" action="/admin/marketing/draft" data-busy="Writing…" class="inline-actions">
+                {rows.map((r) => {
+                  const open = !["won", "not_now"].includes(r.status);
+                  return (
+                    <tr id={`p-${r.id}`} class={open && r.next_follow_up && r.next_follow_up < today ? "row-late" : `t-${PROSPECT_TONES[r.status as keyof typeof PROSPECT_STATUSES] ?? "grey"}`}>
+                      <td class="col-main">
+                        <strong>{r.name}</strong>
+                        <small>{[r.company, r.email, r.website, r.source].filter(Boolean).join(", ")}</small>
+                        {r.notes && <span class="row-detail">{r.notes}</span>}
+                      </td>
+                      <td>{r.last_contacted ? formatDate(r.last_contacted) : <span class="muted">Not yet</span>}</td>
+                      <td>
+                        <form method="post" action={`/admin/marketing/prospects/${r.id}`} class="row-line">
+                          <select name="status" aria-label="Status">
+                            {Object.entries(PROSPECT_STATUSES).map(([k, v]) => (
+                              <option value={k} selected={r.status === k}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
+                          <input type="date" name="next_follow_up" value={r.next_follow_up ?? ""} aria-label="Next follow-up" />
+                          <button class="act act-quiet" type="submit">
+                            Save
+                          </button>
+                        </form>
+                      </td>
+                      <td>
+                        <form method="post" action="/admin/marketing/draft" data-busy="Writing…" class="row-line">
                           <input type="hidden" name="source" value={`ps:${r.id}`} />
                           <input type="hidden" name="kind" value="outreach" />
                           <select name="play" aria-label="Idea to pitch" title="The time-saving idea the email leads with">
@@ -189,28 +192,27 @@ marketingRoutes.get("/", async (c) => {
                               </option>
                             ))}
                           </select>
-                          <button class="btn btn-small" name="mode" value={ai ? "ai" : "template"} type="submit">
-                            {ai ? "✦ " : ""}Draft email
+                          <button class="act act-go" name="mode" value={ai ? "ai" : "template"} type="submit">
+                            Draft email
                           </button>
                         </form>
-                        <form method="post" action={`/admin/marketing/prospects/${r.id}/contacted`}>
-                          <button class="btn btn-small btn-ghost" type="submit" title="Sets last contact to today and a follow-up in 7 days">
+                        <form method="post" action={`/admin/marketing/prospects/${r.id}/contacted`} class="row-line">
+                          <button class="act" type="submit" title="Sets last contact to today and a follow-up in 7 days">
                             Contacted today
                           </button>
                         </form>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          ) : (
-            <Empty>Add people and businesses you'd like to work with. Draft outreach, log contact, and get reminded to follow up.</Empty>
-          )}
-        </section>
-        <form method="post" action="/admin/marketing/prospects" class="card stack form-narrow">
-          <h2>Add a prospect</h2>
-          <div class="row">
+          </div>
+        ) : (
+          <Empty>Add people and businesses you'd like to work with. Draft outreach, log contact, and get reminded to follow up.</Empty>
+        )}
+        <Panel id="add-prospect" title="Add a prospect">
+          <form method="post" action="/admin/marketing/prospects" class="stack">
             <label>
               Name
               <input name="name" required />
@@ -219,8 +221,6 @@ marketingRoutes.get("/", async (c) => {
               Company
               <input name="company" />
             </label>
-          </div>
-          <div class="row">
             <label>
               Email
               <input name="email" type="email" />
@@ -229,26 +229,28 @@ marketingRoutes.get("/", async (c) => {
               Website
               <input name="website" />
             </label>
-          </div>
-          <div class="row">
+            <div class="row">
+              <label>
+                Where you found them
+                <input name="source" placeholder="Referral, LinkedIn, event…" />
+              </label>
+              <label>
+                First follow-up
+                <input type="date" name="next_follow_up" value={todayIso()} />
+              </label>
+            </div>
             <label>
-              Where you found them
-              <input name="source" placeholder="Referral, LinkedIn, event…" />
+              Notes <span class="opt">what they do, what might help them</span>
+              <textarea name="notes" rows={4} />
             </label>
-            <label>
-              First follow-up
-              <input type="date" name="next_follow_up" value={todayIso()} />
-            </label>
-          </div>
-          <label>
-            Notes <span class="opt">what they do, what might help them</span>
-            <textarea name="notes" rows={3} />
-          </label>
-          <button class="btn" type="submit">
-            Add prospect
-          </button>
-        </form>
-      </div>
+            <div>
+              <button class="btn" type="submit">
+                Add prospect
+              </button>
+            </div>
+          </form>
+        </Panel>
+      </>
     );
   } else if (tab === "plays") {
     const usesAi = PLAYS.filter((p) => p.ai).length;
@@ -282,7 +284,7 @@ marketingRoutes.get("/", async (c) => {
                     <input type="hidden" name="source" value={`pl:${p.key}`} />
                     <input type="hidden" name="kind" value="linkedin" />
                     <button class="btn btn-small btn-ghost" name="mode" value={ai ? "ai" : "template"} type="submit">
-                      {ai ? "✦ " : ""}Draft a post
+                      {ai ? "" : ""}Draft a post
                     </button>
                   </form>
                 </div>
@@ -375,8 +377,8 @@ marketingRoutes.get("/", async (c) => {
     body = (
       <div class="grid-2 grid-wide-left">
         <form method="post" action="/admin/marketing/draft" class="card stack" data-busy="Writing your draft…">
-          <h2>Content studio</h2>
-          <p class="muted">Turn your work into posts, case studies and emails. Drafts never invent results; edit before you publish.</p>
+          <h2>Write something</h2>
+          <p class="muted">Turn your work into posts, case studies and emails. Edit before you publish.</p>
           <label>
             What's it about?
             <select name="source">
@@ -419,7 +421,7 @@ marketingRoutes.get("/", async (c) => {
           <div class="inline-actions">
             {ai && (
               <button class="btn" name="mode" value="ai" type="submit">
-                ✦ Draft with Claude
+                Draft with Claude
               </button>
             )}
             <button class={ai ? "btn btn-ghost" : "btn"} name="mode" value="template" type="submit">
@@ -463,7 +465,18 @@ marketingRoutes.get("/", async (c) => {
   }
 
   return c.html(
-    <AdminLayout c={c} title="Marketing">
+    <AdminLayout
+      c={c}
+      title="Marketing"
+      actions={
+        tab === "prospects" && (
+          <button type="button" class="btn" popovertarget="add-prospect">
+            <Icon name="plus" />
+            Add a prospect
+          </button>
+        )
+      }
+    >
       <Tabs
         base="/admin/marketing"
         current={tab}

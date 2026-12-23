@@ -15,7 +15,7 @@ import {
   markUpdatesSeen,
   setTaskDone,
 } from "../lib/progress";
-import { addDays, linkify, lines, renderMarkdown, todayIso } from "../lib/util";
+import { addDays, dayOf, linkify, lines, renderMarkdown, todayIso } from "../lib/util";
 import { type ProjectMessage, clientRoom, deleteOwnFile, isImage, libraryHref, projectLibrary, projectMessages, readUploads, saveFiles, sendProjectMessage } from "../lib/workspace";
 import { AttachField, Attachments, fileKind, fileSize, opensInTab } from "../views/files";
 import { ErrorAlert, Icon, Pill, type Tone, shortDate } from "../views/portal-ui";
@@ -34,7 +34,7 @@ export const HealthPill = ({ health }: { health: Health }) => <Pill tone={HEALTH
 
 /** "December 18", with the year when it isn't this one. */
 const longDate = (iso: string) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", ...(iso.slice(0, 4) === todayIso().slice(0, 4) ? {} : { year: "numeric" }) }).format(new Date(iso));
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", ...(dayOf(iso).slice(0, 4) === todayIso().slice(0, 4) ? {} : { year: "numeric" }) }).format(new Date(dayOf(iso) + "T00:00:00Z"));
 
 /** What got done and what's next, side by side. */
 export function UpdateLists({ update: u }: { update: Pick<ProjectUpdate, "done" | "next"> }) {
@@ -93,7 +93,7 @@ progressRoutes.get("/:id/updates", async (c) => {
   const [updates, messages] = await Promise.all([listUpdates(db, project.id, { posted: true }), projectMessages(db, project.id, ["update:*"])]);
   if (fresh) await markUpdatesSeen(db, user.id, project.id);
   const errOn = c.req.query("on") ?? "";
-  const due = project.status === "active" && updates[0] ? addDays(updates[0].posted_at!.slice(0, 10), UPDATE_EVERY_DAYS) : null;
+  const due = project.status === "active" && updates[0] ? addDays(dayOf(updates[0].posted_at!), UPDATE_EVERY_DAYS) : null;
   return c.html(
     <Page c={c} title="Updates" frame={frame} tab="/updates">
       {updates.length ? (

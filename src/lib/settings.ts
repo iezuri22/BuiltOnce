@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_TIME_ZONE } from "./util";
 
 export const MaintenanceTierSchema = z.object({
   id: z.string(),
@@ -15,6 +16,8 @@ export interface Settings {
   tagline: string;
   contact_email: string;
   location: string;
+  /** An IANA name. Dates everywhere are worked out in it. */
+  time_zone: string;
   /** Square photo for the home page: an https:// link or a path under /img/. */
   photo_url: string;
   booking_url: string;
@@ -76,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tagline: "Websites, apps and automations that take the busywork out of running a small business.",
   contact_email: "iezuri22@gmail.com",
   location: "",
+  time_zone: DEFAULT_TIME_ZONE,
   photo_url: "",
   booking_url: "",
   linkedin_url: "",

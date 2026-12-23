@@ -17,13 +17,14 @@ import {
   seesBilling,
 } from "../../lib/accounts";
 import { emailConfigured, mailtoLink, sendEmail } from "../../lib/email";
-import { billingToken } from "../../lib/portal";
+import { billingToken, projectName } from "../../lib/portal";
 import { createInvoice, createMaintenancePlan, createProject, findOrCreateClient, logActivity } from "../../lib/services";
 import { type SignupDetails, completeSignup, unconfirmedSignups } from "../../lib/signin";
 import { projectTypes, typeNames } from "../../lib/requirements";
 import type { Client, Invoice, MaintenancePlan, Payment, Project } from "../../lib/types";
 import { formatDate, formatMoney, isEmail, nowIso, parseMoneyToCents } from "../../lib/util";
-import { AdminLayout, Badge, CopyField, Empty, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, CopyField, Empty, Mark, Panel, Section, Stats, back, toneOf } from "../../views/admin-layout";
+import { Icon } from "../../views/portal-ui";
 import { PlanTierFields, planOfferFromForm } from "../../views/plan-offer";
 
 export const clientRoutes = new Hono<AppEnv>();
@@ -38,30 +39,36 @@ clientRoutes.get("/", async (c) => {
      FROM clients c ORDER BY c.updated_at DESC`,
   ).all<Client & { project_count: number; lifetime_cents: number; active_plans: number; portal_users: number }>();
   const rows = results ?? [];
-  const signups = await unconfirmedSignups(c.env.DB);
+  const lifetime = rows.reduce((sum, cl) => sum + cl.lifetime_cents, 0);
+  const [signups, { results: projects }] = await Promise.all([
+    unconfirmedSignups(c.env.DB),
+    c.env.DB.prepare("SELECT id, client_id, name, status FROM projects WHERE status != 'lost' ORDER BY updated_at DESC").all<Pick<Project, "id" | "client_id" | "name" | "status">>(),
+  ]);
   return c.html(
     <AdminLayout
       c={c}
       title="Clients"
+      sub={rows.length ? `${rows.length} client${rows.length === 1 ? "" : "s"}${lifetime ? `, ${formatMoney(lifetime)} paid so far` : ""}` : undefined}
       actions={
-        <a class="btn btn-ghost" href="/admin/projects/new">
-          New project
-        </a>
+        <button type="button" class="btn" popovertarget="add-client">
+          <Icon name="plus" />
+          Add a client
+        </button>
       }
     >
       {signups.length > 0 && (
-        <section class="card" id="signups">
-          <div class="card-head">
-            <h2>Waiting for email confirmation</h2>
-            <span class="muted small">{signups.length}</span>
-          </div>
-          <p class="hint">
-            They filled in Start a project but haven't confirmed their email yet. Add one yourself if you know them; they can sign in later with a code.
-          </p>
+        <Section id="signups" title="Sign-ups to confirm" count={signups.length} note="They filled in Start a project and haven't confirmed their email yet" tone="plum">
+          <div class="sheet">
           <table class="table">
+            <thead>
+              <tr>
+                <th>Who</th>
+                <th />
+              </tr>
+            </thead>
             <tbody>
               {signups.map((l) => (
-                <tr>
+                <tr class="t-plum">
                   <td>
                     <strong>{l.details?.name ?? l.name ?? l.email}</strong>
                     {l.details?.company && <span class="muted"> · {l.details.company}</span>}
@@ -88,12 +95,10 @@ clientRoutes.get("/", async (c) => {
               ))}
             </tbody>
           </table>
-        </section>
+          </div>
+        </Section>
       )}
-      <details class="card sub-details" open={rows.length === 0}>
-        <summary>
-          <strong>Add a client</strong> <span class="muted small">For clients who come to you directly. Bill them without a project or a portal account.</span>
-        </summary>
+      <Panel id="add-client" title="Add a client">
         <form method="post" action="/admin/clients" class="stack">
           <div class="row">
             <label>
@@ -121,42 +126,64 @@ clientRoutes.get("/", async (c) => {
             </button>
           </div>
         </form>
-      </details>
-      <section class="card">
-        {rows.length ? (
-          <table class="table">
+      </Panel>
+      {rows.length ? (
+        <div class="sheet">
+          <table class="table clients">
             <thead>
               <tr>
                 <th>Client</th>
                 <th>Contact</th>
-                <th class="num">Projects</th>
-                <th class="num">Lifetime value</th>
-                <th>Maintenance</th>
+                <th>Projects</th>
+                <th>Portal</th>
+                <th>Care plan</th>
+                <th class="num">Paid so far</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((cl) => (
-                <tr>
-                  <td>
-                    <a href={`/admin/clients/${cl.id}`}>{cl.name}</a>
-                    {cl.company && <div class="muted small">{cl.company}</div>}
-                  </td>
-                  <td class="small">
-                    {cl.email && <a href={`mailto:${cl.email}`}>{cl.email}</a>}
-                    {cl.phone && <div class="muted">{cl.phone}</div>}
-                    <div class="muted">{cl.portal_users ? `${cl.portal_users} in portal` : "No portal access"}</div>
-                  </td>
-                  <td class="num">{cl.project_count}</td>
-                  <td class="num">{cl.lifetime_cents ? formatMoney(cl.lifetime_cents) : "—"}</td>
-                  <td>{cl.active_plans ? <Badge status="active" label={`${cl.active_plans} active`} /> : <span class="muted small">—</span>}</td>
-                </tr>
-              ))}
+              {rows.map((cl) => {
+                const mine = projects.filter((p) => p.client_id === cl.id);
+                return (
+                  <tr class={`t-${toneOf(cl.company || cl.name)}`}>
+                    <td class="col-main">
+                      <span class="with-mark">
+                        <Mark name={cl.company || cl.name} />
+                        <span>
+                          <a href={`/admin/clients/${cl.id}`}>{cl.name}</a>
+                          {cl.company && <small>{cl.company}</small>}
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      {cl.email ? <a class="plain" href={`mailto:${cl.email}`}>{cl.email}</a> : <span class="muted">No email</span>}
+                      {cl.phone && <small>{cl.phone}</small>}
+                    </td>
+                    <td>
+                      {mine.length ? (
+                        <span class="chips">
+                          {mine.slice(0, 3).map((p) => (
+                            <a class={`chip s-${p.status}`} href={`/admin/projects/${p.id}`}>
+                              {projectName(p.name, cl.company || cl.name)}
+                            </a>
+                          ))}
+                          {mine.length > 3 && <small>and {mine.length - 3} more</small>}
+                        </span>
+                      ) : (
+                        <span class="muted">None</span>
+                      )}
+                    </td>
+                    <td>{cl.portal_users ? `${cl.portal_users} ${cl.portal_users === 1 ? "person" : "people"}` : <span class="muted">Not invited</span>}</td>
+                    <td>{cl.active_plans ? <Badge status="paid" label="Active" /> : <span class="muted">None</span>}</td>
+                    <td class="num">{formatMoney(cl.lifetime_cents)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        ) : (
-          <Empty>Clients appear here when someone signs up through Start a project, or when you add one.</Empty>
-        )}
-      </section>
+        </div>
+      ) : (
+        <Empty>Clients appear here when someone signs up through Start a project, or when you add one.</Empty>
+      )}
     </AdminLayout>,
   );
 });
@@ -217,58 +244,119 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
       </select>
     </label>
   );
+  const paid = payments.reduce((sum, x) => sum + x.amount_cents, 0);
+  const monthly = plans.filter((m) => m.status === "active" || m.status === "past_due").reduce((sum, m) => sum + m.monthly_cents, 0);
+  const contact = [cl.company, cl.email, cl.phone].filter(Boolean);
   return (
     <AdminLayout
       c={c}
       title={cl.name}
+      crumbs={["/admin/clients", "Clients"]}
+      heading={
+        <div class="page-heading">
+          <Mark name={org} />
+          <h1>{cl.name}</h1>
+        </div>
+      }
+      sub={
+        contact.length > 0 && (
+          <span class="project-head">
+            {contact.map((x) => (
+              <span>{x}</span>
+            ))}
+          </span>
+        )
+      }
       actions={
-        <a class="btn" href={`/admin/projects/new?client=${cl.id}`}>
-          New project for {cl.name.split(" ")[0]}
-        </a>
+        <>
+          <button type="button" class="btn btn-ghost" popovertarget="contact">
+            Edit details
+          </button>
+          <a class="btn" href={`/admin/projects/new?client=${cl.id}`}>
+            <Icon name="plus" />
+            New project
+          </a>
+        </>
       }
     >
-      <div class="grid-2">
-        <div class="stack">
-          <form method="post" action={base} class="card stack">
-            <h2>Contact</h2>
-            <div class="row">
-              <label>
-                Name
-                <input name="name" value={cl.name} required />
-              </label>
-              <label>
-                Company
-                <input name="company" value={cl.company ?? ""} />
-              </label>
-            </div>
-            <div class="row">
-              <label>
-                Email
-                <input name="email" type="email" value={cl.email ?? ""} />
-              </label>
-              <label>
-                Phone
-                <input name="phone" value={cl.phone ?? ""} />
-              </label>
-            </div>
-            <label>
-              Website
-              <input name="website" value={cl.website ?? ""} />
-            </label>
-            <label>
-              Notes
-              <textarea name="notes" rows={4}>
-                {cl.notes ?? ""}
-              </textarea>
-            </label>
-            <p class="muted small">
-              Source: {cl.source ?? "—"} · added {formatDate(cl.created_at)}
-            </p>
+      <Stats
+        items={[
+          { label: "Paid so far", value: formatMoney(paid), sub: `${payments.length} payment${payments.length === 1 ? "" : "s"}`, icon: "billing", tone: "green" },
+          { label: "Due now", value: formatMoney(openDue), sub: openDue ? "Waiting for payment" : "Nothing due", icon: "invoice", tone: "blue" },
+          { label: "Care plans each month", value: formatMoney(monthly), sub: monthly ? "Active" : "None active", icon: "care", tone: "teal" },
+          { label: "People in the portal", value: String(users.length), sub: invites.length ? `${invites.length} invited` : users.length ? "Can sign in" : "No one invited yet", href: "#portal", icon: "team", tone: "violet" },
+        ]}
+      />
+      <Section title="Projects" id="projects" count={projects.length}>
+        {projects.length ? (
+          <div class="sheet">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Stage</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projects.map((p) => (
+                  <tr class={`s-${p.status}`}>
+                    <td class="col-main">
+                      <a href={`/admin/projects/${p.id}`}>{p.name}</a>
+                    </td>
+                    <td>
+                      <Badge status={p.status} />
+                    </td>
+                    <td class="muted">{formatDate(p.updated_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <Empty>No projects yet.</Empty>
+        )}
+      </Section>
+      <Panel id="contact" title="Client details">
+        <form method="post" action={base} class="stack">
+          <label>
+            Name
+            <input name="name" value={cl.name} required />
+          </label>
+          <label>
+            Company
+            <input name="company" value={cl.company ?? ""} />
+          </label>
+          <label>
+            Email
+            <input name="email" type="email" value={cl.email ?? ""} />
+          </label>
+          <label>
+            Phone
+            <input name="phone" value={cl.phone ?? ""} />
+          </label>
+          <label>
+            Website
+            <input name="website" value={cl.website ?? ""} />
+          </label>
+          <label>
+            Notes
+            <textarea name="notes" rows={5}>
+              {cl.notes ?? ""}
+            </textarea>
+          </label>
+          <p class="hint">
+            {cl.source ? `Came from: ${cl.source}. ` : ""}Added {formatDate(cl.created_at)}.
+          </p>
+          <div>
             <button class="btn" type="submit">
               Save
             </button>
-          </form>
-
+          </div>
+        </form>
+      </Panel>
+      <div class="grid-2">
+        <div class="stack">
           <section class="card" id="portal">
             <div class="card-head">
               <h2>Portal access</h2>
@@ -408,7 +496,7 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                   {invoices.map((i) => (
                     <tr>
                       <td>
-                        <a href={`/admin/projects/${i.project_id}?tab=billing`}>{i.number}</a> {i.description}
+                        <a href={`/admin/projects/${i.project_id}?tab=billing`}>{i.number}</a> {i.description.replace(/^.*? — /, "")}
                         <div class="muted small">{i.project_name}</div>
                       </td>
                       <td class="num">{formatMoney(i.amount_cents)}</td>
@@ -425,7 +513,7 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
                       </td>
                       <td class="num">{formatMoney(m.monthly_cents)}/mo</td>
                       <td>
-                        <Badge status={m.status} />
+                        <Badge status={m.status} label={m.status === "active" ? "Active" : undefined} />
                       </td>
                     </tr>
                   ))}
@@ -470,28 +558,14 @@ async function clientPage(c: Context<AppEnv>, id: string, shown?: ShownLink) {
             </details>
           </section>
           <section class="card">
-            <h2>Projects</h2>
-            {projects.length ? (
-              <ul class="plain-list">
-                {projects.map((p) => (
-                  <li>
-                    <a href={`/admin/projects/${p.id}`}>{p.name}</a> <Badge status={p.status} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>No projects yet.</Empty>
-            )}
-          </section>
-          <section class="card">
-            <h2>Payments · {formatMoney(payments.reduce((s, x) => s + x.amount_cents, 0))}</h2>
+            <h2>Payments</h2>
             {payments.length ? (
               <table class="table">
                 <tbody>
                   {payments.map((pay) => (
                     <tr>
                       <td>{formatDate(pay.paid_at)}</td>
-                      <td class="muted small">{pay.plan_id ? "Maintenance" : "Project"}</td>
+                      <td class="muted small">{pay.plan_id ? "Care plan" : "Project"}</td>
                       <td class="num">{formatMoney(pay.amount_cents)}</td>
                     </tr>
                   ))}

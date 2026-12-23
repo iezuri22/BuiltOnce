@@ -1,7 +1,7 @@
 import { type Changes, type Feature, countChanges, parseStoredRequirements, requirementChanges } from "./requirements";
 import { logActivity, touchProject } from "./services";
 import type { ProjectWithClient } from "./types";
-import { nowIso, randomId } from "./util";
+import { addDays, nowIso, randomId } from "./util";
 import { type StoredFile, type Upload, saveFiles, sendProjectMessage } from "./workspace";
 
 /** How a project is going, for the client: updates from the team, what we need from them, and requirements they approve and watch get built. */
@@ -106,6 +106,8 @@ export interface UpdateDue {
   id: string;
   name: string;
   last: string | null;
+  /** When the work began. */
+  start: string;
 }
 
 /** Projects being built that have gone a week without an update. */
@@ -171,12 +173,38 @@ export async function listTeamTasks(db: D1Database, projectId: string): Promise<
   return results ?? [];
 }
 
-/** Everything the team still has to do, across projects. */
-export async function openTeamTasks(db: D1Database): Promise<(TeamTask & { project_name: string })[]> {
+export type Side = "team" | "client";
+
+/** Something to do and whose it is: ours, or the client's. */
+export interface WorkTask extends ProjectTask {
+  side: Side;
+  project_name: string;
+  client_name: string;
+  client_company: string | null;
+}
+
+/** Everything to do across projects, soonest first, then what's been finished since a given moment. */
+export async function allTasks(db: D1Database, { project = null, since }: { project?: string | null; since: string }): Promise<WorkTask[]> {
   const { results } = await db
-    .prepare(`SELECT t.*, p.name AS project_name FROM team_tasks t JOIN projects p ON p.id = t.project_id WHERE p.status != 'lost' AND t.done_at IS NULL ORDER BY ${TASK_ORDER} LIMIT 50`)
-    .all<TeamTask & { project_name: string }>();
+    .prepare(
+      `SELECT t.*, p.name AS project_name, c.name AS client_name, c.company AS client_company
+       FROM (SELECT 'team' AS side, id, project_id, title, detail, due_on, done_at, NULL AS done_by, created_at FROM team_tasks
+             UNION ALL SELECT 'client', id, project_id, title, detail, due_on, done_at, done_by, created_at FROM project_tasks) t
+       JOIN projects p ON p.id = t.project_id JOIN clients c ON c.id = p.client_id
+       WHERE (?1 IS NULL OR t.project_id = ?1) AND (p.status != 'lost' OR ?1 IS NOT NULL) AND (t.done_at IS NULL OR t.done_at >= ?2)
+       ORDER BY ${TASK_ORDER} LIMIT 500`,
+    )
+    .bind(project, since)
+    .all<WorkTask>();
   return results ?? [];
+}
+
+export const DUE_GROUPS = { late: "Late", week: "Due this week", later: "Later", none: "No date" } as const;
+export type DueGroup = keyof typeof DUE_GROUPS;
+
+/** Which part of the list something open belongs in. */
+export function dueGroup(due: string | null, today: string): DueGroup {
+  return !due ? "none" : due < today ? "late" : due <= addDays(today, 7) ? "week" : "later";
 }
 
 export async function saveTeamTask(db: D1Database, projectId: string, id: string | null, input: TaskInput) {

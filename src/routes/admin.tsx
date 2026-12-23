@@ -11,7 +11,10 @@ import { newMeetingRoutes } from "./admin/meetings";
 import { projectRoutes } from "./admin/projects";
 import { requestRoutes } from "./admin/requests";
 import { settingsRoutes } from "./admin/settings";
+import { taskRoutes } from "./admin/tasks";
 import { fileResponse } from "../lib/workspace";
+import { todayIso } from "../lib/util";
+import { AdminHead, loadAdminNav } from "../views/admin-layout";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -20,24 +23,14 @@ function LoginPage({ error, configured, next }: { error?: string; configured: bo
     <>
       {raw("<!DOCTYPE html>")}
       <html lang="en">
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <meta name="robots" content="noindex" />
-          <meta name="color-scheme" content="light" />
-          <meta name="theme-color" content="#f4f3ef" />
-          <title>Sign in · Built Once</title>
-          <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
-          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..800;1,400..800&display=swap" />
-          <link rel="stylesheet" href="/css/admin.css" />
-        </head>
+        <AdminHead title="Sign in · Built Once" />
         <body class="login-body">
           <main class="login-card">
             <p class="brand">
-              <span class="brand-mark" aria-hidden="true">B</span>
-                Built Once
+              <span class="brand-mark" aria-hidden="true">
+                B
+              </span>
+              Built Once
             </p>
             {configured ? (
               <form method="post" action="/admin/login" class="stack">
@@ -110,11 +103,13 @@ adminRoutes.use("*", async (c, next) => {
     if (origin && new URL(origin).host !== new URL(c.req.url).host) return c.text("Cross-site request blocked.", 403);
   }
   c.header("Cache-Control", "no-store");
+  if (c.req.method === "GET" && !c.req.path.startsWith("/admin/files/")) c.set("adminNav", await loadAdminNav(c.env.DB, todayIso()));
   await next();
 });
 
 adminRoutes.route("/", dashboardRoutes);
 adminRoutes.route("/projects", projectRoutes);
+adminRoutes.route("/tasks", taskRoutes);
 adminRoutes.route("/meetings", newMeetingRoutes);
 adminRoutes.get("/files/:fileId", async (c) => (await fileResponse(c.env.DB, c.req.param("fileId"))) ?? c.notFound());
 adminRoutes.route("/clients", clientRoutes);

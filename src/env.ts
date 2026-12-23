@@ -1,5 +1,6 @@
 import type { PortalUser } from "./lib/accounts";
 import type { Settings } from "./lib/settings";
+import type { AdminNav } from "./views/admin-layout";
 
 export interface Env {
   DB: D1Database;
@@ -22,4 +23,4 @@ export interface Env {
 }
 
 /** clientUser is the signed-in client portal user, if any (loaded once per request). */
-export type AppEnv = { Bindings: Env; Variables: { settings: Settings; clientUser: PortalUser | null } };
+export type AppEnv = { Bindings: Env; Variables: { settings: Settings; clientUser: PortalUser | null; adminNav?: AdminNav } };

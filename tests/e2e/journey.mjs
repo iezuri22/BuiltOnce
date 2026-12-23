@@ -596,7 +596,8 @@ try {
   await admin.fill("input[name=password]", PASSWORD);
   await admin.click("button[type=submit]");
   await admin.waitForURL(BASE + "/admin");
-  check(await admin.getByText("New inquiry: Bright Path Home Care").isVisible(), "dashboard shows the new inquiry");
+  const inquiry = admin.locator(".attention tr", { hasText: "Bright Path Home Care" }).filter({ hasText: "New inquiry" });
+  check(await inquiry.isVisible(), "dashboard shows the new inquiry");
   const cookies = await adminCtx.cookies();
   const session = cookies.find((c) => c.name === "bo_session");
   check(session && session.httpOnly && session.sameSite === "Strict", "session cookie is HttpOnly and SameSite=Strict");
@@ -610,19 +611,20 @@ try {
 
   /* ---------- 3. Notes → requirements ---------- */
   step("Meeting notes to a requirements brief (Claude)");
-  await admin.getByText("New inquiry: Bright Path Home Care").click();
+  await inquiry.locator("a").first().click();
   await admin.waitForURL(/\/admin\/projects\/[^/?]+$/);
   const projectUrl = admin.url();
   const projectId = projectUrl.split("/").pop();
   await admin.goto(projectUrl + "?tab=requirements");
   check(await admin.getByText("Project request from Dana Whitfield").isVisible(), "the portal request became a project note");
-  await admin.fill("form[action$='/notes'] input[name=title]", "Discovery call");
+  await admin.click("a:has-text('Add a meeting')");
+  await admin.waitForURL(/meetings\/new\?project=/);
+  await admin.fill("#add-meeting input[name=title]", "Discovery call");
   await admin.fill(
-    "form[action$='/notes'] textarea[name=body]",
+    "#add-meeting textarea[name=body]",
     "Call with Dana. Families call all day to book visits. They need online booking and a staff schedule. Twilio texts the day before. Budget around $8k, launch by March.",
   );
-  await admin.click("form[action$='/notes'] button[name=read][value='']");
-  await admin.waitForLoadState();
+  await Promise.all([admin.waitForURL(/tab=requirements/), admin.click("#add-meeting button[name=read][value='']")]);
   check(await admin.getByText("Discovery call").first().isVisible(), "meeting note saved");
   await admin.click("details.rewrite > summary");
   await admin.click("button[name=mode][value=ai]");
@@ -656,7 +658,7 @@ try {
   await admin.click("form[data-phases] button[type=submit]");
   await admin.waitForLoadState();
   check(await admin.locator(".flash-ok").isVisible(), "plan saved");
-  check((await admin.locator(".gantt-row").count()) === 4, "timeline shows four phases");
+  check((await admin.locator(".road-row").count()) === 4, "timeline shows four phases");
   await shot(admin, "04-plan");
 
   /* ---------- 5. Quote ---------- */
@@ -705,9 +707,9 @@ try {
   await admin.goto(projectUrl + "?tab=billing");
   const openRow = admin.locator("tr", { hasText: "Design" });
   check(await openRow.getByText("Open").first().isVisible(), "starting a phase opens its invoice");
-  await openRow.locator("details.menu summary").click();
-  await openRow.locator("select[name=method]").selectOption("zelle");
-  await openRow.locator("form.menu-panel button[type=submit]").click();
+  await openRow.getByRole("button", { name: "Mark paid" }).click();
+  await admin.locator(".panel:popover-open select[name=method]").selectOption("zelle");
+  await admin.locator(".panel:popover-open button[type=submit]").click();
   await admin.waitForLoadState();
   check(await admin.locator("tr", { hasText: "Design" }).getByText("Paid").first().isVisible(), "manual Zelle payment recorded");
   await shot(admin, "07-billing");
@@ -751,7 +753,7 @@ try {
   const requestUrl = pub.url().split("?")[0];
   check(await pub.locator(".msg-client", { hasText: "Spanish version" }).isVisible(), "request opens with the client's message");
   await admin.goto(BASE + "/admin");
-  check(await admin.getByText("Reply: Add Spanish to the booking form").isVisible(), "admin dashboard flags the new request");
+  check(await admin.locator(".attention tr", { hasText: "Add Spanish to the booking form" }).getByText("Request", { exact: true }).isVisible(), "admin dashboard flags the new request");
   await admin.goto(BASE + "/admin/requests");
   await admin.click("text=Add Spanish to the booking form");
   await admin.waitForURL(/\/admin\/requests\/[^/?]+$/);
@@ -868,7 +870,7 @@ try {
   await admin.goto(BASE + "/admin");
   check(await admin.getByText("2 messages from Dana Whitfield").isVisible(), "the dashboard shows the client's answer and comments");
   await admin.goto(BASE + "/admin/requests");
-  check(await admin.locator("a", { hasText: "Please show evening visits too." }).isVisible(), "so does the inbox");
+  check(await admin.locator("tr", { hasText: "Please show evening visits too." }).isVisible(), "so does the inbox");
   await admin.goto(tabUrl("messages"));
   check((await admin.locator(".thread-msg", { hasText: "Please show evening visits too." }).locator(".thread-about").innerText()) === "Booking page" && (await admin.locator(".thread-msg", { hasText: "about a third" }).isVisible()), "the conversation says what each one is about");
   await shot(admin, "08b2-admin-messages");
@@ -877,7 +879,7 @@ try {
 
   await admin.goto(tabUrl("mockups"));
   const booking = admin.locator(".item", { hasText: "Booking page" });
-  await booking.locator(".item-edit summary").click();
+  await booking.getByRole("button", { name: "Edit or add a version" }).click();
   await booking.locator("input[type=file]").setInputFiles({ name: "booking-2.png", mimeType: "image/png", buffer: await pub.screenshot() });
   await booking.locator("button:has-text('Save')").click();
   await admin.locator(".flash-ok").waitFor();
@@ -1024,9 +1026,9 @@ try {
   check((await strayTopic("req:nope")) === 404 && (await strayTopic(`item:${draftId}`)) === 404 && (await strayTopic("")) === 404, "only what's shared can be commented on");
 
   await admin.goto(BASE + "/admin/requests");
-  check(await admin.locator("a", { hasText: "Sent a file" }).isVisible(), "the inbox shows the comment, even with no words");
+  check(await admin.locator("tr", { hasText: "Sent a file" }).isVisible(), "the inbox shows the comment, even with no words");
   await admin.goto(tabUrl("requirements"));
-  check(await admin.locator(".reqs li", { hasText: "Online booking form" }).getByText("2 new").isVisible(), "so does the list of requirements");
+  check(await admin.locator(".reqs tr", { hasText: "Online booking form" }).getByText("2 new").isVisible(), "so does the list of requirements");
   await admin.click(".reqs a:has-text('Online booking form')");
   check((await admin.locator("#comments .thread-msg").count()) === 2 && (await admin.locator("#comments .attached-images img").evaluate((i) => i.decode().then(() => i.naturalWidth))) === 60, "admin reads the thread with its files");
   await admin.fill("#write textarea[name=body]", "Yes. We'll add that as a choice.");
@@ -1207,7 +1209,7 @@ try {
   check(newBillingLink !== billingLink && (await fetch(billingLink)).status === 404, "a new billing link turns off the old one");
 
   await admin.goto(BASE + "/admin/clients");
-  await admin.click("summary:has-text('Add a client')");
+  await admin.click("button:has-text('Add a client')");
   await admin.fill("form[action='/admin/clients'] input[name=name]", "Rosa Diaz");
   await admin.fill("form[action='/admin/clients'] input[name=company]", "Diaz Dental");
   await admin.fill("form[action='/admin/clients'] input[name=email]", "rosa@diazdental.example");
@@ -1220,12 +1222,12 @@ try {
   await admin.fill("#billing form[action$='/invoices'] input[name=amount]", "300");
   await admin.click("#billing form[action$='/invoices'] button[type=submit]");
   await admin.waitForLoadState();
-  check(await admin.locator("section.card", { hasText: "Projects" }).getByText("Diaz Dental — Ongoing work").isVisible(), "the invoice goes on an ongoing-work project");
+  check(await admin.locator(".sect", { hasText: "Projects" }).getByText("Diaz Dental — Ongoing work").first().isVisible(), "the invoice goes on an ongoing-work project");
   await admin.click("#billing summary:has-text('Offer a care plan')");
   await admin.click("#billing form[action$='/plans'] button[type=submit]");
   await admin.waitForLoadState();
   check(await admin.locator(".flash-ok", { hasText: "care plan offered" }).isVisible(), "admin offers a care plan from the client page");
-  check((await admin.locator("section.card", { hasText: "Projects" }).locator("li").count()) === 1, "the plan reuses the same ongoing-work project");
+  check((await admin.locator(".sect", { hasText: "Projects" }).locator("tbody tr").count()) === 1, "the plan reuses the same ongoing-work project");
   await shot(admin, "08c-admin-client-billing");
   await bill.goto(await admin.locator("#billing .copy-field input").inputValue());
   check((await bill.locator(".bill-total strong").innerText()) === "$300", "the new client's billing page shows the invoice");
@@ -1258,7 +1260,7 @@ try {
   await priyaCtx.close();
   await admin.goto(BASE + "/admin/clients");
   const waiting = admin.locator("#signups");
-  check((await waiting.locator("tr").count()) === 2, "admin lists sign-ups waiting for email confirmation");
+  check((await waiting.locator("tbody tr").count()) === 2, "admin lists sign-ups waiting for email confirmation");
   check(await waiting.locator("tr", { hasText: "Priya Shah" }).getByText("Billing and payroll. Let’s talk it through.").isVisible(), "with what they tapped, when they wrote nothing");
   await waiting.locator("tr", { hasText: "Dana W" }).locator("button", { hasText: "Dismiss" }).click();
   await admin.waitForLoadState();
@@ -1289,7 +1291,7 @@ try {
   check((await signedWebhook(paidEvent)).status === 200, "signed invoice.paid accepted");
   check((await signedWebhook(paidEvent)).status === 200, "duplicate delivery accepted (idempotent)");
   await admin.goto(BASE + "/admin/billing?tab=payments");
-  check((await admin.locator("tr", { hasText: "Grow maintenance" }).count()) === 1, "monthly payment recorded once");
+  check((await admin.locator("tr", { hasText: "Grow care plan" }).count()) === 1, "monthly payment recorded once");
   const failed = await signedWebhook({
     id: "evt_failed_1",
     type: "invoice.payment_failed",
@@ -1332,6 +1334,7 @@ try {
   await shot(admin, "10-plays-mobile");
   await admin.setViewportSize({ width: 1360, height: 900 });
   await admin.goto(BASE + "/admin/marketing?tab=prospects");
+  await admin.click("button:has-text('Add a prospect')");
   await admin.fill("form[action='/admin/marketing/prospects'] input[name=name]", "Sam Rivera");
   await admin.fill("form[action='/admin/marketing/prospects'] input[name=company]", "Northside Clinic");
   await admin.fill("form[action='/admin/marketing/prospects'] textarea[name=notes]", "Still uses PDF forms and paper signatures for patient intake.");
@@ -1346,7 +1349,8 @@ try {
 
   /* ---------- 11. Dashboard & admin pages ---------- */
   step("A later meeting, read by Claude against the project");
-  await admin.goto(projectUrl + "?tab=requirements");
+  const newMeeting = `${BASE}/admin/meetings/new?project=${projectId}`;
+  await admin.goto(newMeeting);
   const TALK = [
     "Ifeanyi Ezurike: Good morning. How is it going?",
     "Dana Whitfield: Honestly the staff schedule works, we use it every day.",
@@ -1365,7 +1369,7 @@ try {
   check(meetingCall?.body.model === "claude-opus-5-5" && meetingCall?.body.fallbacks === "default", "with the same model and fallbacks as the brief");
   const row = (words) => admin.locator(".found").filter({ has: admin.locator(`input[value*="${words}"], strong:text("${words}"), a:text("${words}")`) });
   check(/The office tried the schedule and it works/.test(await admin.locator(".stand").innerText()), "the page opens with how the meeting compares");
-  check(/around \$8,000[^]*up to \$9,500/.test(await admin.locator(".shifts").innerText()), "what's different from before is set side by side");
+  check(/around \$8,000[^]*up to \$9,500/.test(await admin.locator("#check").evaluate((f) => [...f.querySelectorAll("tr")].map((r) => r.innerText + [...r.querySelectorAll("textarea")].map((t) => t.value)).join("\n"))), "what's different from before is set side by side");
   check((await row("Staff schedule").count()) === 1 && /Dana Whitfield/.test(await row("Staff schedule").innerText()) && !(await row("Client invoice portal").locator("input[type=checkbox]").isChecked()), "updates carry their quote, and taking something out is left to a person");
   check(!/somebody else's words/.test(await admin.content()) && (await admin.locator(".found-change").count()) === 4, "a quote nobody said is dropped, and so is an update to something that isn't there");
   await shot(admin, "10b-meeting");
@@ -1376,6 +1380,7 @@ try {
   check(/should: Weekly report/.test(after) && /could: Client invoice portal/.test(after) && /must: Text reminders/.test(after), "the brief has the new requirement and keeps the rest");
   check(/up to \$9,500/.test(await admin.locator("textarea[name=constraints]").inputValue()) && !/Spanish translations/.test(await admin.locator("textarea[name=questions]").inputValue()), "the budget and the open questions are up to date");
   claudeRefuses = true;
+  await admin.goto(newMeeting);
   await admin.fill("#add-meeting textarea[name=body]", TALK.replace("Good morning", "Hello again"));
   await Promise.all([admin.waitForURL(/\/meetings\//), admin.click("#add-meeting button[name=read][value='1']")]);
   claudeRefuses = false;
@@ -1388,13 +1393,14 @@ try {
   check((await admin.locator(".stat-value").first().textContent()) !== "$0", "collected this month is not zero");
   check((await admin.locator(".bar-group").count()) === 6, "revenue chart has six months");
   check(
-    await admin.locator("section.card", { hasText: "Active projects" }).getByText("Bright Path Home Care").first().isVisible(),
+    await admin.locator(".sect", { hasText: "Active projects" }).getByText("Bright Path Home Care").first().isVisible(),
     "a plan that starts mid-build keeps the project in Active projects",
   );
   await admin.locator(".bar-group").last().hover();
   check(await admin.locator(".chart-tip").isVisible(), "chart tooltip appears on hover");
   await shot(admin, "11-dashboard");
   for (const path of [
+    "/admin/tasks",
     "/admin/projects",
     "/admin/clients",
     "/admin/billing",

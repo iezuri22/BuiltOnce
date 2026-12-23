@@ -91,11 +91,10 @@ export async function startWorker({ name, port, env, seed }) {
   const options = { cwd: ROOT, env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" } };
   console.log("Applying migrations to a fresh local database…");
   execSync(`npx wrangler d1 migrations apply builtonce --local --persist-to "${state}"`, { ...options, stdio: "pipe" });
-  if (seed) {
-    const file = join(state, "seed.sql");
-    writeFileSync(file, seed);
-    execSync(`npx wrangler d1 execute builtonce --local --persist-to "${state}" --file "${file}"`, { ...options, stdio: "pipe" });
-  }
+  // The tests count days in UTC, so the business does too.
+  const file = join(state, "seed.sql");
+  writeFileSync(file, `INSERT INTO settings (key, value) VALUES ('time_zone', 'UTC');\n${seed ?? ""}`);
+  execSync(`npx wrangler d1 execute builtonce --local --persist-to "${state}" --file "${file}"`, { ...options, stdio: "pipe" });
 
   console.log(`Starting the Worker on ${base}…`);
   const worker = spawn(

@@ -6,7 +6,7 @@ The public side is the portfolio, services and published case studies. To start 
 
 1. **Requirements.** Paste meeting notes, call transcripts or email threads. Claude turns them into a brief: goals, must/should/could features, users, integrations, constraints, risks and open questions.
    - **Meeting transcripts** can be pasted, or opened as .vtt, .srt, .docx, .txt or .md, on the project or from **Add a meeting** on the dashboard. Zoom, Teams, Google Meet and plain notes all work.
-   - Each one is read against the whole project: where the schedule, to-dos, requirements, risks and open questions stand, what's been finished since the last meeting, and every earlier transcript. The page to check shows where the project stands, what's different from before, what to mark done, move or close, new requirements, and next steps for the client and for us, each with the words it came from. Nothing changes until you press **Add to the project**.
+   - Each one is read against the whole project: where the schedule, to-dos, requirements, risks and open questions stand, what's been finished since the last meeting, and every earlier transcript. The page to check shows where the project stands, then a table each for next steps, updates (what it said before, beside what it says now) and requirements. Untick what isn't right and edit the rest in place. Pressing a quote opens the transcript at those words; otherwise it stays out of the way. Nothing changes until you press **Add to the project**.
    - Clients see their own to-dos and anything you share. The transcript, our next steps, budget and risks stay in admin.
    - Without `ANTHROPIC_API_KEY` the same page works from keywords, which misses more.
 2. **Plan and timeline.** Claude drafts phases with hours. Each phase is priced at hours × your rate, rounded to $50, and laid out on a week-by-week timeline. Everything stays editable.
@@ -19,7 +19,8 @@ The public side is the portfolio, services and published case studies. To start 
 
 **Inside each project.** The client also has the project's updates and to-do list, requirements and notes, mockups, messages, files, and the product with its tutorials. You run all of it from the project's tabs in admin:
 
-- **Updates.** Once a week while work is under way: one line that sums it up, on track, at risk or delayed, what's done and what's next. Save it as a draft or post it; the client can comment. The dashboard says when a project has gone a week without one, because the Process page promises it. The same tab holds **what you need from the client** (a logo, a login, a decision), each with a date. It goes on their to-do list, where they reply, attach it and mark it done.
+- **Updates.** Once a week while work is under way: one line that sums it up, on track, at risk or delayed, what's done and what's next. Save it as a draft or post it; the client can comment. The dashboard says when a project has gone a week without one, because the Process page promises it.
+- **Tasks.** Our next steps, which only the team sees, and what you need from the client (a logo, a login, a decision), which goes on their to-do list, where they reply, attach it and mark it done. **Admin → Tasks** has every project's in one place, grouped by when they're due, with how long each has waited. Pressing one opens it beside the list.
 - **Requirements.** Everything is private until you share it. Sharing the brief gives the client a copy with goals, users, features by priority and integrations; constraints and risks are never shown to them. Later edits stay private until you share again. Each requirement has its own page for a full write-up, how you'll both know it's finished, and attachments; it keeps those, and its comments, when you rename it or rewrite the list. The client approves the requirements, and when you share a changed version they see what's new, changed and removed and approve that; new open questions don't count as a change. Set each requirement to planned, being built, ready to try or done, and the client tries what's ready and says whether it works. Open questions can be answered in the portal, and each note has its own files and share button.
 - **Messages and comments.** One conversation per project between the client's people and the team. The client can also comment on a requirement, a note, a mockup, an update or a to-do; those show there and in the conversation, with a link back to what each is about. An open conversation checks for new messages every 15 seconds. New ones show in **Admin → Inbox** and on the dashboard, and the client sees a count in the menu.
 - **Mockups.** Upload images or PDFs (up to 12 files, 8 MB each) or add a design link. The client clicks any spot on a screen to comment on it, and approves or asks for changes. You see the same numbered spots and mark each one as changed. Uploading new files makes a new version to review; the earlier ones stay, with their comments. Large images are made smaller in the browser before they upload.
@@ -50,12 +51,16 @@ src/
   views/motion.ts      what moves on the inner pages: scenes, reveals, featured work, process, calculator
   views/process.tsx    the week-by-week board and the example project on /process
   views/insights.tsx   the check-up, the calculator and the guide cards on /insights
+  views/admin-layout.tsx the admin menu and its shared parts: figures, sections, badges and the side panel
+  views/pipeline.tsx   stages, the project calendar and the table of projects
+  views/tasks.tsx      the task table and the panel a task opens in
+  views/meeting.tsx    what a meeting found, a table to a kind
   content/             the words: portfolio, process, check-up, guides, owners, needs
   routes/client-portal.tsx  /portal: email sign-in (codes and links), invites, overview, projects, requests, billing, team, account
   routes/client-workspace.tsx  a project's requirements and notes, mockups, messages, product and tutorials
   routes/client-progress.tsx   a project's updates, to-do list and files
   routes/portal.tsx    client links (/p, /i, /m, /b billing page) and the Stripe webhook
-  routes/admin/        dashboard, projects (workspace.tsx: messages, requirements, mockups, product; meetings.tsx: transcripts, checked and added; progress.tsx: updates, to-dos, our next steps, files, comments on screens), clients, inbox, billing, marketing, settings
+  routes/admin/        dashboard, projects (workspace.tsx: messages, requirements, mockups, product; meetings.tsx: transcripts, checked and added; progress.tsx: updates, tasks, files, comments on screens), tasks across projects, clients, inbox, billing, marketing, settings
   lib/                 auth, portal accounts, sign-in and tokens, AI, Stripe, planning, requirements, transcripts and meetings (transcript, meetings, compare, standing), progress, search, services (DB writes)
   content/portfolio.ts portfolio entries (edit this to change the work pages)
 migrations/            D1 schema
@@ -214,6 +219,8 @@ The scene tilts with the mouse, and its points move out of the pointer's way. On
 The sections and their order are `SLIDES` in `src/routes/public.tsx`, next to the components for each section. The script that runs the scrolling is `SHOW_JS` in the same file. The scene is `FIELD_JS`, and what it shows is `GLOBE_WORK` and `FIELD_DATA`. The globe's styles are under "Home: the apps on the globe" in `public/css/site.css`. The styles are under "Home: full-screen sections over one live scene" in `public/css/site.css`.
 
 The public site and client portal are set in Hanken Grotesk. The portal, its sign-in pages and the client links (proposal, invoice, care plan, billing) add `public/css/portal.css` to `site.css`; their shared pieces (the menu, icons, status labels, calendars and the document page) are in `src/views/portal-ui.tsx`, and they print on plain white. The home page is deep navy (`--navy`) throughout, with the header laid over it. Inner pages open and close with a navy band, with cool greys between, page titles in a regular weight, and one blue for icons and accents.
+
+**Admin** (`public/css/admin.css`) has a navy menu and one way of showing each thing. Lists are tables with a dark heading bar and a colour down the side of each row: red for late, otherwise the stage or kind. Forms that belong to a row open in a panel at the side, so the list never moves. Dates are shown in the time zone chosen in Settings (Arizona to begin with) and stored in UTC.
 
 ## Services is about the owner
 

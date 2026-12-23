@@ -4,7 +4,7 @@ export const PROJECT_STATUSES = {
   proposal: "Proposal sent",
   active: "In progress",
   complete: "Complete",
-  maintenance: "On maintenance",
+  maintenance: "Care plan",
   lost: "Closed",
 } as const;
 export type ProjectStatus = keyof typeof PROJECT_STATUSES;
