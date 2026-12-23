@@ -14,7 +14,7 @@
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { PASSWORD, check, failures, finish, listen, loadPlaywright, mockEmail, pageMaker, readBody, startWorker, step } from "./harness.mjs";
+import { PASSWORD, check, failures, fillLines, finish, listen, loadPlaywright, mockEmail, pageMaker, readBody, startWorker, step } from "./harness.mjs";
 
 const PORT = Number(process.env.E2E_PORT || 8790);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -930,9 +930,10 @@ try {
   await addLink.locator("input[name=url]").fill("app.brightpath.example");
   await addLink.locator("button[value='1']").click();
   await admin.waitForLoadState();
-  const addTutorial = async (title, fields) => {
+  const addTutorial = async (title, { body, ...fields }) => {
     await admin.locator("#add-tutorial input[name=title]").fill(title);
     for (const [name, value] of Object.entries(fields)) await admin.locator(`#add-tutorial [name=${name}]`).fill(value);
+    await fillLines(admin.locator("#add-tutorial"), "body", body);
     await admin.locator("#add-tutorial button[value='1']").click();
     await admin.waitForLoadState();
   };
@@ -969,7 +970,7 @@ try {
   await admin.waitForURL(/\/requirement\/online-booking-form$/);
   const writeUp = admin.locator("form", { has: admin.locator("textarea[name=description]") });
   await writeUp.locator("textarea[name=description]").fill("Families choose a day.\n\n## What they see\n- Open times\n- The price\n\n<img src=x onerror=alert(1)>");
-  await writeUp.locator("textarea[name=done]").fill("A visit can be booked in under a minute\nThe office gets an email");
+  await fillLines(writeUp, "done", "A visit can be booked in under a minute\nThe office gets an email");
   await writeUp.locator("input[type=file]").setInputFiles(picture);
   await writeUp.locator(".attach-list li").first().waitFor();
   await writeUp.locator("input[type=file]").setInputFiles(csv);
@@ -1379,6 +1380,15 @@ try {
   const after = await admin.locator("textarea[name=features]").inputValue();
   check(/should: Weekly report/.test(after) && /could: Client invoice portal/.test(after) && /must: Text reminders/.test(after), "the brief has the new requirement and keeps the rest");
   check(/up to \$9,500/.test(await admin.locator("textarea[name=constraints]").inputValue()) && !/Spanish translations/.test(await admin.locator("textarea[name=questions]").inputValue()), "the budget and the open questions are up to date");
+  await admin.goto(projectUrl + "?tab=timeline&by=phase");
+  const track = admin.locator(".stages-track button");
+  const phasePanel = admin.locator(".panel:popover-open");
+  check((await track.count()) >= 2 && (await admin.locator(".period").count()) >= (await track.count()) && (await admin.locator(".period", { hasText: "Month one review" }).count()) === 1, "the timeline goes phase by phase, with each meeting under one");
+  await track.first().click();
+  const phaseReads = await phasePanel.innerText();
+  check(/Starts\s*[A-Z][a-z]+ \d+[^]*Finish/.test(phaseReads) && /What's in it/.test(phaseReads) && /Invoice\s*[A-Z]/.test(phaseReads) && (await phasePanel.getByRole("link", { name: "Open the plan" }).isVisible()), "pressing a phase opens its dates, what's in it and its invoice");
+  await shot(admin, "10c-phase");
+  await admin.keyboard.press("Escape");
   claudeRefuses = true;
   await admin.goto(newMeeting);
   await admin.fill("#add-meeting textarea[name=body]", TALK.replace("Good morning", "Hello again"));

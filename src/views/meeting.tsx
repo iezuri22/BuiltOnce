@@ -1,16 +1,20 @@
 import { type Change, KIND_NAMES, MOVES, type Shift, type Standing, about, words } from "../lib/compare";
-import { type Found, type FoundStep, OWNERS, afterMeeting } from "../lib/meetings";
+import type { Details } from "../lib/details";
+import { type Found, type FoundStep, OWNERS, afterMeeting, messageParts } from "../lib/meetings";
 import { PRIORITIES } from "../lib/requirements";
-import { type Transcript, findQuote } from "../lib/transcript";
+import type { Timeline } from "../lib/timeline";
+import type { Transcript } from "../lib/transcript";
 import type { ProjectWithClient } from "../lib/types";
 import { shortDate } from "../lib/util";
-import { Panel, Section, Tile, type Tone } from "./admin-layout";
+import { LinesField, Panel, Section, Tile, type Tone } from "./admin-layout";
+import { type About, AboutPanel, Band, Column, Entry, Said, Source, daysLate, many } from "./board";
+import { Attachments } from "./files";
 import { Icon, type IconName } from "./portal-ui";
 import { Owner } from "./tasks";
+import { PhasePanels, PhaseTrack } from "./timeline";
 
 /** A meeting's results: where the project stands, and a table each for what changed, what's new and who does what next. */
 
-const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 export const moveName = (x: Pick<Change, "kind" | "to">) => (MOVES[x.kind] as Record<string, string>)[x.to] ?? "";
 
 /** What kind of news it is: finished, moving, under way, reworded or out. */
@@ -35,61 +39,29 @@ export function TranscriptPanel({ transcript }: { transcript: Transcript }) {
   );
 }
 
-/** Who said it. Opens the transcript at their words. */
-function Source({ said, transcript, label }: { said: string; transcript: Transcript; label?: string }) {
-  const at = said ? findQuote(transcript.turns, said) : -1;
-  if (at < 0) return null;
-  return (
-    <button type="button" class="quote" popovertarget="transcript" popovertargetaction="show" data-turn={at} title={`“${said}”`}>
-      <Icon name="messages" />
-      {label ?? (transcript.turns[at]!.speaker || "In the notes")}
-    </button>
-  );
-}
-
-/* ---------------- Rows under a coloured heading ---------------- */
-
-/** A heading in its own colour, how many, and what sits under it. An empty one stays hidden until something moves into it. */
-function Band({ title, icon, tone, n, note, group, action, children }: { title: string; icon: IconName; tone: Tone; n?: number; note?: string; group?: string; action?: any; children: any }) {
-  return (
-    <section class={`band t-${tone}`} data-group={group} hidden={group !== undefined && !n}>
-      <h3>
-        <Icon name={icon} />
-        {title}
-        {n !== undefined && <span class="count">{n}</span>}
-        {note && <small>{note}</small>}
-        {action}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
 /* ---------------- Where the project stands ---------------- */
 
-const SHOWN = 6;
-
-function Column({ title, note, icon, tone, items, empty }: { title: string; note?: string; icon: IconName; tone: Tone; items: any[]; empty: string }) {
-  // One or two over is no reason to fold the list.
-  const shown = items.length > SHOWN + 2 ? SHOWN : items.length;
-  return (
-    <Band title={title} note={note} icon={icon} tone={tone} n={items.length}>
-      {items.length ? <ul>{items.slice(0, shown)}</ul> : <p class="muted">{empty}</p>}
-      {items.length > shown && (
-        <details>
-          <summary>{items.length - shown} more</summary>
-          <ul>{items.slice(shown)}</ul>
-        </details>
-      )}
-    </Band>
-  );
-}
-
-const Fresh = ({ on }: { on: boolean }) => (on ? <span class="chip t-blue">New</span> : null);
-
-/** The project with this meeting taken in: the schedule, then what's finished, what's left and what could go wrong. */
-export function StandingBoard({ s, found, added, client }: { s: Standing; found: Found; added: boolean; client: string }) {
+export function StandingBoard({ s, found, added, client, details, transcript, timeline }: { s: Standing; found: Found; added: boolean; client: string; details: Details; transcript: Transcript; timeline: Timeline }) {
   const now = afterMeeting(s, found, added);
+  const done = now.done.map((x, i): About => {
+    const detail = details.of(x.title);
+    const settles = x.by && (x.by.kind === "question" || x.by.kind === "risk");
+    return {
+      id: `done-${i}`,
+      title: x.title,
+      kind: x.side ? (x.side === "team" ? "Our next step" : "Client's to-do") : x.how || detail?.kind || "",
+      from: x.by?.kind === "question" && !added ? `c${found.changes.indexOf(x.by)}_note` : undefined,
+      answer: x.by?.note,
+      quote: x.by?.quote,
+      // What was asked is the title already.
+      detail: settles && !detail?.replies.length ? null : detail,
+    };
+  });
+  const open = now.open.map((x, i): About => ({ id: `open-${i}`, title: x.title, kind: x.side === "team" ? "Our next step" : "Client's to-do", about: x.step?.detail, answer: x.by?.note, quote: x.step?.quote || x.by?.quote, when: x.due_on ? `Due ${shortDate(x.due_on)}${x.was ? `, was ${shortDate(x.was)}` : ""}` : undefined, detail: details.of(x.title) }));
+  const risks = now.risks.map((x, i): About => ({ id: `risk-${i}`, title: x.title, kind: "Risk", detail: details.of(x.title) }));
+  // The ones still open today, and what this meeting asks before it's added.
+  const answered = new Set(found.changes.filter((x) => x.kind === "question").map((x) => x.id));
+  const asking = [...details.questions.filter((q) => added || !answered.has(q)), ...(added ? [] : found.questions)];
   const [lead, ...rest] = found.comparison.split(/(?<=[a-z\d)”"][.!?])\s+(?=[A-Z“"])/).filter(Boolean);
   const finish = now.finish && shortDate(now.finish);
   const pace: [Tone, string] = now.late
@@ -99,6 +71,13 @@ export function StandingBoard({ s, found, added, client }: { s: Standing; found:
       : now.moved < 0
         ? ["green", `Finishes ${finish}, ${many(-now.moved, "day")} sooner than planned`]
         : ["green", `On schedule, finishes ${finish}`];
+  /** Why a phase has a new end: what was said about it, or the phase before it that moved. */
+  const why = (x: (typeof now.phases)[number], i: number) => {
+    if (!x.was || x.state === "done") return;
+    const said = found.changes.find((y) => y.kind === "phase" && y.title === x.name && y.to === "moved");
+    const first = now.phases.slice(0, i).find((y) => y.was);
+    return said ? { note: said.note, quote: said.quote } : first && { note: `${first.name} moved, and everything after it moves too.`, quote: "" };
+  };
   const allDone = now.phases.length > 0 && now.phases.every((x) => x.state === "done");
   return (
     <Section id="stands" title={added ? "Where the project stood" : "Where the project stands"} note={added ? "After this meeting" : "Once this meeting is added"}>
@@ -121,24 +100,7 @@ export function StandingBoard({ s, found, added, client }: { s: Standing; found:
               Schedule
               <span class={`chip t-${allDone ? "green" : pace[0]}`}>{allDone ? "All phases done" : pace[1]}</span>
             </h3>
-            <ol class="stages stages-track">
-              {now.phases.map((x) => (
-                <li class={x.state === "done" ? "is-past" : x.state === "now" ? "s-active is-now" : "is-later"}>
-                  <span>
-                    <strong>{x.name}</strong>
-                    <small>
-                      {x.state === "done" ? "Done" : `${x.state === "now" ? "Now, ends" : "Ends"} ${shortDate(x.end)}`}
-                      {x.state !== "done" && x.was && (
-                        <>
-                          {" "}
-                          <span>(was {shortDate(x.was)})</span>
-                        </>
-                      )}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <PhaseTrack phases={now.phases} id="phase" />
           </div>
         )}
         <div class="bands bands-3">
@@ -148,13 +110,21 @@ export function StandingBoard({ s, found, added, client }: { s: Standing; found:
             icon="check"
             tone="green"
             empty="Nothing yet."
-            items={now.done.map((x) => (
-              <li>
-                <span>
-                  {x.title}
-                  {(x.side || x.how) && <small>{x.side ? (x.side === "team" ? OWNERS.team : client) : x.how}</small>}
-                </span>
-              </li>
+            items={now.done.map((x, i) => (
+              <Entry
+                x={done[i]!}
+                small={
+                  x.by?.kind === "question" && x.by.note ? (
+                    <span class="clip" data-from={done[i]!.from}>
+                      {x.by.note}
+                    </span>
+                  ) : x.side ? (
+                    x.side === "team" ? OWNERS.team : client
+                  ) : (
+                    done[i]!.kind
+                  )
+                }
+              />
             ))}
           />
           <Column
@@ -163,26 +133,29 @@ export function StandingBoard({ s, found, added, client }: { s: Standing; found:
             tone="blue"
             empty="Nothing left on either list."
             items={[
-              ...now.open.map((x) => {
+              ...now.open.map((x, i) => {
                 const late = x.due_on && x.due_on < s.on ? daysLate(x.due_on, s.on) : 0;
                 return (
-                  <li>
-                    <span>
-                      {x.title}
-                      <small>
+                  <Entry
+                    x={open[i]!}
+                    fresh={x.isNew}
+                    small={
+                      <>
                         <Owner side={x.side} client={client} />
                         {x.due_on && <span class={late ? "is-late" : ""}>{late ? `${many(late, "day")} late` : `Due ${shortDate(x.due_on)}`}</span>}
                         {x.was && <span>was {shortDate(x.was)}</span>}
-                      </small>
-                    </span>
-                    <Fresh on={x.isNew} />
-                  </li>
+                      </>
+                    }
+                  />
                 );
               }),
               ...(now.questions
                 ? [
-                    <li>
-                      <span>{many(now.questions, "question")} to answer</span>
+                    <li class="opens">
+                      <button type="button" popovertarget="asking">
+                        <span>{many(now.questions, "question")} to answer</span>
+                        <Icon name="next" />
+                      </button>
                     </li>,
                   ]
                 : []),
@@ -193,20 +166,46 @@ export function StandingBoard({ s, found, added, client }: { s: Standing; found:
             icon="flag"
             tone={now.risks.length ? "red" : "grey"}
             empty="None right now."
-            items={now.risks.map((x) => (
-              <li>
-                <span>{x.title}</span>
-                <Fresh on={x.isNew} />
-              </li>
+            items={now.risks.map((x, i) => (
+              <Entry x={risks[i]!} fresh={x.isNew} />
             ))}
           />
         </div>
       </div>
+      {now.phases.length > 0 && <PhasePanels id="phase" phases={now.phases} starts={s.schedule!.phases[0]!.start} timeline={timeline} why={why} />}
+      {[...done, ...open, ...risks].map((x) => (
+        <AboutPanel x={x} transcript={transcript} />
+      ))}
+      {now.questions > 0 && (
+        <Panel id="asking" title="Questions to answer" sub={added ? "Open today" : "Once this meeting is added"}>
+          <div class="about">
+            {asking.length ? (
+              <ol class="asking">
+                {asking.map((q) => (
+                  <li>
+                    {q}
+                    {details.of(q)?.replies.map((r) => (
+                      <div class="about-reply">
+                        <small>
+                          {r.by}, {r.on}
+                        </small>
+                        <p>{r.body}</p>
+                        <Attachments files={r.files} base="/admin/files" />
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p>They've all been answered since.</p>
+            )}
+          </div>
+        </Panel>
+      )}
     </Section>
   );
 }
 
-const daysLate = (due: string, today: string) => Math.round((Date.parse(today) - Date.parse(due)) / 86_400_000);
 
 /* ---------------- Getting around ---------------- */
 
@@ -290,14 +289,7 @@ function EditPanel({ id, title, sub, wide, said, transcript, children }: { id: s
     <Panel id={`edit-${id}`} title={title} sub={sub} wide={wide}>
       <div class="stack">
         {children}
-        {said && transcript && (
-          <figure class="said">
-            <blockquote>{said}</blockquote>
-            <figcaption>
-              <Source said={said} transcript={transcript} />
-            </figcaption>
-          </figure>
-        )}
+        {said && transcript && <Said said={said} transcript={transcript} />}
         <div>
           <button type="button" class="btn" popovertarget={`edit-${id}`} popovertargetaction="hide">
             Apply
@@ -513,12 +505,7 @@ export function Features({ p, found, before, transcript, titles, noteUrl, edit =
                 {f.description}
               </textarea>
             </label>
-            <label>
-              Finished when <span class="opt">one per line</span>
-              <textarea name={`${id}_done`} rows={f.done.length + 1}>
-                {f.done.join("\n")}
-              </textarea>
-            </label>
+            <LinesField name={`${id}_done`} label="Finished when" items={f.done} add="Add a check" />
           </EditPanel>
         ))}
     </>
@@ -608,6 +595,7 @@ export const LISTS = [
   ["constraints", "Limits", "settings", "grey"],
 ] as const satisfies readonly (readonly [keyof Found, string, IconName, Tone])[];
 export type ListKey = (typeof LISTS)[number][0];
+export const ADD: Record<ListKey, string> = { questions: "Add a question", risks: "Add a risk", goals: "Add a goal", users: "Add someone", integrations: "Add a tool", constraints: "Add a limit" };
 
 /** What it adds to the brief, a column for each list. */
 export function Brief({ found, summary = false, edit = true }: { found: Pick<Found, ListKey | "summary">; summary?: boolean; edit?: boolean }) {
@@ -652,15 +640,79 @@ export function Brief({ found, summary = false, edit = true }: { found: Pick<Fou
       )}
       {edit &&
         lists.map(([key, label]) => (
-          <EditPanel id={key} title={label} sub={key === "risks" || key === "constraints" ? "Only you see these" : "For the brief"}>
-            <label>
-              One to a line
-              <textarea name={key} rows={found[key].length + 3}>
-                {found[key].join("\n")}
-              </textarea>
-            </label>
+          <EditPanel id={key} title={label} sub={key === "risks" || key === "constraints" ? "Only our team sees these" : "For the brief"}>
+            <LinesField name={key} items={found[key]} add={ADD[key]} />
           </EditPanel>
         ))}
     </>
+  );
+}
+
+/* ---------------- Telling the client ---------------- */
+
+/** A message laid out: its headings, with what's under each. */
+export function Message({ text }: { text: string }) {
+  const parts = messageParts(text);
+  if (!parts.length) return <p class="muted">Nothing here for the client yet.</p>;
+  return (
+    <>
+      {parts.map((x) => (
+        <section>
+          {x.title && <h3>{x.title}</h3>}
+          {x.words && <p>{x.words}</p>}
+          {x.lines.length > 0 && (
+            <ul>
+              {x.lines.map((l) => (
+                <li>{l}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** What to tell the client, ready to copy or post. It follows what's ticked until someone rewrites it. */
+export function FollowUp({ text, edit = true, children }: { text: string; edit?: boolean; children?: any }) {
+  return (
+    <Section
+      title="Follow-up for the client"
+      id="followup"
+      note={edit ? "Written from what's ticked" : undefined}
+      actions={
+        <>
+          {edit && (
+            <button type="button" class="btn btn-ghost btn-small" popovertarget="edit-followup">
+              Edit
+            </button>
+          )}
+          <button type="button" class="btn btn-small" data-copy-target="#followup-text">
+            Copy
+          </button>
+        </>
+      }
+    >
+      <div class="sheet letter">
+        <div class="letter-body" data-letter>
+          <Message text={text} />
+        </div>
+        {children && <div class="sheet-foot">{children}</div>}
+      </div>
+      {edit ? (
+        <EditPanel id="followup" title="Follow-up for the client" sub="Once it's edited, it stops following the ticks" wide>
+          <label>
+            Message
+            <textarea name="followup" id="followup-text" rows={16} maxlength={8000} autocomplete="off">
+              {text}
+            </textarea>
+          </label>
+        </EditPanel>
+      ) : (
+        <textarea id="followup-text" hidden readonly>
+          {text}
+        </textarea>
+      )}
+    </Section>
   );
 }

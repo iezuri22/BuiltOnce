@@ -166,6 +166,8 @@
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || !window.HTMLDialogElement) return;
     e.preventDefault();
     if (!viewer) build();
+    // Inside the side panel it came from, so opening a picture doesn't close the panel.
+    (link.closest("[popover]") || document.body).appendChild(viewer);
     var group = link.closest(".attached-images, .screens, .tutorial") || link.parentNode;
     shots = [].slice.call(group.querySelectorAll("a[data-view]"));
     show(shots.indexOf(link));

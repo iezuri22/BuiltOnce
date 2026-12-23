@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
-import { PASSWORD, check, failures, finish, listen, loadPlaywright, mockEmail, pageMaker, startWorker, step } from "./harness.mjs";
+import { PASSWORD, check, failures, fillLines, finish, listen, loadPlaywright, mockEmail, pageMaker, startWorker, step } from "./harness.mjs";
 
 const PORT = Number(process.env.E2E_PORTAL_PORT || 8791);
 
@@ -116,8 +116,8 @@ try {
   await tab("updates");
   const write = admin.locator("#add-update");
   await write.locator("[name=summary]").fill("The booking screens are done.");
-  await write.locator("[name=done]").fill("Booking screens\nOpening hours for each office");
-  await write.locator("[name=next]").fill("Text reminders");
+  await fillLines(write, "done", "Booking screens\nOpening hours for each office");
+  await fillLines(write, "next", "Text reminders");
   await write.locator("[name=body]").fill("Try it on **your phone** too.");
   await send(admin, write.getByRole("button", { name: "Save as draft" }));
   await dana.goto(BASE + PROJECT + "/updates");
@@ -201,7 +201,13 @@ try {
     await send(admin, admin.getByRole("button", { name: "Save and share" }));
   };
   const features = admin.locator("textarea[name=features]");
-  await share(() => admin.fill("textarea[name=questions]", "Which days are you open?\nWho answers the phone?"));
+  await share(async () => {
+    await fillLines(admin, "questions", "Which days are you open?\nWho answers the phone?");
+    await fillLines(admin, "risks", "Two offices share one phone line\nThe front desk is short a person\nHoliday closures");
+    const risks = admin.locator(".lines", { has: admin.locator("textarea[name=risks]") });
+    await risks.locator(".lines-out").nth(1).click();
+    check((await risks.locator("li").count()) === 2 && (await admin.locator("textarea[name=risks]").inputValue()) === "Two offices share one phone line\nHoliday closures", "a list in the brief has a line for each thing, to add or take out");
+  });
   await dana.reload();
   check((await dana.locator("#questions li").count()) === 2 && (await dana.locator("#approve").count()) === 0, "a new question doesn't undo the approval");
   await share(async () => features.fill((await features.inputValue()).replace("The day before.", "Two days before.").replace(/\n?could: Waiting list.*/, "") + "\nshould: Pay online — Card or bank"));
@@ -493,6 +499,12 @@ Ifeanyi Ezurike: Okay. We'll send you a price for the waiting times on Thursday.
   await dana.goto(BASE + PROJECT + "/todo");
   check(/Send us the office photos/.test(await text(dana)) && !/price for the waiting/.test(await text(dana)), "the client gets their to-do and never sees ours");
 
+  await dana.goto(BASE + PROJECT + "/requirements");
+  const asked = dana.locator("#questions li", { hasText: "Which days are you open?" });
+  await asked.locator("textarea[name=body]").fill("Here's the sign on our door.");
+  await asked.locator("input[type=file]").setInputFiles({ name: "door.png", mimeType: "image/png", buffer: await png(dana) });
+  await send(dana, asked.locator("button[type=submit]"));
+
   const SECOND = `Ifeanyi Ezurike: Morning. Did you get a chance to send the insurance list?
 Dana Reed: Yes, I sent it on Monday.
 Ifeanyi Ezurike: Thank you. The text reminders are finished, so you can try them.
@@ -507,6 +519,23 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   const column = (name) => admin.locator(".stand .band", { has: admin.locator("h3", { hasText: name }) });
   check(/Send the insurance list/.test(await column("Done").innerText()) && !/Send the insurance list/.test(await column("Still to do").innerText()), "what the meeting finished is under done, and off what's left");
   check(/Pick a day for training\s*Dana Reed\s*Due [A-Z][a-z]+ \d+\s*was [A-Z][a-z]+ \d+/.test(await column("Still to do").innerText()), "what's left has its new date, with the old one beside it");
+  const side = admin.locator(".panel:popover-open");
+  const looksAt = async (title) => {
+    await admin.locator(".stand .opens button", { hasText: title }).click();
+    return side.innerText();
+  };
+  check((await admin.locator(".stand li", { hasText: "Which days are you open?" }).locator(".thumbs img").count()) === 1, "a photo shows on the row it belongs to");
+  const days = await looksAt("Which days are you open?");
+  check(/The answer\s*Monday to Friday, and every other Saturday/.test(days) && /Here's the sign on our door/.test(days), "pressing it opens the answer, and what they wrote in the portal");
+  await side.locator("a[data-view]").click();
+  const viewer = admin.locator("dialog.viewer[open]");
+  check(await viewer.locator("img").isVisible(), "its photo opens full size");
+  await shot(admin, "11-photo");
+  await admin.keyboard.press("Escape");
+  check(!(await viewer.count()) && (await side.isVisible()), "and closes back to where it was");
+  await admin.keyboard.press("Escape");
+  check(/I sent it on Monday/.test(await looksAt("Send the insurance list")) && (await side.getByRole("link", { name: "Open tasks" }).isVisible()), "every other row opens too, with who said it and a link to its page");
+  await admin.keyboard.press("Escape");
   await admin.locator(".jump a", { hasText: "Updates" }).click();
   await admin.waitForFunction(() => /Updates/.test(document.querySelector(".jump [aria-current]").textContent));
   check((await admin.evaluate(() => Math.round(document.querySelector(".jump").getBoundingClientRect().top))) === 0 && (await admin.evaluate(() => document.getElementById("updates").getBoundingClientRect().top >= document.querySelector(".jump").getBoundingClientRect().bottom)), "the bar stays at the top and takes you to each part");
@@ -528,7 +557,26 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   await reminders.locator("select").selectOption("ready");
   await reminders.getByRole("button", { name: "Apply" }).click();
   check(nowDone === 1 && (await admin.locator("[data-group=teal]", { has: found("Text reminders") }).count()) === 1, "and sits under what happens to it, as soon as that's changed");
-  await admin.locator("textarea[name=recap]").fill("The text reminders are ready to try.");
+  const letter = admin.locator("[data-letter]");
+  const says = (words) => admin.waitForFunction((x) => document.querySelector("[data-letter]").innerText.includes(x), words);
+  await says("Weekdays, and every other Saturday.");
+  const drafted = await letter.innerText();
+  check(/Done\s*Send the insurance list[^]*Ready for you to try\s*Text reminders[^]*Decided\s*Which days are you open\? Weekdays[^]*What we need from you[^]*Send your logo \(was due [^]*Pick a day for training, by/.test(drafted), "the follow-up is written from what's ticked, with the changes made to it");
+  check(!/price for the waiting|birthday|phone line/i.test(drafted), "and leaves out our own work, the risks and what isn't ticked");
+  await found("Send the insurance list").locator(".found-tick input").uncheck();
+  await admin.waitForFunction(() => !/^Done/.test(document.querySelector("[data-letter]").innerText));
+  await found("Send the insurance list").locator(".found-tick input").check();
+  await admin.locator("input[name=tell_ours]").check();
+  await says("Send a price for the waiting times");
+  await admin.locator("input[name=tell_ours]").uncheck();
+  await admin.waitForFunction(() => /^Done/.test(document.querySelector("[data-letter]").innerText) && !/price for the waiting/.test(document.querySelector("[data-letter]").innerText));
+  check((await letter.innerText()) === drafted, "it follows every tick, both ways");
+  await admin.locator("[popovertarget=edit-followup]").first().click();
+  const written = admin.locator("#followup-text");
+  await written.fill(`Good to talk today.\n\n${await written.inputValue()}`);
+  await admin.locator("#edit-followup").getByRole("button", { name: "Apply" }).click();
+  check(/^Good to talk today\.\s*Done/.test(await letter.innerText()), "it can be put in our own words");
+  await shot(admin, "11-followup");
   await admin.locator("input[name=share_recap]").check();
   await send(admin, admin.getByRole("button", { name: "Add to the project" }));
   check((await flash("Added: 5 updates")) && /Weekdays, and every other Saturday/.test(await text(admin)) && /Where the project stood/.test(await text(admin)), "the updates are made and kept on record");
@@ -537,10 +585,25 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   const training = await dana.locator(".task", { hasText: "Pick a day for training" }).innerText();
   check((await dana.locator(".task-done", { hasText: "Send the insurance list" }).count()) === 1 && training.includes(`By ${new Date(`${day(9)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`), "the client's list has it crossed off, and the new date");
   const mail = lastEmail("dana@example.com");
-  check(/The text reminders are ready to try/.test(mail?.text) && !/price for the waiting|birthday|insurance/i.test(mail?.text), "their email has the recap and nothing internal");
+  check(/Good to talk today/.test(mail?.text) && /Text reminders/.test(mail?.text) && !/price for the waiting|birthday|phone line/i.test(mail?.text), "their email has the follow-up and nothing internal");
   await dana.goto(BASE + PROJECT + "/requirements");
   const notes = await text(dana);
   check(/Recap: Second check-in/.test(notes) && !/Did you get a chance/.test(await dana.content()), "they read the recap, and the transcript stays private");
+  await tab("timeline");
+  const week = admin.locator(".period", { hasText: "This week" });
+  const part = (name) => week.locator(".band", { has: admin.locator("h3", { hasText: name }) });
+  check(/Second check-in/.test(await part("Meetings").innerText()) && /Send the insurance list/.test(await part("Finished").innerText()) && /Pick a day for training/.test(await part("Decided and changed").innerText()), "the timeline has each week's meetings, what was finished and what changed");
+  check((await week.locator(".opens button", { hasText: "Send the insurance list" }).count()) === 1, "something a meeting finished is there once");
+  await part("Decided and changed").locator(".opens button", { hasText: "Which days are you open?" }).click();
+  check(/Weekdays, and every other Saturday/.test(await side.innerText()) && (await side.getByRole("link", { name: /^Second check-in/ }).isVisible()), "pressing one says what was decided, and in which meeting");
+  await admin.keyboard.press("Escape");
+  await part("Meetings").locator(".opens button", { hasText: "Second check-in" }).click();
+  check(/Finished[^]*Send the insurance list[^]*Decided and changed[^]*Which days are you open/.test(await side.innerText()) && (await side.getByRole("link", { name: "Open the meeting" }).isVisible()), "and pressing a meeting says what it came to");
+  await admin.keyboard.press("Escape");
+  await shot(admin, "11-timeline");
+  await admin.getByRole("link", { name: "By phase" }).click();
+  await admin.waitForURL(/by=phase/);
+  check(await admin.getByText("the project needs a plan and a start date").isVisible(), "by phase, it says what's missing when there's no plan");
   await tab("requirements");
   check(!/Which days are you open/.test(await admin.locator("textarea[name=questions]").inputValue()), "an answered question comes off the open ones");
   await tab("tasks");

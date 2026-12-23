@@ -46,7 +46,7 @@ import {
   saveFiles,
   setPinDone,
 } from "../../lib/workspace";
-import { AdminLayout, Badge, Empty, Panel, Section, back } from "../../views/admin-layout";
+import { AdminLayout, Badge, Empty, LinesField, Panel, Section, back } from "../../views/admin-layout";
 import { AttachField, Attachments, fileKind, fileSize, opensInTab } from "../../views/files";
 import { Screens, numberPins } from "../../views/screens";
 import { AddTaskButton, AddTaskPanel, TaskTable } from "../../views/tasks";
@@ -86,18 +86,8 @@ function UpdateFields({ update: u }: { update?: ProjectUpdate }) {
         </select>
       </label>
       <div class="row">
-        <label>
-          Done <span class="opt">one per line</span>
-          <textarea name="done" rows={4} maxlength={4000}>
-            {u?.done ?? ""}
-          </textarea>
-        </label>
-        <label>
-          Next <span class="opt">one per line</span>
-          <textarea name="next" rows={4} maxlength={4000}>
-            {u?.next ?? ""}
-          </textarea>
-        </label>
+        <LinesField name="done" label="Done" items={lines(u?.done ?? "")} add="Add a line" rows={4} max={4000} />
+        <LinesField name="next" label="Next" items={lines(u?.next ?? "")} add="Add a line" rows={4} max={4000} />
       </div>
       <label>
         More detail <span class="opt">optional</span>

@@ -44,7 +44,7 @@ import {
   videoEmbed,
   webUrl,
 } from "../../lib/workspace";
-import { AdminLayout, Badge, Empty, Panel, back, Section, type Tone } from "../../views/admin-layout";
+import { AdminLayout, Badge, Empty, LinesField, Panel, back, Section, type Tone } from "../../views/admin-layout";
 import { Icon } from "../../views/portal-ui";
 import { AttachField, Attachments } from "../../views/files";
 
@@ -347,13 +347,7 @@ workspaceAdminRoutes.get("/:id/requirement/:reqId", async (c) => {
               {f.description}
             </textarea>
           </label>
-          <label>
-            Finished when <span class="opt">optional</span>
-            <span class="hint">One check per line.</span>
-            <textarea name="done" rows={4} maxlength={5000}>
-              {f.done.join("\n")}
-            </textarea>
-          </label>
+          <LinesField name="done" label="Finished when" items={f.done} add="Add a check" rows={4} opt />
           <div>
             <p class="label">
               Attachments <span class="opt">optional</span>
@@ -556,13 +550,17 @@ function ItemFields({ kind, item }: { kind: ItemKind; item?: ProjectItem }) {
           <input name="url" value={item?.url ?? ""} placeholder="YouTube, Loom or Vimeo" />
         </label>
       )}
-      <label>
-        {kind === "tutorial" ? "Steps" : "Note"} <span class="opt">optional</span>
-        {kind !== "mockup" && <span class="hint">{kind === "tutorial" ? "One step per line." : "How to sign in, or what to try. Send passwords another way."}</span>}
-        <textarea name="body" rows={kind === "tutorial" ? 6 : 3} placeholder={kind === "mockup" ? "What to look at" : undefined}>
-          {item?.body ?? ""}
-        </textarea>
-      </label>
+      {kind === "tutorial" ? (
+        <LinesField name="body" label="Steps" items={lines(item?.body ?? "")} add="Add a step" rows={6} opt />
+      ) : (
+        <label>
+          Note <span class="opt">optional</span>
+          {kind === "link" && <span class="hint">How to sign in, or what to try. Send passwords another way.</span>}
+          <textarea name="body" rows={3} placeholder={kind === "mockup" ? "What to look at" : undefined}>
+            {item?.body ?? ""}
+          </textarea>
+        </label>
+      )}
     </>
   );
 }

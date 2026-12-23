@@ -122,6 +122,20 @@ export async function startWorker({ name, port, env, seed }) {
   return { base, out, stop, ready, log: () => log };
 }
 
+/** Fills a list a line at a time, the way a person would: the boxes that were there go, and Enter starts the next one. */
+export async function fillLines(scope, name, text) {
+  const list = scope.locator(".lines", { has: (scope.page?.() ?? scope).locator(`textarea[name=${name}]`) }).first();
+  const rows = list.locator("li textarea");
+  while ((await rows.count()) > 1) await list.locator(".lines-out").last().click();
+  if (!(await rows.count())) await list.locator(".lines-add").click();
+  const [first, ...others] = text.split("\n");
+  await rows.first().fill(first);
+  for (const line of others) {
+    await rows.last().press("Enter");
+    await rows.last().fill(line);
+  }
+}
+
 /** Opens pages that remember every script error. */
 export function pageMaker(consoleErrors) {
   return async (ctx) => {

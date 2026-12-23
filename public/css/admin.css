@@ -1241,7 +1241,6 @@ a.stat-lead:hover {
 
 .tabs {
   display: flex;
-  gap: 4px;
   margin: 0 0 24px;
   border-bottom: 1px solid var(--line-2);
   overflow-x: auto;
@@ -1252,7 +1251,7 @@ a.stat-lead:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 11px 9px;
+  padding: 11px 8px;
   border-bottom: 3px solid transparent;
   color: var(--muted);
   font-size: 14px;
@@ -1299,6 +1298,7 @@ a.stat-lead:hover {
   color: #fff;
 }
 
+.tabs .count.is-new,
 .tabs a.active .count {
   background: var(--accent);
   color: #fff;
@@ -2097,6 +2097,12 @@ a.stat-lead:hover {
 
 .panel-body {
   padding: 24px;
+}
+
+/* As tall as what's in it, so nothing is cut off. */
+.panel-body textarea {
+  min-height: 84px;
+  field-sizing: content;
 }
 
 /* One of two, as a pair of buttons. */
@@ -4045,6 +4051,51 @@ p.label {
   display: inline-block;
 }
 
+.stages button {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  align-content: start;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stages li > button {
+  padding-right: 42px;
+}
+
+.stages button .icon {
+  position: absolute;
+  top: 50%;
+  right: 22px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  opacity: 0.65;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.stages button:hover .icon {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.stages > li:has(button:hover) {
+  background: color-mix(in srgb, var(--tone-soft) 86%, var(--tone));
+}
+
+.stages > .is-now:has(button:hover) {
+  background: color-mix(in srgb, var(--tone) 88%, white);
+}
+
+.stages button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+
 /* Groups side by side in one card, each under a heading in its own colour */
 .bands {
   display: grid;
@@ -4198,6 +4249,403 @@ p.label {
   font-size: 14px;
   font-weight: 550;
   cursor: pointer;
+}
+
+/* One that opens: its photos, the answer, who said it */
+.band li.opens {
+  padding: 0;
+}
+
+.opens button {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px 11px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.opens button > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.opens button:hover {
+  background: #f3f7fd;
+}
+
+.opens button > .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--faint);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.opens button:hover > .icon {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+.opens button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.clip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.thumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.thumbs img {
+  flex: 0 1 52px;
+  min-width: 0;
+  width: 52px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+.thumbs b {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.about {
+  display: grid;
+  gap: 22px;
+  line-height: 1.55;
+}
+
+.about h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.about p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.about-answer {
+  padding: 14px 18px 16px;
+  border-radius: var(--radius);
+  background: #e9f5ec;
+}
+
+.about-answer h3 {
+  color: #22703a;
+}
+
+.about-answer p {
+  color: var(--text);
+  font-size: 16.5px;
+  font-weight: 550;
+  line-height: 1.45;
+}
+
+.about-reply + .about-reply {
+  margin-top: 14px;
+}
+
+.about-reply small {
+  color: var(--muted);
+}
+
+.about-reply .attached {
+  margin-top: 8px;
+}
+
+.about footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.about footer p {
+  flex: 1 0 100%;
+}
+
+.about ul:not([class]),
+.about-links {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.about li::marker {
+  color: var(--faint);
+}
+
+.about li small,
+.about dd small,
+.about-bill small {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.about h3 .count {
+  margin-left: 4px;
+}
+
+.about-lead {
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.about-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--line);
+}
+
+.about-dates div {
+  padding: 12px 16px 13px;
+  background: var(--surface);
+}
+
+.about-dates dt {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.about-dates dd {
+  margin: 2px 0 0;
+  font-size: 16.5px;
+  font-weight: 600;
+}
+
+.about-why {
+  background: #eaf0fd;
+}
+
+.about-why h3 {
+  color: #2350b8;
+}
+
+.about-why blockquote {
+  margin: 8px 0 0;
+  color: var(--text-2);
+}
+
+.about-why blockquote::before {
+  content: "“";
+}
+
+.about-why blockquote::after {
+  content: "”";
+}
+
+.about-bill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* A project's timeline: a card to each week or phase, always with the same three columns */
+.sect-actions .filters {
+  margin: 0;
+}
+
+.timeline-plan {
+  margin-bottom: 16px;
+}
+
+.timeline-plan .stand-plan {
+  padding: 16px 20px;
+  border-bottom: 0;
+}
+
+.period {
+  margin-bottom: 16px;
+  scroll-margin-top: 20px;
+}
+
+.period > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 13px 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.period > .bands {
+  border-top: 1px solid var(--line);
+}
+
+.period > header h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16.5px;
+}
+
+.period.is-quiet {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line-2);
+  box-shadow: none;
+}
+
+.period.is-quiet > header h3 {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+@media (min-width: 761px) and (max-width: 1080px) {
+  .period .bands-3 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .period .bands-3 > .band:last-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+/* One line is enough here; pressing the row says the rest. */
+.period .opens small > .clip {
+  -webkit-line-clamp: 1;
+}
+
+.period .opens small.clip {
+  display: -webkit-box;
+  margin-top: 4px;
+  -webkit-line-clamp: 3;
+}
+
+.period:target {
+  border-color: var(--accent);
+}
+
+.asking {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding-left: 22px;
+  font-weight: 550;
+}
+
+.asking .about-reply {
+  margin-top: 6px;
+  font-weight: 400;
+}
+
+/* A list being edited: a line to each thing */
+.lines {
+  min-width: 0;
+}
+
+.lines-head {
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.lines ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  position: relative;
+}
+
+.lines li textarea.lines-row {
+  display: block;
+  min-height: 42px;
+  padding: 10px 42px 10px 14px;
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+}
+
+.lines-out {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--faint);
+  font: 400 21px/1 var(--sans);
+  cursor: pointer;
+}
+
+/* Nothing to remove yet */
+.lines li:only-child:has(:placeholder-shown) .lines-out {
+  display: none;
+}
+
+.lines li:is(:hover, :focus-within) .lines-out {
+  color: var(--muted);
+}
+
+.lines li .lines-out:is(:hover, :focus-visible) {
+  background: #fdeceb;
+  color: var(--err);
+}
+
+.lines-add {
+  margin-top: 8px;
+  padding: 7px 12px 8px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius-ctl);
+  background: none;
+  color: var(--accent);
+  font: 600 13.5px/1.3 var(--sans);
+  cursor: pointer;
+}
+
+.lines-add::before {
+  content: "+ ";
+}
+
+.lines-add:hover {
+  border-color: var(--accent);
+  background: #f3f7fd;
 }
 
 /* What's on the page, always in reach */
@@ -4505,17 +4953,49 @@ p.label {
   font-size: 13.5px;
 }
 
-.recap-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+/* The follow-up, as the client reads it */
+.letter-body {
+  columns: 2;
+  column-gap: 44px;
+  padding: 20px 24px 6px;
 }
 
-.recap {
+.letter-body section {
+  break-inside: avoid;
+  padding-bottom: 16px;
+}
+
+.letter-body h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.letter-body p,
+.letter-body li {
   margin: 0;
-  line-height: 1.6;
+  color: var(--text-2);
+  font-size: 14.5px;
+  line-height: 1.5;
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.letter-body ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.letter-body li + li {
+  margin-top: 3px;
+}
+
+.letter-body li::marker {
+  color: var(--faint);
+}
+
+.letter .sheet-foot {
+  justify-content: flex-start;
+  gap: 10px 26px;
 }
 
 /* Always in reach while the tables are checked */
@@ -4664,13 +5144,11 @@ p.label {
 }
 
 @media (max-width: 1000px) {
-  .stand-lead ul {
+  .stand-lead ul,
+  .letter-body {
     columns: 1;
   }
 
-  .recap-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* On a phone each row is a card: the tick and what it is, then the rest under it. */
@@ -4721,11 +5199,15 @@ p.label {
     clip-path: none;
   }
 
-  .stand-plan .stages > li > span {
+  .stand-plan .stages > li > button {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 14px;
+    padding: 9px 38px 9px 14px;
+  }
+
+  .stages button .icon {
+    right: 12px;
   }
 }
 

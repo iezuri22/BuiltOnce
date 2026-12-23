@@ -145,6 +145,130 @@
     mark();
   }
 
+  /* ---------- Lists, a line to each thing ---------- */
+
+  // Without this it's one box with a line to each. The box stays, out of sight, and is what the form sends.
+  function listEditor(field) {
+    var label = field.closest("label");
+    var box = document.createElement("div");
+    var head = document.createElement("div");
+    var list = document.createElement("ul");
+    var add = document.createElement("button");
+    label.querySelectorAll(".one-per").forEach(function (el) {
+      el.remove();
+    });
+    [].slice.call(label.childNodes).forEach(function (el) {
+      if (el !== field) head.appendChild(el);
+    });
+    var name = field.getAttribute("aria-label") || (head.firstChild ? head.firstChild.textContent.trim() : "");
+    var grows = window.CSS && CSS.supports("field-sizing", "content");
+    box.className = "lines";
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", name);
+    head.className = "lines-head";
+    add.type = "button";
+    add.className = "lines-add";
+    add.textContent = field.getAttribute("data-lines");
+    label.replaceWith(box);
+    if (head.textContent.trim()) box.appendChild(head);
+    box.append(list, add, field);
+    field.hidden = true;
+
+    var save = function () {
+      field.value = [].map
+        .call(list.querySelectorAll("textarea"), function (x) {
+          return x.value.trim();
+        })
+        .filter(Boolean)
+        .join("\n");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    var fit = function (input) {
+      if (grows) return;
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + 2 + "px";
+    };
+    var row = function (value, after) {
+      var li = document.createElement("li");
+      var input = document.createElement("textarea");
+      var out = document.createElement("button");
+      input.className = "lines-row";
+      input.rows = 1;
+      input.value = value;
+      input.maxLength = 500;
+      input.autocomplete = "off";
+      input.placeholder = field.placeholder || " ";
+      input.setAttribute("aria-label", name);
+      out.type = "button";
+      out.className = "lines-out";
+      out.title = "Remove";
+      out.setAttribute("aria-label", "Remove this line");
+      out.textContent = "×";
+      li.append(input, out);
+      list.insertBefore(li, after ? after.nextSibling : null);
+      fit(input);
+      return li;
+    };
+    var enter = function (li, at) {
+      var input = li.querySelector("textarea");
+      input.focus();
+      input.setSelectionRange(at, at);
+    };
+    var drop = function (li) {
+      var near = li.previousElementSibling || li.nextElementSibling;
+      li.remove();
+      if (near) enter(near, near.querySelector("textarea").value.length);
+      else add.focus();
+      save();
+    };
+
+    var had = field.value.split("\n").filter(function (x) {
+      return x.trim();
+    });
+    (had.length ? had : [""]).forEach(function (x) {
+      row(x);
+    });
+    if (!grows && window.ResizeObserver) {
+      new ResizeObserver(function () {
+        list.querySelectorAll("textarea").forEach(fit);
+      }).observe(box);
+    }
+    list.addEventListener("input", function (e) {
+      var li = e.target.closest("li");
+      // Return starts a new line, and a pasted list becomes one line each.
+      var parts = e.target.value.split("\n");
+      if (parts.length > 1) {
+        var typed = parts.length === 2 && e.inputType !== "insertFromPaste";
+        if (!typed)
+          parts = parts
+            .map(function (x) {
+              return x.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, "").trim();
+            })
+            .filter(Boolean);
+        e.target.value = parts[0] || "";
+        parts.slice(1).forEach(function (x) {
+          li = row(x, li);
+        });
+        enter(li, typed ? 0 : li.querySelector("textarea").value.length);
+      }
+      fit(e.target);
+      save();
+    });
+    list.addEventListener("keydown", function (e) {
+      if (e.key !== "Backspace" || e.target.value || list.children.length < 2) return;
+      e.preventDefault();
+      drop(e.target.closest("li"));
+    });
+    list.addEventListener("click", function (e) {
+      if (e.target.closest(".lines-out")) drop(e.target.closest("li"));
+    });
+    add.addEventListener("click", function () {
+      enter(row("", list.lastElementChild), 0);
+    });
+  }
+
+  document.querySelectorAll("textarea[data-lines]").forEach(listEditor);
+
   // The page to check: rows say what their panel says, and the bar says how much is ticked.
   var check = document.getElementById("check");
   if (check) {
@@ -202,24 +326,57 @@
       }
       // A new date shows where the change does.
       var from = /^c\d+_due$/.test(field.name) ? check.elements[field.name.replace(/_due$/, "_to")] || field : field;
-      var spot = check.querySelector('[data-from="' + from.name + '"]');
-      if (spot) spot.textContent = words(from);
+      var spots = [].slice.call(document.querySelectorAll('[data-from="' + from.name + '"]'));
+      spots.forEach(function (spot) {
+        spot.textContent = words(from);
+      });
       var picked = field.tagName === "SELECT" && field.options[field.selectedIndex].dataset.group;
       var row = picked && check.querySelector('[data-row="' + field.name.split("_")[0] + '"]');
       if (!row) return;
-      if (/_to$/.test(field.name)) spot.className = "chip t-" + picked;
+      if (/_to$/.test(field.name)) spots[0].className = "chip t-" + picked;
       move(row, picked);
     };
     check.addEventListener("input", function (e) {
       if (e.target.name && e.target.type !== "checkbox") show(e.target);
     });
     check.addEventListener("change", count);
+
+    // The follow-up is written again whenever something it says changes, until someone edits it.
+    var letter = check.querySelector("[data-letter]");
+    var typed = document.getElementById("followup-text");
+    var turn = 0;
+    var wait;
+    typed.removeAttribute("name");
+    typed.addEventListener("input", function () {
+      typed.name = "followup";
+      document.querySelector("#followup .sect-note").textContent = "Edited";
+      check.elements.tell_ours.disabled = true;
+    });
+    var rewrite = function () {
+      clearTimeout(wait);
+      wait = setTimeout(function () {
+        var mine = ++turn;
+        fetch(check.dataset.followup, { method: "POST", body: new FormData(check) })
+          .then(function (res) {
+            return res.ok ? res.json() : Promise.reject(res);
+          })
+          .then(function (got) {
+            if (mine !== turn) return;
+            letter.innerHTML = got.html;
+            if (!typed.name) typed.value = got.text;
+          })
+          .catch(function () {});
+      }, 200);
+    };
+    check.addEventListener("input", rewrite);
     // The browser can put back what was typed before.
     window.addEventListener("pageshow", function () {
       check.querySelectorAll(".panel :is(input, select, textarea)").forEach(function (field) {
         if (field.tagName === "SELECT" ? !field.options[field.selectedIndex].defaultSelected : field.value !== field.defaultValue) show(field);
       });
       count();
+      // Ticks can come back the way they were left, too.
+      if (check.querySelector(".found-tick input") && [].some.call(check.querySelectorAll("input[type=checkbox]"), function (x) { return x.checked !== x.defaultChecked; })) rewrite();
     });
     count();
   }
@@ -390,6 +547,7 @@
         editor.appendChild(frag);
         var rows = editor.querySelectorAll(".phase-row");
         var last = rows[rows.length - 1];
+        if (last) last.querySelectorAll("textarea[data-lines]").forEach(listEditor);
         var name = last && last.querySelector(".phase-name");
         if (name) name.focus();
       } else {

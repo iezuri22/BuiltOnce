@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../../env";
 import { AIError, aiConfigured, draftPlanAI, extractRequirementsAI } from "../../lib/ai";
+import { projectDetails } from "../../lib/details";
 import { emailConfigured, mailtoLink } from "../../lib/email";
 import { draftPlanFromTemplate, nextMonday, priceFor, scheduleTimeline, templateFor } from "../../lib/planning";
 import {
@@ -41,6 +42,7 @@ import {
   type PhaseInput,
 } from "../../lib/services";
 import { stripeConfigured } from "../../lib/stripe";
+import { projectTimeline } from "../../lib/timeline";
 import { MAX_TRANSCRIPT } from "../../lib/transcript";
 import {
   PAYMENT_METHODS,
@@ -60,7 +62,9 @@ import {
   type Quote,
 } from "../../lib/types";
 import { addDays, formatDate, formatMoney, lines, nowIso, parseMoneyToCents, randomId, shortDate, todayIso } from "../../lib/util";
-import { ActivityList, AdminLayout, Badge, CopyField, Empty, Mark, Panel, Section, Stats, Tabs, back } from "../../views/admin-layout";
+import { ActivityList, AdminLayout, Badge, CopyField, Empty, LinesField, Mark, Panel, Section, Stats, Tabs, back } from "../../views/admin-layout";
+import { ADD } from "../../views/meeting";
+import { TimelineTab } from "../../views/timeline";
 import { AddTaskButton, AddTaskPanel, TaskTable } from "../../views/tasks";
 import { CalendarKey, MoneyBar, PhaseCalendar, ProjectCalendar, ProjectTable, StageFilter, StageTrack } from "../../views/pipeline";
 import { Icon } from "../../views/portal-ui";
@@ -329,6 +333,9 @@ projectRoutes.get("/:id", async (c) => {
       readByTeam(db, p, ["update:*"]),
     ]);
     body = <UpdatesTab p={p} updates={updates} messages={messages.filter((m) => m.topic?.startsWith("update:"))} activity={recent.results ?? []} audience={audience} />;
+  } else if (tab === "timeline") {
+    const [timeline, details] = await Promise.all([projectTimeline(db, p), projectDetails(db, p)]);
+    body = <TimelineTab t={timeline} details={details} by={c.req.query("by") === "phase" ? "phase" : "week"} />;
   } else if (tab === "tasks") {
     await readByTeam(db, p, ["task:*"]);
     body = <TasksTab p={p} tasks={tasks} messages={messages.filter((m) => m.topic?.startsWith("task:"))} audience={audience} />;
@@ -412,8 +419,9 @@ projectRoutes.get("/:id", async (c) => {
         current={tab}
         tabs={[
           ["overview", "Overview"],
+          ["timeline", "Timeline"],
           ["tasks", "Tasks", openTasks.length],
-          ["messages", unread && tab !== "messages" ? `Messages · ${unread} new` : "Messages", messages.length],
+          ["messages", "Messages", unread && tab !== "messages" ? `${unread} new` : messages.length],
           ["updates", "Updates"],
           ["requirements", "Requirements"],
           ["mockups", "Mockups", items.filter((i) => i.kind === "mockup").length],
@@ -605,18 +613,6 @@ projectRoutes.post("/:id", async (c) => {
 
 /* ---------------- Notes & requirements ---------------- */
 
-function ListEdit({ name, label, items, rows = 4, hint }: { name: string; label: string; items: string[]; rows?: number; hint?: string }) {
-  return (
-    <label>
-      {label}
-      {hint && <span class="hint">{hint}</span>}
-      <textarea name={name} rows={rows}>
-        {items.join("\n")}
-      </textarea>
-    </label>
-  );
-}
-
 /** Whether the client can read the brief, and whether what they read is up to date. */
 function BriefSharing({ p, audience }: { p: ProjectWithClient; audience: Audience }) {
   const action = `/admin/projects/${p.id}/requirements/share`;
@@ -737,7 +733,7 @@ function RequirementsTab({
                 {r.summary}
               </textarea>
             </label>
-            <ListEdit name="goals" label="Goals" items={r.goals} />
+            <LinesField name="goals" label="Goals" items={r.goals} add={ADD.goals} />
             <label>
               Quick list
               <span class="hint">One requirement per line: “must: Title — detail”. Use must / should / could. Removing a line deletes its write-up and files.</span>
@@ -746,12 +742,12 @@ function RequirementsTab({
               </textarea>
             </label>
             <div class="row">
-              <ListEdit name="users" label="Users" items={r.users} rows={3} />
-              <ListEdit name="integrations" label="Integrations" items={r.integrations} rows={3} />
+              <LinesField name="users" label="Users" items={r.users} add={ADD.users} />
+              <LinesField name="integrations" label="Integrations" items={r.integrations} add={ADD.integrations} />
             </div>
-            <ListEdit name="constraints" label="Constraints" items={r.constraints} rows={3} />
-            <ListEdit name="risks" label="Risks" items={r.risks} rows={3} />
-            <ListEdit name="questions" label="Open questions" items={r.questions} rows={4} hint="The client can answer these in their portal once the brief is shared." />
+            <LinesField name="constraints" label="Constraints" items={r.constraints} add={ADD.constraints} />
+            <LinesField name="risks" label="Risks" items={r.risks} add={ADD.risks} />
+            <LinesField name="questions" label="Open questions" items={r.questions} add={ADD.questions} hint="The client can answer these in their portal once the brief is shared." />
             <label>
               Best fit
               <select name="suggested_type">
@@ -997,9 +993,7 @@ function PhaseRow({ ph }: { ph: PhaseInput }) {
         <textarea name="phase_description" rows={2} placeholder="What happens in this phase (the client reads this)" aria-label="Description">
           {ph.description}
         </textarea>
-        <textarea name="phase_deliverables" rows={3} placeholder="Deliverables, one per line" aria-label="Deliverables">
-          {ph.deliverables}
-        </textarea>
+        <LinesField name="phase_deliverables" label="Deliverables" items={lines(ph.deliverables)} add="Add a deliverable" />
       </div>
       <div class="phase-nums">
         <label>

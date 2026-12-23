@@ -4,7 +4,7 @@ import { aiConfigured } from "../../lib/ai";
 import { saveSettings, type MaintenanceTier, type Settings } from "../../lib/settings";
 import { stripeConfigured } from "../../lib/stripe";
 import { isEmail, lines, parseMoneyToCents, slugify } from "../../lib/util";
-import { AdminLayout, back } from "../../views/admin-layout";
+import { AdminLayout, LinesField, back } from "../../views/admin-layout";
 
 export const settingsRoutes = new Hono<AppEnv>();
 
@@ -130,12 +130,7 @@ settingsRoutes.get("/", (c) => {
                 {s.payment_instructions}
               </textarea>
             </label>
-            <label>
-              Proposal terms <span class="hint">One per line. Copied into each new quote.</span>
-              <textarea name="quote_terms" rows={6}>
-                {s.quote_terms}
-              </textarea>
-            </label>
+            <LinesField name="quote_terms" label="Proposal terms" hint="Copied into each new quote." items={lines(s.quote_terms)} add="Add a term" />
           </section>
 
           <section class="card stack">
@@ -157,12 +152,7 @@ settingsRoutes.get("/", (c) => {
                     <input name={`tier_hours_${i}`} type="number" step="0.5" min="0" value={t ? String(t.hours_included) : ""} />
                   </label>
                 </div>
-                <label>
-                  What's included <span class="opt">one per line</span>
-                  <textarea name={`tier_scope_${i}`} rows={3}>
-                    {t?.scope.join("\n") ?? ""}
-                  </textarea>
-                </label>
+                <LinesField name={`tier_scope_${i}`} label="What's included" items={t?.scope ?? []} add="Add a line" />
               </fieldset>
             ))}
           </section>

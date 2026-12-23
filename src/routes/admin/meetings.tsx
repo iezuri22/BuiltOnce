@@ -3,22 +3,24 @@ import type { Context } from "hono";
 import type { AppEnv } from "../../env";
 import { listClientUsers } from "../../lib/accounts";
 import { AIError, aiConfigured, readMeetingAI } from "../../lib/ai";
-import { emailConfigured } from "../../lib/email";
 import { type Change, MOVES, changeBrief } from "../../lib/compare";
-import { type Found, type FoundStep, type Picked, addToRequirements, foundNothing, isOwner, parseFound, readMeetingQuick } from "../../lib/meetings";
+import { projectDetails } from "../../lib/details";
+import { emailConfigured } from "../../lib/email";
+import { type Found, type FoundStep, type Picked, addToRequirements, followUp, foundNothing, isOwner, parseFound, readMeetingQuick } from "../../lib/meetings";
 import { scheduleTimeline } from "../../lib/planning";
 import { projectName } from "../../lib/portal";
 import { BUILD_STATUSES, isBuildStatus, listTasks, listTeamTasks, saveTask, saveTeamTask, setBuildStatus, setTaskDone, setTeamTaskDone } from "../../lib/progress";
 import { PRIORITIES, type Priority, parseStoredRequirements } from "../../lib/requirements";
 import { getPhases, getProject, logActivity, setPhaseStatus, touchProject } from "../../lib/services";
 import { projectState } from "../../lib/standing";
+import { projectTimeline } from "../../lib/timeline";
 import { MAX_TRANSCRIPT, type Transcript, isDay, keepText, readTranscript } from "../../lib/transcript";
 import type { Note, ProjectWithClient } from "../../lib/types";
 import { dayOf, formatDate, lines, nowIso, randomId, shortDate, todayIso } from "../../lib/util";
 import { type Upload, readUploads, saveFiles, saveRequirements, shareRequirements } from "../../lib/workspace";
 import { AdminLayout, Badge, Empty, Section, back } from "../../views/admin-layout";
 import { AttachField, Clip } from "../../views/files";
-import { Brief, Changes, Features, JumpBar, LISTS, Shifts, StandingBoard, Steps, TranscriptPanel, pairShifts } from "../../views/meeting";
+import { Brief, Changes, Features, FollowUp, JumpBar, LISTS, Message, Shifts, StandingBoard, Steps, TranscriptPanel, pairShifts } from "../../views/meeting";
 import { Icon } from "../../views/portal-ui";
 import { type Audience, NotifyField, emailClient, told } from "./workspace";
 
@@ -217,9 +219,8 @@ newMeetingRoutes.post("/new", async (c) => {
 
 /* ---------------- Checking what was found ---------------- */
 
-/** The rest of the brief, a list to a box. Constraints and risks are never shown to the client. */
 /** The parts of the page, for the bar that stays at the top. Empty ones are left out. */
-function Parts({ found }: { found: Found }) {
+function Parts({ found, told }: { found: Found; told: boolean }) {
   const kept = found.questions.length + found.risks.length;
   const parts: Parameters<typeof JumpBar>[0]["items"] = [
     { id: "stands", label: "Where it stands", icon: "overview", tone: "teal" },
@@ -227,8 +228,9 @@ function Parts({ found }: { found: Found }) {
     { id: "updates", label: "Updates", count: found.changes.length, icon: "update", tone: "green" },
     { id: "requirements", label: "Requirements", count: found.features.length, icon: "requests", tone: "violet" },
     { id: "brief", label: "Questions and risks", count: kept, icon: "flag", tone: "red" },
+    { id: "followup", label: "Follow-up", icon: "messages", tone: "plum" },
   ];
-  const shown = parts.filter((x) => (x.id === "stands" ? found.standing : x.count));
+  const shown = parts.filter((x) => (x.id === "stands" ? found.standing : x.id === "followup" ? told : x.count));
   return shown.length > 1 ? <JumpBar items={shown} /> : null;
 }
 
@@ -240,7 +242,7 @@ function Check({ p, note, found, transcript, audience, bills }: { p: ProjectWith
   const { of: before, alone } = pairShifts(found);
   const noteUrl = (id: string) => meetingUrl(p.id, id);
   return (
-    <form method="post" action={`${meetingUrl(p.id, note.id)}/add`} id="check" data-busy="Adding…">
+    <form method="post" action={`${meetingUrl(p.id, note.id)}/add`} id="check" data-busy="Adding…" data-followup={`${meetingUrl(p.id, note.id)}/followup`}>
       {foundNothing(found) && (
         <Empty>{found.source === "ai" ? "No new requirements or next steps in this one." : "No requirements or next steps stood out. Reading by keywords misses a lot, so check the transcript."}</Empty>
       )}
@@ -269,22 +271,28 @@ function Check({ p, note, found, transcript, audience, bills }: { p: ProjectWith
           <Brief found={found} summary={asksSummary} />
         </Section>
       )}
-      <Section title="Recap" id="recap" note="What was decided, in a few lines">
-        <div class="card recap-card">
-          <textarea name="recap" rows={found.recap ? 6 : 3} maxlength={8000} aria-label="Recap" placeholder="What was decided, in a few lines">
-            {found.recap}
-          </textarea>
-          <div class="stack-tight">
-            <label class="check">
-              <input type="checkbox" name="share_recap" value="1" /> Share this recap with the client
-            </label>
-            <label class="check">
-              <input type="checkbox" name="share" value="1" /> Share the updated requirements with the client now
-            </label>
-            <NotifyField {...audience} />
-          </div>
-        </div>
-      </Section>
+      <FollowUp text={followUp(ticked(found))}>
+        {audience.users.length > 0 && (
+          <label class="check">
+            <input type="checkbox" name="share_recap" value="1" /> Post it in their portal
+          </label>
+        )}
+        <label class="check">
+          <input type="checkbox" name="tell_ours" value="1" /> Include our next steps
+        </label>
+        {audience.users.length > 0 && (
+          <label class="check">
+            <input type="checkbox" name="share" value="1" /> Share the updated requirements
+          </label>
+        )}
+        {audience.users.length ? (
+          <NotifyField {...audience} />
+        ) : (
+          <p class="hint">
+            No one at {p.client_company || p.client_name} can sign in yet. Copy this into an email, or <a href={`/admin/clients/${p.client_id}#portal`}>invite them</a>.
+          </p>
+        )}
+      </FollowUp>
       <div class="check-bar">
         <p data-ticked>Nothing changes until you add it.</p>
         <button class="btn" type="submit">
@@ -356,7 +364,8 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
     : [[], []];
   const unchecked = near!.find((n) => Number(n.waiting) && n.day! <= day);
   const newer = near!.find((n) => n.day! > day);
-  const audience: Audience = { users: await listClientUsers(db, p.client_id), clientId: p.client_id, canEmail: emailConfigured(c.env) };
+  const [users, details, timeline] = await Promise.all([listClientUsers(db, p.client_id), found?.standing ? projectDetails(db, p) : null, found?.standing ? projectTimeline(db, p) : null]);
+  const audience: Audience = { users, clientId: p.client_id, canEmail: emailConfigured(c.env) };
   const url = meetingUrl(p.id, note.id);
   const ai = aiConfigured(c.env);
   const title = note.title || KINDS[note.kind as keyof typeof KINDS] || "Note";
@@ -424,14 +433,10 @@ meetingRoutes.get("/:id/meetings/:noteId", async (c) => {
           </div>
         </form>
       )}
-      {found && <Parts found={found} />}
-      {found?.standing && <StandingBoard s={found.standing} found={found} added={!checking} client={p.client_name} />}
-      {!checking && found?.recap && (
-        <Section title="Recap">
-          <p class="card recap">{found.recap}</p>
-        </Section>
-      )}
+      {found && <Parts found={found} told={checking || Boolean(found.followup || found.recap)} />}
+      {found?.standing && <StandingBoard s={found.standing} found={found} added={!checking} client={p.client_name} details={details!} transcript={transcript} timeline={timeline!} />}
       {found && !checking && <Added p={p} found={found} transcript={transcript} client={p.client_name} />}
+      {found && !checking && (found.followup || found.recap) && <FollowUp text={found.followup || found.recap} edit={false} />}
       {checking && <Check p={p} note={note} found={found} transcript={transcript} audience={audience} bills={new Set(drafts!.map((x) => x.phase_id!))} />}
       <TranscriptPanel transcript={transcript} />
     </AdminLayout>,
@@ -447,6 +452,26 @@ meetingRoutes.post("/:id/meetings/:noteId/read", async (c) => {
 });
 
 /* ---------------- Adding it ---------------- */
+
+/** What's ticked before anyone touches the page. */
+const ticked = (f: Found): Found => ({ ...f, changes: f.changes.filter((x) => x.sure), features: f.features.filter((x) => !x.before?.left), steps: f.steps.filter((x) => !x.before?.left) });
+
+/** What the client is told: the message as someone rewrote it, or one written from what's ticked now. */
+function message(found: Found, picks: ReturnType<typeof picked>, form: Form): string {
+  const typed = typeof form.followup === "string" ? text(form, "followup", 8000).replace(/\r\n/g, "\n") : null;
+  if (typed !== null && typed !== followUp(ticked(found))) return typed;
+  return followUp({ ...found, ...picks }, { ours: form.tell_ours === "1" }).slice(0, 8000);
+}
+
+/** The message as it would go out, while the page is being checked. */
+meetingRoutes.post("/:id/meetings/:noteId/followup", async (c) => {
+  const note = await getNote(c.env.DB, c.req.param("id"), c.req.param("noteId"));
+  const found = parseFound(note?.found_json);
+  if (!found) return c.notFound();
+  const form = await c.req.parseBody();
+  const words = message(found, picked(found, form), form);
+  return c.json({ text: words, html: String(<Message text={words} />) });
+});
 
 /** What's ticked, as it was edited on the page. */
 function picked(found: Found, form: Form): Picked & { steps: FoundStep[]; changes: Change[] } {
@@ -531,8 +556,8 @@ meetingRoutes.post("/:id/meetings/:noteId/add", async (c) => {
   if (note.applied_at) return back(c, url, "This was already added.");
   const form = await c.req.parseBody();
   const picks = picked(found, form);
-  const recap = text(form, "recap", 8000);
-  const sharesRecap = form.share_recap === "1" && Boolean(recap);
+  const followup = message(found, picks, form);
+  const sharesRecap = form.share_recap === "1" && Boolean(followup);
   const now = parseStoredRequirements(p.requirements_json);
   const undated = picks.changes.find((x) => x.to === "moved" && !x.due_on);
   if (undated) return back(c, url, undefined, `Give “${undated.title}” its new date, or untick it.`);
@@ -557,14 +582,14 @@ meetingRoutes.post("/:id/meetings/:noteId/add", async (c) => {
   if (sharesRecap)
     await db
       .prepare("INSERT INTO notes (id, project_id, kind, title, body, met_on, shared_at) VALUES (?, ?, 'meeting', ?, ?, ?, ?)")
-      .bind(randomId(), p.id, `Recap: ${note.title || `${KINDS[note.kind as keyof typeof KINDS] ?? "Meeting"}, ${shortDate(note.met_on ?? note.created_at)}`}`.slice(0, 200), recap, note.met_on, nowIso())
+      .bind(randomId(), p.id, `Recap: ${note.title || `${KINDS[note.kind as keyof typeof KINDS] ?? "Meeting"}, ${shortDate(note.met_on ?? note.created_at)}`}`.slice(0, 200), followup, note.met_on, nowIso())
       .run();
 
   const theirs = picks.steps.filter((s) => s.owner === "client");
   const counts = { features: added, changed, client: theirs.length, team: picks.steps.length - theirs.length, questions: merged.req.questions.length - (now?.questions.length ?? 0), updates: picks.changes.length };
   const ids = new Map(req.features.map((f) => [f.title.toLowerCase(), f.id]));
   const left = [...found.features.filter((f, i) => !f.match && form[`f${i}`] !== "1"), ...found.steps.filter((_, i) => form[`s${i}`] !== "1")].map((x) => x.title);
-  const record: Found = { ...found, ...picks, left, recap, features: picks.features.map((f) => ({ ...f, match: f.match || (ids.get(f.title.toLowerCase()) ?? "") })) };
+  const record: Found = { ...found, ...picks, left, followup, features: picks.features.map((f) => ({ ...f, isNew: !f.match, match: f.match || (ids.get(f.title.toLowerCase()) ?? "") })) };
   await db.prepare("UPDATE notes SET found_json = ? WHERE id = ?").bind(JSON.stringify(record), note.id).run();
 
   const parts = [
@@ -582,9 +607,10 @@ meetingRoutes.post("/:id/meetings/:noteId/add", async (c) => {
   const ready = picks.changes.filter((x) => x.kind === "requirement" && x.to === "ready").map((x) => x.title);
   if (form.notify && (theirs.length || ready.length || sharesRecap || share)) {
     const body = [
-      sharesRecap && recap,
-      theirs.length && `What we need from you:\n${theirs.map((s) => `- ${s.title}${s.due_on ? ` (by ${shortDate(s.due_on)})` : ""}`).join("\n")}`,
-      ready.length && `Ready to try: ${names(ready)}. Tell us if it works.`,
+      // The message has these in it already.
+      sharesRecap && followup,
+      !sharesRecap && theirs.length > 0 && `What we need from you:\n${theirs.map((s) => `- ${s.title}${s.due_on ? ` (by ${shortDate(s.due_on)})` : ""}`).join("\n")}`,
+      !sharesRecap && ready.length > 0 && `Ready to try: ${names(ready)}. Tell us if it works.`,
       share && "The requirements are up to date in your portal.",
     ];
     const path = `/portal/projects/${p.id}${theirs.length ? "/todo" : "/requirements"}`;

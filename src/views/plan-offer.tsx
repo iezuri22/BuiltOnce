@@ -1,5 +1,6 @@
 import type { MaintenanceTier } from "../lib/settings";
 import { formatMoney, lines, parseMoneyToCents } from "../lib/util";
+import { LinesField } from "./admin-layout";
 
 /** The tier picker for offering a care plan, used on a project's Maintenance tab and on a client's page. */
 export function PlanTierFields({ tiers, compact = false }: { tiers: MaintenanceTier[]; compact?: boolean }) {
@@ -33,10 +34,7 @@ export function PlanTierFields({ tiers, compact = false }: { tiers: MaintenanceT
           <input name="custom_hours" type="number" step="0.5" min="0" />
         </label>
       </div>
-      <label>
-        Custom scope <span class="opt">one per line</span>
-        <textarea name="custom_scope" rows={3} />
-      </label>
+      <LinesField name="custom_scope" label="Custom scope" items={[]} add="Add a line" rows={3} />
     </>
   );
 }

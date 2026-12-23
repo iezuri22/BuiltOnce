@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Change, type Item, type ProjectState, about, cameUp, changeBrief, checkChanges } from "../../src/lib/compare";
-import { type Found, FoundSchema, addToRequirements, afterMeeting, checkFound, parseFound, readMeetingQuick } from "../../src/lib/meetings";
+import { type Found, FoundSchema, addToRequirements, afterMeeting, checkFound, followUp, messageParts, parseFound, readMeetingQuick } from "../../src/lib/meetings";
 import { emptyRequirements, findIntegrations, newFeature } from "../../src/lib/requirements";
 import { pairShifts } from "../../src/views/meeting";
 import { findDate, findQuote, keepText, readTranscript } from "../../src/lib/transcript";
@@ -278,6 +278,15 @@ describe("showing what a meeting changed", () => {
     expect([f.steps[0]!.due_on, f.steps[0]!.quote]).toEqual(["2027-01-08", "By 2027-01-08"]);
   });
 
+  it("lays out a message somebody has rewritten", () => {
+    expect(messageParts("Hi Maria,\nGood call today.\n\nWhat we need from you:\r\n- The cost codes\n* Two foremen\n\nTalk Monday.")).toEqual([
+      { title: "", lines: [], words: "Hi Maria,\nGood call today." },
+      { title: "What we need from you", lines: ["The cost codes", "Two foremen"], words: "" },
+      { title: "", lines: [], words: "Talk Monday." },
+    ]);
+    expect(messageParts("  \n\n ")).toEqual([]);
+  });
+
   it("puts what was said before beside the row it belongs to, once", () => {
     const change = (title: string, quote: string) => ({ kind: "limit" as const, id: title, title, was: "", to: "changed", due_on: null, note: "", quote, sure: true });
     const shift = (before: string, quote: string, on = "2026-12-15") => ({ on, before, now: "Something else", quote });
@@ -329,6 +338,26 @@ describe("showing what a meeting changed", () => {
 
     it("counts what was unsure once it's been added", () => {
       expect(afterMeeting(standing, found, true).open.map((x) => x.title)).toEqual(["Price the report", "Pick two foremen"]);
+    });
+
+    it("writes the client a follow-up, and keeps our own work and the risks out of it", () => {
+      const told = followUp({ ...found, standing, changes: [...found.changes, change("phase", "Build", "moved", "2027-01-04"), change("requirement", "Timesheets", "ready")] });
+      expect(messageParts(told)).toEqual([
+        { title: "Done", lines: ["Send the cost codes"], words: "" },
+        { title: "Ready for you to try", lines: ["Timesheets"], words: "" },
+        { title: "Decided", lines: ["Who approves hours?"], words: "" },
+        { title: "Schedule", lines: ["Build now finishes Jan 4 (was Dec 28)", "Launch now finishes Jan 15 (was Jan 8)"], words: "" },
+        { title: "What we need from you", lines: ["Pick two foremen, by Dec 28"], words: "" },
+        { title: "Questions for you", lines: ["Which report first?"], words: "" },
+      ]);
+      const ours = followUp({ ...found, standing }, { ours: true });
+      expect(ours).toMatch(/Done:\n- Send the cost codes\n- Fix the photo order/);
+      expect(ours).toMatch(/What we're doing next:\n- Price the report, by Dec 23$/);
+      expect(told + ours).not.toMatch(/may slip|Old phones|Payroll/);
+    });
+
+    it("says so when something we're waiting for is late", () => {
+      expect(followUp({ ...found, standing, changes: [] })).toContain("- Send the cost codes (was due Dec 18)");
     });
 
     it("moves the phases after one that moved, and the finish with them", () => {

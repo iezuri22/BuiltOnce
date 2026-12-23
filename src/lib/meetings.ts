@@ -13,7 +13,7 @@ import {
   withIds,
 } from "./requirements";
 import { NEXT_STEPS, type Transcript, type Turn, findDate, findQuote, isDay } from "./transcript";
-import { addDays, clampText, sayDates } from "./util";
+import { addDays, clampText, sayDates, shortDate } from "./util";
 
 /** What a meeting adds to a project and changes on it: found in its transcript, checked by the team, then added. */
 
@@ -31,6 +31,8 @@ export const FoundSchema = z.object({
   /** Why Claude didn't read it, when it should have. */
   problem: z.string().default(""),
   recap: z.string().default(""),
+  /** What the client was told afterwards, once it's added. */
+  followup: z.string().default(""),
   /** How it compares with where the project stood. Only the team sees it. */
   comparison: z.string().default(""),
   standing: StandingSchema.nullable().default(null),
@@ -45,6 +47,8 @@ export const FoundSchema = z.object({
       z.object({
         /** The requirement it adds to, or empty for a new one. */
         match: z.string().default(""),
+        /** Whether it was new to the project, kept once it's been added: by then every one has a requirement. */
+        isNew: z.boolean().optional(),
         title: z.string(),
         detail: z.string().default(""),
         priority: z.enum(PRIORITIES),
@@ -397,8 +401,10 @@ export interface After {
   moved: number;
   /** Days the phase that's under way is past its end. */
   late: number;
-  done: { title: string; how: string; side?: Owner }[];
-  open: { title: string; side: Owner; due_on: string | null; was: string | null; isNew: boolean }[];
+  /** With the update that finished it, when that was this meeting. */
+  done: { title: string; how: string; side?: Owner; by?: Change }[];
+  /** With the update that moved it, or the next step it came from. */
+  open: { title: string; side: Owner; due_on: string | null; was: string | null; isNew: boolean; by?: Change; step?: FoundStep }[];
   questions: number;
   risks: { title: string; isNew: boolean }[];
 }
@@ -428,7 +434,7 @@ export function afterMeeting(s: Standing, found: Found, added: boolean): After {
   const current = phases.find((x) => x.state !== "done");
 
   const finished = changes.filter((x) => (x.kind === "task" || x.kind === "ours" || x.kind === "requirement" ? x.to === "done" : x.to === "answered" || x.to === "closed"));
-  const done: After["done"] = finished.map((x) => ({ title: x.title, how: HOW[x.kind] ?? "", side: x.kind === "task" ? "client" : x.kind === "ours" ? "team" : undefined }));
+  const done: After["done"] = finished.map((x) => ({ title: x.title, how: HOW[x.kind] ?? "", side: x.kind === "task" ? "client" : x.kind === "ours" ? "team" : undefined, by: x }));
   // Phases have their own row above.
   for (const title of s.done) if (!phases.some((x) => title === `${x.name} phase`) && !done.some((d) => alike(d.title, title))) done.push({ title, how: "" });
 
@@ -437,9 +443,9 @@ export function afterMeeting(s: Standing, found: Found, added: boolean): After {
       const change = of(t.who === "team" ? "ours" : "task", t.title);
       if (change?.to === "done") return [];
       const due = change?.to === "moved" ? change.due_on : t.due_on;
-      return [{ title: t.title, side: t.who, due_on: due, was: due === t.due_on ? null : t.due_on, isNew: false }];
+      return [{ title: t.title, side: t.who, due_on: due, was: due === t.due_on ? null : t.due_on, isNew: false, by: change }];
     }),
-    ...steps.map((x) => ({ title: x.title, side: x.owner, due_on: x.due_on, was: null, isNew: true })),
+    ...steps.map((x) => ({ title: x.title, side: x.owner, due_on: x.due_on, was: null, isNew: true, step: x })),
   ].sort((a, b) => (a.due_on ?? "9").localeCompare(b.due_on ?? "9"));
 
   const kept = s.risks.filter((r) => !of("risk", r));
@@ -453,4 +459,65 @@ export function afterMeeting(s: Standing, found: Found, added: boolean): After {
     questions: Math.max(0, s.questions - changes.filter((x) => x.kind === "question").length) + found.questions.length,
     risks: [...found.risks.filter((r) => !kept.some((k) => alike(k, r))).map((title) => ({ title, isNew: true })), ...kept.map((title) => ({ title, isNew: false }))],
   };
+}
+
+/* ---------------- Telling the client ---------------- */
+
+/**
+ * What the client is told afterwards, from what's ticked: what's finished, decided and changing, and what they need to
+ * do. Risks and limits are never in it, and our own list only when it's asked for.
+ */
+export function followUp(found: Found, opts: { ours?: boolean } = {}): string {
+  const now = found.standing && afterMeeting(found.standing, found, true);
+  const today = found.standing?.on ?? "";
+  const of = (...kinds: Change["kind"][]) => found.changes.filter((x) => kinds.includes(x.kind));
+  const by = (x: { title: string; due_on: string | null }) => `${x.title}${x.due_on ? (x.due_on < today ? ` (was due ${shortDate(x.due_on)})` : `, by ${shortDate(x.due_on)}`) : ""}`;
+  const reqs = (to: string) => of("requirement").filter((x) => x.to === to).map((x) => x.title);
+  const steps = (side: Owner) => found.steps.filter((x) => x.owner === side);
+  // Everything we're waiting on them for, whenever it was asked.
+  const theirs = now ? now.open.filter((x) => x.side === "client") : steps("client");
+  const ours = opts.ours ? [...of("ours").filter((x) => x.to === "moved"), ...steps("team")] : [];
+  const parts: [string, string[]][] = [
+    ["Done", [...of("task", ...(opts.ours ? (["ours"] as const) : []), "requirement").filter((x) => x.to === "done").map((x) => x.title), ...of("phase").filter((x) => x.to === "done").map((x) => `${x.title} phase`)]],
+    ["Ready for you to try", reqs("ready")],
+    ["Decided", of("question").map((x) => `${x.title.replace(/[\s:]+$/, "")} ${x.note}`.trim())],
+    [
+      "Schedule",
+      [
+        ...of("phase").filter((x) => x.to === "in_progress").map((x) => `${x.title} has started`),
+        ...(now?.phases ?? []).flatMap((x) => (x.was && x.state !== "done" ? [`${x.name} now finishes ${shortDate(x.end)} (was ${shortDate(x.was)})`] : [])),
+      ],
+    ],
+    [
+      "What's changing",
+      [
+        ...found.features.map((f) => `${f.match ? "More detail" : "Added"}: ${f.title}`),
+        ...reqs("building").map((x) => `Being built: ${x}`),
+        ...reqs("dropped").map((x) => `Taken out: ${x}`),
+      ],
+    ],
+    ["What we need from you", theirs.map(by)],
+    ["Questions for you", found.questions],
+    ["What we're doing next", ours.map(by)],
+  ];
+  return parts
+    .filter(([, lines]) => lines.length)
+    .map(([title, lines]) => `${title}:\n${lines.map((l) => `- ${l.replace(/\s*\n\s*/g, " ")}`).join("\n")}`)
+    .join("\n\n");
+}
+
+/** A message in its parts, to lay out: a heading with a line for each thing under it, or plain words. */
+export function messageParts(text: string): { title: string; lines: string[]; words: string }[] {
+  return text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .flatMap((block) => {
+      const rows = block.split("\n").map((l) => l.trim()).filter(Boolean);
+      const at = rows.findIndex((l) => /^[-•*]\s/.test(l));
+      if (at < 0) return rows.length ? [{ title: "", lines: [], words: rows.join("\n") }] : [];
+      const title = at > 0 && /:$/.test(rows[at - 1]!) ? rows[at - 1]!.slice(0, -1) : "";
+      const above = rows.slice(0, title ? at - 1 : at);
+      const lines = rows.slice(at).map((l) => l.replace(/^[-•*]\s+/, ""));
+      return [...(above.length ? [{ title: "", lines: [], words: above.join("\n") }] : []), { title, lines, words: "" }];
+    });
 }

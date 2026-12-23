@@ -272,6 +272,19 @@ export function Section({ id, title, count, note, actions, tone, children }: { i
   );
 }
 
+/** A list to edit. admin.js gives each item its own line, with a way to add and remove one; without it, it's a line to each in one box. */
+export function LinesField({ name, label, items, add, rows, hint, opt, placeholder, max = 5000 }: { name: string; label?: string; items: string[]; add: string; rows?: number; hint?: string; opt?: boolean; placeholder?: string; max?: number }) {
+  return (
+    <label>
+      {label} {opt && <span class="opt">optional</span>} <span class="opt one-per">one per line</span>
+      {hint && <span class="hint">{hint}</span>}
+      <textarea name={name} rows={rows ?? items.length + 2} maxlength={max} placeholder={placeholder} aria-label={label ? undefined : add.replace(/^Add (an? )?/, "")} data-lines={add}>
+        {items.join("\n")}
+      </textarea>
+    </label>
+  );
+}
+
 /** Opens over the page from the right, and stays out of the way until it's asked for. */
 export function Panel({ id, title, sub, wide = false, children }: { id: string; title: string; sub?: any; wide?: boolean; children: any }) {
   return (
@@ -374,13 +387,13 @@ export function Badge({ status, label }: { status: string; label?: string }) {
   return <span class={`badge b-${status}`}>{text}</span>;
 }
 
-export function Tabs({ base, current, tabs }: { base: string; current: string; tabs: [string, string, number?][] }) {
+export function Tabs({ base, current, tabs }: { base: string; current: string; tabs: [string, string, (number | string)?][] }) {
   return (
     <nav class="tabs" aria-label="Sections">
       {tabs.map(([key, label, count]) => (
         <a href={`${base}?tab=${key}`} class={current === key ? "active" : ""} aria-current={current === key ? "page" : undefined}>
           {label}
-          {count ? <span class="count">{count}</span> : null}
+          {count ? <span class={typeof count === "string" ? "count is-new" : "count"}>{count}</span> : null}
         </a>
       ))}
     </nav>
