@@ -16,11 +16,13 @@ export function flagOf(x: Happening): Line["flag"] {
   return x.group !== "changed" ? ["red", `${n} late`] : x.days > 0 ? ["red", `${n} later`] : ["green", `${n} sooner`];
 }
 
-/** "Now Dec 8, was Dec 4", "Approved by Maria Chen". An answer says for itself that it was answered. */
+/** "Moved from Dec 4 to Dec 8", "Approved by Maria Chen". An answer says for itself that it was answered. */
 export function changeNote(move: string, note: string): string {
+  const now = /^Now (.+)$/.exec(move)?.[1];
+  if (now) return `Moved${note.startsWith("Was ") ? ` from ${note.slice(4)}` : ""} to ${now}`;
   if (!note || !move) return note || move;
   if (/^(Answered|Decided)$/.test(move)) return note;
-  return note.startsWith("Was ") ? `${move}, was ${note.slice(4)}` : note.startsWith("By ") ? `${move} by ${note.slice(3)}` : `${move}. ${note}`;
+  return note.startsWith("By ") ? `${move} by ${note.slice(3)}` : `${move}. ${note}`;
 }
 
 /** "By Maria Chen", from "To-do, by Maria Chen". */
@@ -30,13 +32,13 @@ function lineOf(x: Happening): Line {
   const photos = (x.files ?? []).filter(isImage).length;
   const note =
     x.group === "late"
-      ? `Waiting on you, due ${shortDate(x.on)}`
+      ? "Waiting on you"
       : x.group === "changed"
         ? changeNote(x.move, x.note)
         : /^(Ready|Mockup)/.test(x.what)
           ? x.what
           : byWhom(x.what) || (photos ? many(photos, "photo") : "");
-  return { kind: x.group, title: x.title, note, on: x.group === "late" ? null : x.on, flag: flagOf(x), href: x.href, minor: x.what === "Weekly update" || /^(Added|More detail)$/.test(x.move) };
+  return { kind: x.group, title: x.title, note, on: x.on, flag: flagOf(x), href: x.href, minor: x.what === "Weekly update" || /^(Added|More detail)$/.test(x.move) };
 }
 
 const STATE: Record<string, [tone: "green" | "blue", label: string]> = { done: ["green", "Done"], in_progress: ["blue", "Under way"] };

@@ -228,8 +228,9 @@ button.tl-row {
   font-weight: 600;
 }
 
+/* As wide as "Due Dec 18", so the dates line up, and what's late lines up beside them. */
 .tl-when time {
-  min-width: 48px;
+  min-width: 76px;
   color: var(--muted);
 }
 

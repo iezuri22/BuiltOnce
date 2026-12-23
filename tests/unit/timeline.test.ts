@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Happening, type PhaseInfo, type Timeline, type TimelineMeeting, byPhase, byWeek, daysLater, phaseOn, span } from "../../src/lib/timeline";
+import { inOrder } from "../../src/views/timeline-list";
 
 const TODAY = "2026-12-23"; // a Wednesday
 const phase = (name: string, status: string, start: string | null, end: string | null): PhaseInfo => ({ id: name.toLowerCase(), name, status, about: "", includes: [], start, end, invoice: null });
@@ -54,6 +55,12 @@ describe("a project's timeline", () => {
     // Discovery finished two days after its date, and the build is three past its own.
     expect(steps.map((x) => [x.title, x.late.length, x.days])).toEqual([["Discovery", 0, 2], ["Build", 1, 3], ["Launch", 0, 0]]);
     expect(steps.flatMap((x) => x.done)).toEqual([]);
+  });
+
+  it("lists a week with what's late on top, then the latest day first", () => {
+    const line = (kind: "late" | "met" | "done" | "changed", on: string) => ({ kind, on, title: `${kind} ${on.slice(-2)}`, note: "" });
+    const week = [line("done", "2026-12-14"), line("changed", "2026-12-15"), line("met", "2026-12-15"), line("late", "2026-12-21"), line("done", "2026-12-17"), line("late", "2026-12-18")];
+    expect(week.sort(inOrder).map((x) => x.title)).toEqual(["late 18", "late 21", "done 17", "met 15", "changed 15", "done 14"]);
   });
 
   it("counts how far a date moved", () => {

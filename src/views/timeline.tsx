@@ -204,8 +204,8 @@ export function TimelineTab({ t, details, by }: { t: Timeline; details: Details;
     return {
       kind: x.group,
       title: x.title,
-      note: x.group === "late" ? `${x.what === "Our next step" ? "Ours" : "Waiting on the client"}, due ${shortDate(x.on)}` : x.group === "changed" ? changeNote(x.move, x.days ? "" : x.note) : /^(Ready|Mockup)/.test(x.what) ? x.what : byWhom(x.what),
-      on: x.group === "late" ? null : x.on,
+      note: x.group === "late" ? x.what === "Our next step" ? "Waiting on us" : "Waiting on the client" : x.group === "changed" ? changeNote(x.move, x.due && x.days ? `Was ${shortDate(addDays(x.due, -x.days))}` : x.note) : /^(Ready|Mockup)/.test(x.what) ? x.what : byWhom(x.what),
+      on: x.on,
       flag: flagOf(x),
       // A finished phase opens the same panel as its name.
       opens: phase >= 0 ? `step-${phase}` : opens(about) ? about.id : undefined,

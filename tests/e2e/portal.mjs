@@ -598,8 +598,9 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   await shot(dana, "11-client-timeline");
   await unfold(dana);
   check(/Second check-in/.test(await reading(dana, "met")) && /Send the insurance list/.test(await reading(dana, "done")) && /Text reminders/.test(await reading(dana, "done")) && /Which days are you open\?\s*Weekdays, and every other Saturday/.test(await reading(dana, "changed")), "the client has their own timeline, with what each meeting finished and decided");
-  check(/Send your logo\s*Waiting on you, due [^]*\d+ days? late/.test(await reading(dana, "late")) && (await dana.locator(".tl-word").count()) > 0 && /On track|At risk|Delayed/.test(await dana.locator(".tl").innerText()), "it says what's late and by how long, and how each week went");
+  check(/Send your logo\s*Waiting on you\s*\d+ days? late\s*Due [A-Z][a-z]+ \d+/.test(await reading(dana, "late")) && (await dana.locator(".tl-word").count()) > 0 && /On track|At risk|Delayed/.test(await dana.locator(".tl").innerText()), "it says what's late and by how long, and how each week went");
   check(!/price for the waiting|birthday|phone line|Recap:|Did you get a chance/i.test(await dana.content()) && (await dana.locator(".tl-row strong").filter({ hasText: /^Check-in$/ }).count()) === 0, "without our own work, the risks, the transcript, or a meeting we haven't posted");
+  check((await dana.locator(".tl-row").evaluateAll((rows) => rows.every((r) => /^(Due )?[A-Z][a-z]+ \d+(, \d{4})?$/.test(r.lastElementChild.querySelector("time")?.textContent.trim() ?? "")))), "every line has its date in the same place");
   check((await theirs("done").filter({ hasText: "Text reminders" }).count()) === 1 && (await theirs("done").filter({ hasText: "Send the insurance list" }).count()) === 1, "each thing is there once");
   const pages = await dana.locator(".tl-row").evaluateAll((rows) => [...new Set(rows.map((a) => a.getAttribute("href")))]);
   const reads = await Promise.all(pages.map(async (path) => [path, (await as("dana", path)).status]));
@@ -616,7 +617,7 @@ Ifeanyi Ezurike: I'll check what that takes. We sent the price for the waiting t
   await tab("timeline");
   const week = admin.locator(".tl-step", { hasText: "This week" });
   const ours = (kind) => linesIn(admin, kind);
-  check(/Waiting on the client, due [^]*\d+ days? late/.test(await week.locator(".tl-row").first().innerText()) && /Send your logo/.test(await reading(admin, "late")) && (await admin.locator(".tl-word").count()) > 0, "what's late is at the top of this week, and each week has its update");
+  check(/Waiting on the client\s*\d+ days? late\s*Due [A-Z][a-z]+ \d+/.test(await week.locator(".tl-row").first().innerText()) && /Send your logo/.test(await reading(admin, "late")) && (await admin.locator(".tl-word").count()) > 0, "what's late is at the top of this week, and each week has its update");
   await shot(admin, "11-timeline");
   await unfold(admin);
   check(/Second check-in/.test(await reading(admin, "met")) && /Send the insurance list/.test(await reading(admin, "done")) && /Pick a day for training/.test(await reading(admin, "changed")), "the timeline has each week's meetings, what was finished and what changed");

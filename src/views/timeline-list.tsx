@@ -10,7 +10,8 @@ export interface Line {
   title: string;
   /** Who, or what it came to, after the title. */
   note: string;
-  on: string | null;
+  /** The day it happened. For something late, the day it was due. */
+  on: string;
   /** The one thing in colour: "4 days late", "To check". */
   flag?: [tone: "red" | "green" | "blue", words: string];
   /** The page it goes to, or the panel it opens. */
@@ -40,8 +41,11 @@ export interface Stretch {
 const KINDS: Record<LineKind, [icon: IconName, name: string]> = { late: ["alert", "Late"], met: ["messages", "Meeting"], done: ["check", "Finished"], changed: ["flag", "Decided or changed"] };
 const SHOWN = 5;
 
-/** What's late first, then the meetings, then dates that slipped, then the rest. */
+/** What's worth showing before the rest is folded away: what's late, the meetings, then dates that slipped. */
 const rank = (x: Line) => (x.minor ? 5 : x.kind === "late" ? 0 : x.kind === "met" ? 1 : x.flag?.[0] === "red" ? 2 : x.kind === "done" ? 3 : 4);
+
+/** What's late, the longest first. Then the latest day first. */
+export const inOrder = (a: Line, b: Line) => Number(b.kind === "late") - Number(a.kind === "late") || (a.kind === "late" ? a.on.localeCompare(b.on) : b.on.localeCompare(a.on)) || rank(a) - rank(b);
 
 function Row({ x }: { x: Line }) {
   const [icon, name] = KINDS[x.kind];
@@ -54,7 +58,11 @@ function Row({ x }: { x: Line }) {
         <strong>{x.title}</strong> {x.note && <span>{x.note}</span>}
       </span>
       <span class="tl-when">
-        {x.flag && <b class={`tl-${x.flag[0]}`}>{x.flag[1]}</b>} {x.on && <time datetime={x.on}>{shortDate(x.on)}</time>}
+        {x.flag && <b class={`tl-${x.flag[0]}`}>{x.flag[1]}</b>}{" "}
+        <time datetime={x.on}>
+          {x.kind === "late" && "Due "}
+          {shortDate(x.on)}
+        </time>
       </span>
     </>
   );
@@ -78,7 +86,9 @@ function Row({ x }: { x: Line }) {
 function Step({ x }: { x: Stretch }) {
   const lines = [...x.lines].sort((a, b) => rank(a) - rank(b));
   // One over is no reason to fold the list.
-  const shown = lines.length > SHOWN + 1 ? SHOWN : lines.length;
+  const cut = lines.length > SHOWN + 1 ? SHOWN : lines.length;
+  const shown = lines.slice(0, cut).sort(inOrder);
+  const more = lines.slice(cut).sort(inOrder);
   return (
     <li class={`tl-step tl-${x.look}`} id={x.id}>
       <header>
@@ -102,16 +112,16 @@ function Step({ x }: { x: Stretch }) {
         {x.word && <p class="tl-word">{x.href ? <a href={x.href}>{x.word}</a> : x.word}</p>}
         {lines.length > 0 && (
           <ul>
-            {lines.slice(0, shown).map((l) => (
+            {shown.map((l) => (
               <Row x={l} />
             ))}
           </ul>
         )}
-        {lines.length > shown && (
+        {more.length > 0 && (
           <details>
-            <summary>{lines.length - shown} more</summary>
+            <summary>{more.length} more</summary>
             <ul>
-              {lines.slice(shown).map((l) => (
+              {more.map((l) => (
                 <Row x={l} />
               ))}
             </ul>
