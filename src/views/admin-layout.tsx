@@ -19,7 +19,7 @@ export interface AdminNav {
   late: number;
   /** Invoices past their date. */
   overdue: number;
-  projects: { id: string; name: string; status: string; client: string }[];
+  projects: { id: string; name: string; status: string; client: string; late: number }[];
 }
 
 export async function loadAdminNav(db: D1Database, today: string): Promise<AdminNav> {
@@ -36,10 +36,15 @@ export async function loadAdminNav(db: D1Database, today: string): Promise<Admin
            (SELECT COUNT(*) FROM invoices WHERE status = 'open' AND due_date < ?1) AS overdue`,
       )
       .bind(today),
-    db.prepare(
-      `SELECT p.id, p.name, p.status, COALESCE(NULLIF(c.company, ''), c.name) AS client FROM projects p JOIN clients c ON c.id = p.client_id
-       WHERE p.status NOT IN ('lost', 'complete') ORDER BY p.updated_at DESC LIMIT 6`,
-    ),
+    db
+      .prepare(
+        `SELECT p.id, p.name, p.status, COALESCE(NULLIF(c.company, ''), c.name) AS client,
+           (SELECT COUNT(*) FROM team_tasks t WHERE t.project_id = p.id AND t.done_at IS NULL AND t.due_on < ?1)
+           + (SELECT COUNT(*) FROM project_tasks t WHERE t.project_id = p.id AND t.done_at IS NULL AND t.due_on < ?1) AS late
+         FROM projects p JOIN clients c ON c.id = p.client_id
+         WHERE p.status NOT IN ('lost', 'complete') ORDER BY p.status = 'active' DESC, p.updated_at DESC LIMIT 8`,
+      )
+      .bind(today),
   ]);
   const n = counts!.results?.[0] ?? {};
   return { inbox: Number(n.inbox ?? 0), fresh: Number(n.fresh ?? 0), late: Number(n.late ?? 0), overdue: Number(n.overdue ?? 0), projects: (projects!.results ?? []) as unknown as AdminNav["projects"] };
@@ -141,6 +146,7 @@ export function AdminLayout({
                           {projectName(p.name, p.client)}
                           <small>{p.client}</small>
                         </span>
+                        {p.late > 0 && <b class="side-late">{p.late} late</b>}
                       </a>
                     );
                   })}

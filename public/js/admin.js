@@ -58,7 +58,7 @@
     function (e) {
       var form = e.target;
       if (!(form instanceof HTMLFormElement)) return;
-      var msg = form.getAttribute("data-confirm");
+      var msg = (e.submitter && e.submitter.getAttribute("data-confirm")) || form.getAttribute("data-confirm");
       if (msg && !window.confirm(msg)) {
         e.preventDefault();
         return;
@@ -68,7 +68,6 @@
         return;
       }
       form.dataset.submitting = "1";
-      if (form.hasAttribute("data-phases")) dirty = false;
       var busy = form.getAttribute("data-busy");
       var submitter = e.submitter;
       // Disable after the browser has captured the submitter's name/value.
@@ -472,19 +471,17 @@
     });
   });
 
-  /* ---------- Phase editor ---------- */
+  /* ---------- A row that opens beside the list ---------- */
 
-  var dirty = false;
-
-  function money(cents) {
-    var dollars = cents / 100;
-    return dollars.toLocaleString("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: Number.isInteger(dollars) ? 0 : 2,
-      maximumFractionDigits: 2,
+  document.querySelectorAll("tr[data-opens]").forEach(function (row) {
+    row.addEventListener("click", function (e) {
+      if (e.target.closest("a, button") || String(window.getSelection())) return;
+      var panel = document.getElementById(row.getAttribute("data-opens"));
+      if (panel && !panel.matches(":popover-open")) panel.showPopover();
     });
-  }
+  });
+
+  /* ---------- A phase's price ---------- */
 
   function priceFor(hours, rateCents) {
     return Math.round((hours * rateCents) / 5000) * 5000;
@@ -495,88 +492,18 @@
     return isFinite(v) ? v : 0;
   }
 
-  function setupPhases(form) {
+  // A phase's price follows its hours, until it's typed in.
+  document.querySelectorAll("form[data-phase]").forEach(function (form) {
     var rate = parseInt(form.getAttribute("data-rate"), 10) || 0;
-    var editor = form.querySelector(".phase-editor");
-    var tpl = form.querySelector("template#phase-template") || document.getElementById("phase-template");
-    if (!editor) return;
-
-    function totals() {
-      var hours = 0;
-      var cents = 0;
-      editor.querySelectorAll(".phase-row").forEach(function (row) {
-        hours += num(row.querySelector("[data-hours]"));
-        cents += Math.round(num(row.querySelector("[data-price]")) * 100);
-      });
-      var th = form.querySelector("[data-total-hours]");
-      var tp = form.querySelector("[data-total-price]");
-      if (th) th.textContent = String(Math.round(hours * 10) / 10);
-      if (tp) tp.textContent = money(cents);
-    }
-
-    function markExisting(row) {
-      var h = row.querySelector("[data-hours]");
-      var p = row.querySelector("[data-price]");
-      if (!h || !p) return;
-      if (Math.abs(Math.round(num(p) * 100) - priceFor(num(h), rate)) > 0) p.dataset.manual = "true";
-    }
-
-    editor.querySelectorAll(".phase-row").forEach(markExisting);
-
-    form.addEventListener("input", function (e) {
-      dirty = true;
-      var t = e.target;
-      if (t.matches("[data-price]")) {
-        t.dataset.manual = "true";
-      } else if (t.matches("[data-hours]")) {
-        var row = t.closest(".phase-row");
-        var p = row && row.querySelector("[data-price]");
-        if (p && p.dataset.manual !== "true") p.value = String(priceFor(num(t), rate) / 100);
-      }
-      totals();
+    var hours = form.querySelector("[data-hours]");
+    var price = form.querySelector("[data-price]");
+    var typed = Math.round(num(price) * 100) !== priceFor(num(hours), rate);
+    price.addEventListener("input", function () {
+      typed = price.value.trim() !== "";
     });
-
-    form.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-add-phase], [data-move], [data-remove-phase]");
-      if (!btn || !form.contains(btn)) return;
-      e.preventDefault();
-      dirty = true;
-      if (btn.hasAttribute("data-add-phase")) {
-        if (!tpl) return;
-        var frag = tpl.content.cloneNode(true);
-        editor.appendChild(frag);
-        var rows = editor.querySelectorAll(".phase-row");
-        var last = rows[rows.length - 1];
-        if (last) last.querySelectorAll("textarea[data-lines]").forEach(listEditor);
-        var name = last && last.querySelector(".phase-name");
-        if (name) name.focus();
-      } else {
-        var row = btn.closest(".phase-row");
-        if (!row) return;
-        if (btn.hasAttribute("data-remove-phase")) {
-          var nm = row.querySelector(".phase-name");
-          if (nm && nm.value.trim() && !window.confirm('Remove "' + nm.value.trim() + '"?')) return;
-          row.remove();
-        } else if (btn.getAttribute("data-move") === "up" && row.previousElementSibling) {
-          editor.insertBefore(row, row.previousElementSibling);
-          btn.focus();
-        } else if (btn.getAttribute("data-move") === "down" && row.nextElementSibling) {
-          editor.insertBefore(row.nextElementSibling, row);
-          btn.focus();
-        }
-      }
-      totals();
+    hours.addEventListener("input", function () {
+      if (!typed) price.value = String(priceFor(num(hours), rate) / 100);
     });
-
-    totals();
-  }
-
-  document.querySelectorAll("form[data-phases]").forEach(setupPhases);
-
-  window.addEventListener("beforeunload", function (e) {
-    if (!dirty) return;
-    e.preventDefault();
-    e.returnValue = "";
   });
 
   /* ---------- Chart tooltips ---------- */

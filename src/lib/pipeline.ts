@@ -90,7 +90,6 @@ export function nextStep(p: {
   if (p.quote === "sent") return { short: `Waiting on ${who}`, text: `Waiting on ${who} to accept ${p.quote_number}${p.quote_viewed ? ". They've opened it" : ""}.`, tab: "quote", cta: "Open the quote", waiting: true };
   if (p.open_invoices) return { short: `${p.open_invoices} unpaid invoice${p.open_invoices > 1 ? "s" : ""}`, text: `${p.open_invoices} invoice${p.open_invoices > 1 ? "s" : ""} waiting for payment.`, tab: "billing", cta: "Open billing", waiting: true };
   if (p.status === "complete" && !p.care) return { short: "Offer a care plan", text: "The work is finished. A care plan covers changes and new features.", tab: "maintenance", cta: "Offer a care plan" };
-  if (p.status === "active") return { short: "On plan", text: "Work is under way. Starting a phase opens its invoice.", tab: "plan", cta: "Open the plan" };
   return null;
 }
 

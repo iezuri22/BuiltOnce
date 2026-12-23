@@ -66,9 +66,12 @@ import { ActivityList, AdminLayout, Badge, CopyField, Empty, LinesField, Mark, P
 import { ADD } from "../../views/meeting";
 import { TimelineTab } from "../../views/timeline";
 import { AddTaskButton, AddTaskPanel, TaskTable } from "../../views/tasks";
-import { CalendarKey, MoneyBar, PhaseCalendar, ProjectCalendar, ProjectTable, StageFilter, StageTrack } from "../../views/pipeline";
+import { ProjectTable } from "../../views/glance";
+import { CalendarKey, MoneyBar, PhaseCalendar, ProjectCalendar, StageFilter, StageTrack } from "../../views/pipeline";
+import { PhasePanel, PlanList, type PlanProps } from "../../views/plan";
 import { Icon } from "../../views/portal-ui";
-import { STAGES, nextStep, pipeline } from "../../lib/pipeline";
+import { byNeed, glances } from "../../lib/glance";
+import { STAGES, nextStep } from "../../lib/pipeline";
 import { type ClientUser, listClientUsers } from "../../lib/accounts";
 import { type RequestRow, projectName, projectRequests, roadmap } from "../../lib/portal";
 import { type Progress, type WorkTask, allTasks, approval, buildProgress, listUpdates } from "../../lib/progress";
@@ -96,11 +99,6 @@ const str = (form: Form, key: string, max = 20000): string => {
   const s = Array.isArray(v) ? v[0] : v;
   return typeof s === "string" ? s.trim().slice(0, max) : "";
 };
-const arr = (form: Form, key: string): string[] => {
-  const v = form[key];
-  if (v === undefined) return [];
-  return (Array.isArray(v) ? v : [v]).map((x) => (typeof x === "string" ? x : ""));
-};
 
 function firstName(name: string | null | undefined): string {
   return (name ?? "").trim().split(/\s+/)[0] || "there";
@@ -110,16 +108,15 @@ function firstName(name: string | null | undefined): string {
 
 projectRoutes.get("/", async (c) => {
   const today = todayIso();
-  const all = await pipeline(c.env.DB, today);
+  const all = (await glances(c.env.DB, today)).sort(byNeed);
   const asked = c.req.query("status");
   const status = asked && Object.hasOwn(PROJECT_STATUSES, asked) ? asked : undefined;
-  const open = all.filter((p) => p.status !== "lost");
+  const open = all.map((s) => s.project).filter((p) => p.status !== "lost");
   const closed = all.length - open.length;
-  const order = STAGES.map(([key]) => key as string);
-  const rows = status ? all.filter((p) => p.status === status) : open.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  const rows = all.filter((s) => (status ? s.project.status === status : s.project.status !== "lost"));
   const name = status === "lost" ? "Closed" : STAGES.find(([key]) => key === status)?.[1];
   const value = open.reduce((sum, p) => sum + p.value_cents, 0);
-  const calendar = ProjectCalendar({ projects: rows, today });
+  const calendar = ProjectCalendar({ projects: rows.map((s) => s.project), today });
   return c.html(
     <AdminLayout
       c={c}
@@ -145,7 +142,7 @@ projectRoutes.get("/", async (c) => {
         }
       >
         {rows.length ? (
-          <ProjectTable projects={rows} today={today} />
+          <ProjectTable rows={rows} today={today} />
         ) : (
           <Empty>
             {status ? "No projects at this stage." : "No projects yet. Inquiries from the Start a project form land here, and you can add one yourself after a call."}
@@ -399,7 +396,7 @@ projectRoutes.get("/:id", async (c) => {
         </>
       }
     >
-      <StageTrack status={p.status} note={{ [p.status]: p.status === "active" && phases.length ? `${donePhases} of ${phases.length} phases done` : "Now" }} />
+      {tab === "overview" && <StageTrack status={p.status} note={{ [p.status]: p.status === "active" && phases.length ? `${donePhases} of ${phases.length} phases done` : "Now" }} />}
       {next && (
         <div class={next.waiting ? "next-step is-waiting" : "next-step"}>
           <Icon name={next.waiting ? "calendar" : "flag"} />
@@ -891,136 +888,86 @@ projectRoutes.post("/:id/requirements", async (c) => {
 
 /* ---------------- Plan & timeline ---------------- */
 
-function PlanTab({ p, phases, rate, ai, hasReq, invoices }: { p: ProjectWithClient; phases: Awaited<ReturnType<typeof getPhases>>; rate: number; ai: boolean; hasReq: boolean; invoices: Invoice[] }) {
-  const start = p.start_date || nextMonday(addDays(todayIso(), 7));
-  const sched = phases.length ? scheduleTimeline(phases, start) : null;
-  const total = phases.reduce((s, x) => s + x.price_cents, 0);
-  const hours = phases.reduce((s, x) => s + x.hours, 0);
-  const invoiceFor = (phaseId: string) => invoices.find((i) => i.phase_id === phaseId && i.status !== "void");
-  return (
-    <div class="stack">
-      {sched && (
-        <Section title="Schedule" note={`${formatDate(start)} to ${formatDate(sched.end)}${p.start_date ? "" : ". A guess until there's a start date in Edit details"}`} actions={<CalendarKey />}>
-          <PhaseCalendar
-            phases={phases}
-            start={start}
-            today={todayIso()}
-            actions={(ph) => {
-              const inv = invoiceFor(ph.id);
-              return (
-                <form method="post" action={`/admin/projects/${p.id}/phases/${ph.id}/status`} class="phase-acts">
-                  {inv && <Badge status={inv.status} label={`${inv.number} ${inv.status === "draft" ? "scheduled" : inv.status}`} />}
-                  {ph.status !== "planned" && <Badge status={ph.status} />}
-                  {ph.status === "planned" && (
-                    <button class="act act-go" name="status" value="in_progress" type="submit">
-                      Start{inv?.status === "draft" ? " and bill" : ""}
-                    </button>
-                  )}
-                  {ph.status !== "done" && (
-                    <button class="act" name="status" value="done" type="submit">
-                      Done
-                    </button>
-                  )}
-                  {ph.status !== "planned" && (
-                    <button class="act act-undo" name="status" value="planned" type="submit">
-                      Reset
-                    </button>
-                  )}
-                </form>
-              );
-            }}
-          />
-        </Section>
-      )}
-
-      <section class="card">
-        <div class="card-head">
-          <h2>Phases & pricing</h2>
-          <form method="post" action={`/admin/projects/${p.id}/plan/generate`} class="inline-actions" data-busy="Drafting the plan…" data-confirm={phases.length ? "Replace the current phases with a new draft?" : undefined}>
-            {ai && (
-              <button class="btn btn-small" name="mode" value="ai" type="submit" disabled={!hasReq}>
-                ✦ Draft with Claude
-              </button>
-            )}
-            <button class="btn btn-small btn-ghost" name="mode" value="template" type="submit">
-              {hasReq ? "Draft from template" : "Start from template"}
-            </button>
-          </form>
-        </div>
-        <form method="post" action={`/admin/projects/${p.id}/phases`} class="stack" data-phases data-rate={rate}>
-          <div class="phase-editor">
-            {(phases.length ? phases : []).map((ph) => (
-              <PhaseRow
-                ph={{
-                  id: ph.id,
-                  name: ph.name,
-                  description: ph.description ?? "",
-                  deliverables: ph.deliverables ?? "",
-                  weeks: ph.weeks,
-                  hours: ph.hours,
-                  price_cents: ph.price_cents,
-                }}
-              />
-            ))}
-          </div>
-          <template id="phase-template">
-            <PhaseRow ph={{ name: "", description: "", deliverables: "", weeks: 1, hours: 8, price_cents: priceFor(8, rate) }} />
-          </template>
-          <div class="phase-footer">
-            <button type="button" class="btn btn-small btn-ghost" data-add-phase>
-              + Add phase
-            </button>
-            <span class="totals">
-              <span data-total-hours>{hours}</span> h · <strong data-total-price>{formatMoney(total)}</strong>
-              <span class="muted small"> at {formatMoney(rate)}/h</span>
-            </span>
-          </div>
-          <button class="btn" type="submit">
-            Save plan
-          </button>
-        </form>
-      </section>
-    </div>
+function PlanTab({ p, phases, rate, ai, hasReq, invoices }: { p: ProjectWithClient; phases: Phase[]; rate: number; ai: boolean; hasReq: boolean; invoices: Invoice[] }) {
+  const today = todayIso();
+  const base = `/admin/projects/${p.id}`;
+  const start = p.start_date || nextMonday(addDays(today, 7));
+  const invoice = (id: string) => invoices.find((i) => i.phase_id === id && i.status !== "void");
+  const plan: PlanProps = { base, phases, start, dated: Boolean(p.start_date), today, rate, invoice };
+  const claude = ai && hasReq;
+  const Add = ({ small = false }: { small?: boolean }) => (
+    <button type="button" class={small ? "btn btn-ghost btn-small" : "btn btn-ghost"} popovertarget="phase-new">
+      <Icon name="plus" />
+      Add a phase
+    </button>
   );
-}
-
-function PhaseRow({ ph }: { ph: PhaseInput }) {
-  return (
-    <div class="phase-row">
-      <input type="hidden" name="phase_id" value={ph.id ?? ""} />
-      <div class="phase-main">
-        <input name="phase_name" value={ph.name} placeholder="Phase name" aria-label="Phase name" class="phase-name" />
-        <textarea name="phase_description" rows={2} placeholder="What happens in this phase (the client reads this)" aria-label="Description">
-          {ph.description}
-        </textarea>
-        <LinesField name="phase_deliverables" label="Deliverables" items={lines(ph.deliverables)} add="Add a deliverable" />
-      </div>
-      <div class="phase-nums">
-        <label>
-          Weeks
-          <input name="phase_weeks" type="number" step="any" min="0.1" value={String(ph.weeks)} />
-        </label>
-        <label>
-          Hours
-          <input name="phase_hours" type="number" step="1" min="0" value={String(ph.hours)} data-hours />
-        </label>
-        <label>
-          Price ($)
-          <input name="phase_price" inputmode="decimal" value={String(ph.price_cents / 100)} data-price />
-        </label>
-        <div class="phase-move">
-          <button type="button" class="icon-btn" data-move="up" aria-label="Move up">
-            ↑
-          </button>
-          <button type="button" class="icon-btn" data-move="down" aria-label="Move down">
-            ↓
-          </button>
-          <button type="button" class="icon-btn danger" data-remove-phase aria-label="Remove phase">
-            ✕
-          </button>
+  const Draft = ({ children }: { children?: any }) => (
+    <form method="post" action={`${base}/plan/generate`} class="inline-actions" data-busy="Drafting the plan…">
+      {claude && (
+        <button class="btn" name="mode" value="ai" type="submit">
+          Draft with Claude
+        </button>
+      )}
+      <button class={claude ? "btn btn-ghost" : "btn"} name="mode" value="template" type="submit">
+        Use the template
+      </button>
+      {children}
+    </form>
+  );
+  if (!phases.length)
+    return (
+      <Section title="Plan">
+        <div class="empty plan-empty">
+          <p>{ai && !hasReq ? "No plan yet. Start from the template now, or have Claude draft one once the project has requirements." : "No plan yet. Draft one, then change anything in it."}</p>
+          <Draft>
+            <Add />
+          </Draft>
         </div>
-      </div>
-    </div>
+        <PhasePanel {...plan} />
+      </Section>
+    );
+  // A new draft replaces every phase, so it's only offered before any of them has started or been billed.
+  const untouched = phases.every((x) => x.status === "planned" && !invoice(x.id));
+  return (
+    <Section
+      title="Plan"
+      note={
+        p.start_date ? (
+          `${shortDate(start)} to ${shortDate(scheduleTimeline(phases, start).end)}`
+        ) : (
+          <>
+            These dates are a guess until you{" "}
+            <button type="button" class="linklike" popovertarget="details">
+              set a start date
+            </button>
+          </>
+        )
+      }
+      actions={
+        <>
+          {untouched && (
+            <button type="button" class="linklike" popovertarget="redraft">
+              Start over
+            </button>
+          )}
+          <Add small />
+        </>
+      }
+    >
+      <PlanList {...plan} />
+      {phases.map((x) => (
+        <PhasePanel {...plan} phase={x} />
+      ))}
+      <PhasePanel {...plan} />
+      {untouched && (
+        <Panel id="redraft" title="Start over">
+          <div class="stack">
+            <p>{phases.length === 1 ? "The phase here is" : `All ${phases.length} phases are`} replaced with a new draft.</p>
+            <Draft />
+          </div>
+        </Panel>
+      )}
+    </Section>
   );
 }
 
@@ -1055,36 +1002,70 @@ projectRoutes.post("/:id/plan/generate", async (c) => {
   return back(c, url, `Drafted ${plural(drafts.length, "phase")} from the ${PROJECT_TYPES[type]} template${req ? ", sized to the requirements" : ""}.`);
 });
 
-projectRoutes.post("/:id/phases", async (c) => {
+const asInput = (x: Phase): PhaseInput => ({ ...x, description: x.description ?? "", deliverables: x.deliverables ?? "" });
+
+/** One phase, or a new one. Its finish date sets how long it takes, so the phases after it move along. */
+projectRoutes.post("/:id/phases/:phaseId", async (c) => {
   const p = await loadProject(c);
   if (!p) return c.notFound();
-  const form = (await c.req.parseBody({ all: true })) as Form;
-  const rate = effectiveRate(p, c.get("settings"));
-  const names = arr(form, "phase_name");
-  const ids = arr(form, "phase_id");
-  const descs = arr(form, "phase_description");
-  const dels = arr(form, "phase_deliverables");
-  const weeks = arr(form, "phase_weeks");
-  const hours = arr(form, "phase_hours");
-  const prices = arr(form, "phase_price");
-  const inputs: PhaseInput[] = [];
-  names.forEach((name, i) => {
-    if (!name.trim()) return;
-    const h = Math.max(0, Number(hours[i]) || 0);
-    const price = parseMoneyToCents(prices[i]);
-    inputs.push({
-      id: ids[i] || undefined,
-      name: name.trim().slice(0, 120),
-      description: (descs[i] ?? "").trim().slice(0, 2000),
-      deliverables: lines(dels[i]).join("\n"),
-      weeks: Math.max(0.1, Math.round((Number(weeks[i]) || 1) * 100) / 100),
-      hours: h,
-      price_cents: price ?? priceFor(h, rate),
-    });
-  });
-  await savePhases(c.env.DB, p.id, inputs);
-  return back(c, `/admin/projects/${p.id}?tab=plan`, `Plan saved (${plural(inputs.length, "phase")}).`);
+  const db = c.env.DB;
+  const url = `/admin/projects/${p.id}?tab=plan`;
+  const phases = await getPhases(db, p.id);
+  const prior = phases.find((x) => x.id === c.req.param("phaseId"));
+  if (!prior && c.req.param("phaseId") !== "new") return c.notFound();
+  const form = (await c.req.parseBody()) as Form;
+  const name = str(form, "name", 120);
+  if (!name) return back(c, url, undefined, "Give the phase a name.");
+
+  const others = phases.filter((x) => x !== prior);
+  const after = str(form, "after");
+  const at = after ? others.findIndex((x) => x.id === after) + 1 : 0;
+  let weeks = Number(str(form, "weeks")) || prior?.weeks || 1;
+  const ends = /^\d{4}-\d{2}-\d{2}$/.test(str(form, "ends")) ? str(form, "ends") : "";
+  const ended = prior && p.start_date ? scheduleTimeline(phases, p.start_date).phases.find((s) => s.phase === prior)!.end : "";
+  const moved = Boolean(ends && p.start_date && ends !== ended);
+  if (moved) {
+    const from = at ? addDays(scheduleTimeline(others.slice(0, at), p.start_date!).end, 1) : p.start_date!;
+    const days = Math.round((Date.parse(ends) - Date.parse(from)) / 86_400_000) + 1;
+    if (days < 1) return back(c, url, undefined, `${name} starts ${shortDate(from)}, so it can't finish ${shortDate(ends)}.`);
+    weeks = days / 7;
+  }
+  const hours = Math.max(0, Number(str(form, "hours")) || 0);
+  const input: PhaseInput = {
+    id: prior?.id,
+    name,
+    description: str(form, "description", 2000),
+    deliverables: lines(str(form, "deliverables")).join("\n"),
+    weeks: Math.max(0.1, Math.round(weeks * 100) / 100),
+    hours,
+    price_cents: parseMoneyToCents(str(form, "price")) ?? priceFor(hours, effectiveRate(p, c.get("settings"))),
+  };
+  await savePhases(db, p.id, [...others.slice(0, at).map(asInput), input, ...others.slice(at).map(asInput)]);
+  if (prior && moved) await logActivity(db, p.id, "phase", `Phase “${name}” now ends ${shortDate(ends)}`);
+  const status = str(form, "status") as PhaseStatus;
+  if (prior && Object.hasOwn(PHASE_STATUSES, status) && status !== prior.status) return changePhase(c, p, { ...prior, name }, status);
+  return back(c, url, prior ? `${name} saved.` : `${name} added.`);
 });
+
+projectRoutes.post("/:id/phases/:phaseId/delete", async (c) => {
+  const p = await loadProject(c);
+  if (!p) return c.notFound();
+  const url = `/admin/projects/${p.id}?tab=plan`;
+  const phases = await getPhases(c.env.DB, p.id);
+  const phase = phases.find((x) => x.id === c.req.param("phaseId"));
+  if (!phase) return c.notFound();
+  const bill = await c.env.DB.prepare("SELECT number FROM invoices WHERE phase_id = ? AND status != 'void' LIMIT 1").bind(phase.id).first<{ number: string }>();
+  if (bill) return back(c, url, undefined, `${phase.name} has invoice ${bill.number}. Void it in Billing first.`);
+  await savePhases(c.env.DB, p.id, phases.filter((x) => x !== phase).map(asInput));
+  return back(c, url, `${phase.name} removed.`);
+});
+
+async function changePhase(c: Context<AppEnv>, p: ProjectWithClient, phase: Phase, status: PhaseStatus) {
+  const { results } = await c.env.DB.prepare("SELECT id FROM invoices WHERE phase_id = ? AND status = 'draft' LIMIT 1").bind(phase.id).all();
+  await setPhaseStatus(c.env.DB, c.get("settings"), phase, status);
+  const opened = status === "in_progress" && results?.length ? " Its invoice is open; send the link from Billing." : "";
+  return back(c, `/admin/projects/${p.id}?tab=plan`, `${phase.name} is ${{ planned: "back to come", in_progress: "under way", done: "done" }[status]}.${opened}`);
+}
 
 projectRoutes.post("/:id/phases/:phaseId/status", async (c) => {
   const p = await loadProject(c);
@@ -1093,10 +1074,8 @@ projectRoutes.post("/:id/phases/:phaseId/status", async (c) => {
   if (!phase) return c.notFound();
   const form = (await c.req.parseBody()) as Form;
   const status = str(form, "status") as PhaseStatus;
-  if (!(status in PHASE_STATUSES)) return back(c, `/admin/projects/${p.id}?tab=plan`, undefined, "Unknown status.");
-  await setPhaseStatus(c.env.DB, c.get("settings"), phase, status);
-  const opened = status === "in_progress" ? " Its invoice is open; send the link from Billing." : "";
-  return back(c, `/admin/projects/${p.id}?tab=plan`, `“${phase.name}” is ${PHASE_STATUSES[status].toLowerCase()}.${opened}`);
+  if (!Object.hasOwn(PHASE_STATUSES, status)) return back(c, `/admin/projects/${p.id}?tab=plan`, undefined, "Unknown status.");
+  return changePhase(c, p, phase, status);
 });
 
 /* ---------------- Quote ---------------- */

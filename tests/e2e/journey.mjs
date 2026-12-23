@@ -644,21 +644,27 @@ try {
   await admin.goto(projectUrl + "?tab=plan");
   await admin.click("form[action$='/plan/generate'] button[value=ai]");
   await admin.waitForLoadState();
-  const names = await admin.locator("input[name=phase_name]").evaluateAll((els) => els.map((e) => e.value));
-  check(names.length === 4 && names[2] === "Build: booking & schedule", "Claude's four phases are in the editor");
-  const firstPrice = admin.locator("[data-price]").first();
-  check((await firstPrice.inputValue()) === "1000", "price is computed by code from hours × rate ($100/h)");
-  await admin.locator("[data-hours]").first().fill("12");
-  check((await firstPrice.inputValue()) === "1200", "changing hours re-prices the phase live");
-  check((await admin.locator("[data-total-price]").textContent()) === "$8,800", "plan total updates live");
-  await admin.locator("[data-add-phase]").click();
-  check((await admin.locator(".phase-editor .phase-row").count()) === 5, "add phase works");
-  await admin.locator(".phase-editor .phase-row").last().locator("[data-remove-phase]").click();
-  check((await admin.locator(".phase-editor .phase-row").count()) === 4, "remove phase works");
-  await admin.click("form[data-phases] button[type=submit]");
-  await admin.waitForLoadState();
-  check(await admin.locator(".flash-ok").isVisible(), "plan saved");
-  check((await admin.locator(".road-row").count()) === 4, "timeline shows four phases");
+  const names = await admin.locator(".plan-open strong").allTextContents();
+  check(names.length === 4 && names[2] === "Build: booking & schedule", "Claude's four phases are in the plan, a line for each");
+  check((await admin.locator(".plan-price strong").first().textContent()) === "$1,000", "price is computed by code from hours × rate ($100/h)");
+  check((await admin.locator(".content form input:visible").count()) === 0, "nothing on the page is a form until a phase is opened");
+  const phaseForm = admin.locator(".panel:popover-open form[data-phase]");
+  const savePhase = (name) => Promise.all([admin.waitForNavigation(), phaseForm.getByRole("button", { name }).click()]);
+  await admin.locator(".plan-open").first().click();
+  await phaseForm.locator("[data-hours]").fill("12");
+  check((await phaseForm.locator("[data-price]").inputValue()) === "1200", "changing hours re-prices the phase live");
+  await shot(admin, "04-phase");
+  await savePhase("Save");
+  check((await admin.locator(".plan-total strong").textContent()) === "$8,800", "saving it updates the plan's total");
+  await admin.getByRole("button", { name: "Add a phase" }).click();
+  await phaseForm.locator("[name=name]").fill("Training");
+  await phaseForm.locator("[name=after]").selectOption({ index: 1 });
+  await savePhase("Add the phase");
+  check((await admin.locator(".plan-open strong").allTextContents()).indexOf("Training") === 1, "a phase can be added anywhere in the plan");
+  await admin.locator(".plan-open", { hasText: "Training" }).click();
+  await savePhase("Remove");
+  check(await admin.locator(".flash-ok").isVisible(), "and taken out again");
+  check((await admin.locator(".road-row").count()) === 4 && (await admin.locator(".plan-total strong").textContent()) === "$8,800", "timeline shows four phases");
   await shot(admin, "04-plan");
 
   /* ---------- 5. Quote ---------- */
@@ -702,8 +708,17 @@ try {
   /* ---------- 7. Next phase billing ---------- */
   step("Phase 2 starts, its invoice opens, paid by Zelle");
   await admin.goto(projectUrl + "?tab=plan");
-  await admin.locator("button[name=status][value=in_progress]").first().click();
-  await admin.waitForLoadState();
+  check((await admin.locator(".plan-act button").allTextContents()).join() === "Mark done", "the plan offers one thing to do: finish the phase under way");
+  await Promise.all([admin.waitForNavigation(), admin.getByRole("button", { name: "Mark done" }).click()]);
+  await Promise.all([admin.waitForNavigation(), admin.getByRole("button", { name: "Start and bill" }).click()]);
+  check(await admin.getByText("Its invoice is open; send the link from Billing.").isVisible(), "then the next one starts, and says its invoice is open");
+  const ends = await admin.locator(".road-row small").evaluateAll((els) => els.map((e) => e.textContent).filter((t) => / to /.test(t)));
+  await admin.locator(".plan-open", { hasText: "Design" }).click();
+  const finish = await phaseForm.locator("[name=ends]").inputValue();
+  await phaseForm.locator("[name=ends]").fill(new Date(Date.parse(finish) + 3 * 86_400_000).toISOString().slice(0, 10));
+  await savePhase("Save");
+  const moved = await admin.locator(".road-row small").evaluateAll((els) => els.map((e) => e.textContent).filter((t) => / to /.test(t)));
+  check(moved.length === 4 && moved[0] === ends[0] && moved.slice(1).every((t, i) => t !== ends[i + 1]), "a later finish date moves every phase after it");
   await admin.goto(projectUrl + "?tab=billing");
   const openRow = admin.locator("tr", { hasText: "Design" });
   check(await openRow.getByText("Open").first().isVisible(), "starting a phase opens its invoice");
@@ -1414,6 +1429,13 @@ try {
     await admin.locator(".sect", { hasText: "Active projects" }).getByText("Bright Path Home Care").first().isVisible(),
     "a plan that starts mid-build keeps the project in Active projects",
   );
+  const going = admin.locator(".projects tbody tr", { hasText: "Bright Path Home Care" }).first();
+  check(/On track|At risk|Delayed/.test(await going.locator(".col-how").innerText()) && (await going.locator(".col-ours strong").count()) === 1, "each project says how it's going and what we do next");
+  await going.locator(".col-how").click();
+  const look = await admin.locator(".panel:popover-open").innerText();
+  check(/Working on|Up next/.test(look) && /Our next steps/.test(look) && /Waiting on the client/.test(look) && /Latest/.test(look), "pressing it opens the rest without leaving the list");
+  await shot(admin, "11-look");
+  await admin.keyboard.press("Escape");
   await admin.locator(".bar-group").last().hover();
   check(await admin.locator(".chart-tip").isVisible(), "chart tooltip appears on hover");
   await shot(admin, "11-dashboard");

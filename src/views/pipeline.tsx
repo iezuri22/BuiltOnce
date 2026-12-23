@@ -1,8 +1,8 @@
-import { type PipelineProject, STAGES, nextStep } from "../lib/pipeline";
+import { type PipelineProject, STAGES } from "../lib/pipeline";
 import { projectName, roadmap } from "../lib/portal";
 import type { Phase, ProjectStatus } from "../lib/types";
-import { addDays, compactMoney, dayOf, formatMoney, shortDate } from "../lib/util";
-import { Badge, Mark, Steps } from "./admin-layout";
+import { addDays, compactMoney, formatMoney, shortDate } from "../lib/util";
+import { Badge, Mark } from "./admin-layout";
 import { Bar, TimeAxis, TimeSpan } from "./portal-ui";
 
 const org = (p: Pick<PipelineProject, "client_name" | "client_company">) => p.client_company || p.client_name;
@@ -68,9 +68,9 @@ export function CalendarKey() {
   );
 }
 
-/** Every project with dates on one calendar, a bar for each phase. */
+/** Every project with dates on one calendar, a bar for each phase, in the order they come. */
 export function ProjectCalendar({ projects, today }: { projects: PipelineProject[]; today: string }) {
-  const rows = projects.filter((p) => p.plan && (p.status === "active" || p.plan.end >= addDays(today, -21))).sort((a, b) => a.plan!.end.localeCompare(b.plan!.end));
+  const rows = projects.filter((p) => p.plan && (p.status === "active" || p.plan.end >= addDays(today, -21)));
   if (!rows.length) return null;
   const starts = rows.map((p) => p.plan!.segments[0]!.start).sort();
   const ends = rows.map((p) => p.plan!.end).sort();
@@ -79,7 +79,7 @@ export function ProjectCalendar({ projects, today }: { projects: PipelineProject
   const last = ends.at(-1)! < today ? today : ends.at(-1)!;
   const span = new TimeSpan(from, addDays(last, 4));
   return (
-    <div class="sheet road">
+    <div class="sheet road road-projects">
       <TimeAxis span={span} today={today} />
       {rows.map((p) => {
         const now = p.plan!.segments[p.plan!.current];
@@ -103,12 +103,12 @@ export function ProjectCalendar({ projects, today }: { projects: PipelineProject
   );
 }
 
-/** One project's phases on a calendar, with room beside each for what can be done about it. */
-export function PhaseCalendar({ phases, start, today, actions }: { phases: Phase[]; start: string; today: string; actions?: (phase: Phase) => any }) {
+/** One project's phases on a calendar. */
+export function PhaseCalendar({ phases, start, today }: { phases: Phase[]; start: string; today: string }) {
   const plan = roadmap(phases, start, today);
   const span = new TimeSpan(plan.segments[0]!.start, addDays(plan.end, 2));
   return (
-    <div class={actions ? "sheet road road-phases road-acts" : "sheet road road-phases"}>
+    <div class="sheet road road-phases">
       <TimeAxis span={span} today={today} />
       {plan.segments.map((s) => (
         <div class="road-row">
@@ -121,7 +121,9 @@ export function PhaseCalendar({ phases, start, today, actions }: { phases: Phase
           <span class="track">
             <Bar seg={s} span={span} />
           </span>
-          <span class="road-end">{actions ? actions(s.phase) : <Badge status={s.phase.status} />}</span>
+          <span class="road-end">
+            <Badge status={s.phase.status} />
+          </span>
         </div>
       ))}
     </div>
@@ -136,87 +138,5 @@ export function MoneyBar({ total, paid, due }: { total: number; paid: number; du
       <i class="is-paid" style={`width:${(paid / all) * 100}%`} />
       <i class="is-due" style={`width:${(due / all) * 100}%`} />
     </span>
-  );
-}
-
-export function ProjectTable({ projects, today }: { projects: PipelineProject[]; today: string }) {
-  return (
-    <div class="sheet">
-      <table class="table projects">
-        <thead>
-          <tr>
-            <th>Project</th>
-            <th>Stage</th>
-            <th>Phase</th>
-            <th>Tasks</th>
-            <th>Paid</th>
-            <th>Next</th>
-          </tr>
-        </thead>
-        <tbody>
-          {projects.map((p) => {
-            const next = nextStep({ ...p, hasRequirements: Boolean(p.requirements_json), phases: p.phases.length, care: Boolean(p.care) });
-            const now = p.phases.find((x) => x.status === "in_progress") ?? p.phases.find((x) => x.status === "planned");
-            const seg = p.plan?.segments.find((s) => s.phase.id === now?.id);
-            const done = p.phases.filter((x) => x.status === "done").length;
-            const base = `/admin/projects/${p.id}`;
-            return (
-              <tr class={`s-${p.status}`}>
-                <td class="col-main">
-                  <ProjectName p={p} />
-                </td>
-                <td>
-                  <Badge status={p.status} />
-                </td>
-                <td>
-                  {p.phases.length ? (
-                    <>
-                      <span class="cell-line">{now ? now.name : "All done"}</span>
-                      <Steps states={p.phases.map((x) => x.status)} label={`${done} of ${p.phases.length} phases done`} />
-                      <small class={seg && seg.end < today ? "is-late" : ""}>{seg ? `Ends ${shortDate(seg.end)}` : `${done} of ${p.phases.length} phases done`}</small>
-                    </>
-                  ) : (
-                    <span class="muted">No plan yet</span>
-                  )}
-                </td>
-                <td>
-                  {p.open_tasks ? (
-                    <a class="cell-count" href={`${base}?tab=tasks`}>
-                      <b>{p.open_tasks}</b> open
-                      {p.late_tasks > 0 && <small class="is-late">{p.late_tasks} late</small>}
-                    </a>
-                  ) : (
-                    <span class="muted">None</span>
-                  )}
-                </td>
-                <td>
-                  {p.value_cents || p.paid_cents || p.due_cents ? (
-                    <>
-                      <span class="cell-line num">
-                        {formatMoney(p.paid_cents)}
-                        {p.value_cents > 0 && <span class="muted"> of {formatMoney(p.value_cents)}</span>}
-                      </span>
-                      <MoneyBar total={p.value_cents} paid={p.paid_cents} due={p.due_cents} />
-                      {p.due_cents > 0 && <small class={p.overdue ? "is-late" : ""}>{`${formatMoney(p.due_cents)} ${p.overdue ? "overdue" : "due"}`}</small>}
-                    </>
-                  ) : (
-                    <span class="muted">Not priced yet</span>
-                  )}
-                </td>
-                <td class="col-act">
-                  {next ? (
-                    <a class={next.waiting || next.short === "On plan" ? "act act-quiet" : "act act-go"} href={`${base}?tab=${next.tab}`}>
-                      {next.short}
-                    </a>
-                  ) : (
-                    <span class="muted">Updated {shortDate(dayOf(p.updated_at))}</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
   );
 }

@@ -1,14 +1,15 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { emailConfigured } from "../../lib/email";
-import { type PipelineProject, pipeline } from "../../lib/pipeline";
+import { byNeed, glances } from "../../lib/glance";
+import type { PipelineProject } from "../../lib/pipeline";
 import { allTasks, dueGroup, updatesDue } from "../../lib/progress";
 import { unconfirmedSignups } from "../../lib/signin";
 import type { Activity } from "../../lib/types";
 import { addDays, clampText, compactMoney, dayOf, formatMoney, formatWeekday, shortDate, todayIso } from "../../lib/util";
 import { teamUnread } from "../../lib/workspace";
 import { ActivityList, AdminLayout, Empty, Section, Stats, type Tone } from "../../views/admin-layout";
-import { CalendarKey, ProjectCalendar } from "../../views/pipeline";
+import { ProjectTable } from "../../views/glance";
 import { Icon } from "../../views/portal-ui";
 import { AddTaskPanel, Age, ProjectLink, TaskTable } from "../../views/tasks";
 import { meetingUrl } from "./meetings";
@@ -247,7 +248,7 @@ dashboardRoutes.get("/", async (c) => {
     months.push(d.toISOString().slice(0, 7));
   }
 
-  const [[outstanding, overdue, care, quotes, payments, activity], projects, tasks] = await Promise.all([
+  const [[outstanding, overdue, care, quotes, payments, activity], going, tasks] = await Promise.all([
     db.batch([
       db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS v, COUNT(*) AS n FROM invoices WHERE status = 'open'"),
       db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS v, COUNT(*) AS n FROM invoices WHERE status = 'open' AND due_date < ?").bind(today),
@@ -256,9 +257,10 @@ dashboardRoutes.get("/", async (c) => {
       db.prepare("SELECT paid_at, amount_cents, plan_id FROM payments WHERE paid_at >= ?").bind(addDays(`${months[0]}-01`, -1)),
       db.prepare("SELECT * FROM activity ORDER BY id DESC LIMIT 10"),
     ]),
-    pipeline(db, today),
+    glances(db, today),
     allTasks(db, { since: "9999" }),
   ]);
+  const projects = going.map((s) => s.project);
   const attention = await needsAttention(db, today, projects);
 
   const one = (r: D1Result | undefined) => (r?.results?.[0] ?? { v: 0, n: 0 }) as { v: number; n: number };
@@ -270,9 +272,8 @@ dashboardRoutes.get("/", async (c) => {
   }
   const collected = revenue.at(-1)!.projects + revenue.at(-1)!.maint;
   const [o, od, mr, q] = [one(outstanding), one(overdue), one(care), one(quotes)];
-  const active = projects.filter((p) => p.status === "active");
+  const active = going.filter((s) => s.project.status === "active").sort(byNeed);
   const late = tasks.filter((t) => dueGroup(t.due_on, today) === "late").length;
-  const calendar = ProjectCalendar({ projects: active, today });
   const showAll = c.req.query("all") === "1";
 
   return c.html(
@@ -308,6 +309,10 @@ dashboardRoutes.get("/", async (c) => {
         ]}
       />
 
+      <Section title="Active projects" count={active.length} actions={<a href="/admin/projects">All projects</a>}>
+        {active.length ? <ProjectTable rows={active} today={today} /> : <Empty>No projects under way yet.</Empty>}
+      </Section>
+
       <Section title="Needs attention" count={attention.length} actions={attention.length > 8 && !showAll && <a href="/admin?all=1">Show all</a>}>
         {attention.length ? <AttentionTable items={showAll ? attention : attention.slice(0, 8)} today={today} /> : <Empty>Nothing needs you right now.</Empty>}
       </Section>
@@ -327,7 +332,7 @@ dashboardRoutes.get("/", async (c) => {
           </>
         }
       >
-        {tasks.length ? <TaskTable tasks={tasks.slice(0, 8)} today={today} from="/admin#next" project /> : <Empty>No open tasks. Paste a meeting and its next steps land here.</Empty>}
+        {tasks.length ? <TaskTable tasks={tasks.slice(0, 6)} today={today} from="/admin#next" project /> : <Empty>No open tasks. Paste a meeting and its next steps land here.</Empty>}
       </Section>
       <AddTaskPanel
         from="/admin#next"
@@ -335,10 +340,6 @@ dashboardRoutes.get("/", async (c) => {
         projects={projects.filter((p) => p.status !== "lost").map((p) => ({ id: p.id, name: p.name, client: p.client_company || p.client_name }))}
         notify={emailConfigured(c.env) ? <Notify /> : null}
       />
-
-      <Section title="Active projects" count={active.length} note={calendar && <CalendarKey />} actions={<a href="/admin/projects">All projects</a>}>
-        {calendar ?? <Empty>{active.length ? "Add a start date to a project's plan to see it here." : "No projects under way yet."}</Empty>}
-      </Section>
 
       <div class="grid-2">
         <Section title="Revenue">
